@@ -73,6 +73,9 @@ export function ConfidentialFilesClient({
   const [deleteTarget, setDeleteTarget] =
     React.useState<ConfidentialFileListItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [importingFileId, setImportingFileId] = React.useState<string | null>(
+    null
+  );
 
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger" | "warning";
@@ -101,6 +104,45 @@ export function ConfidentialFilesClient({
       files: ConfidentialFileListItem[];
     };
     setFiles(payload.files);
+  }
+
+  async function handleImportSheetToEvent(file: ConfidentialFileListItem) {
+    if (!file.event_id) return;
+    setImportingFileId(file.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/files/${file.id}/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: file.event_id }),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        summary?: {
+          newRegistrations: number;
+          newParticipants: number;
+          existingParticipants: number;
+        };
+      };
+      if (!res.ok || !payload.summary) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Failed to import participant sheet.",
+        });
+        return;
+      }
+      setFeedback({
+        tone: "success",
+        message: `Imported "${file.display_name}" into ${file.eventName ?? "event"}: ${payload.summary.newRegistrations} registered (${payload.summary.newParticipants} new, ${payload.summary.existingParticipants} existing).`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while importing participant sheet.",
+      });
+    } finally {
+      setImportingFileId(null);
+    }
   }
 
   async function handleConnectDrive() {
@@ -403,6 +445,18 @@ export function ConfidentialFilesClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {file.file_category === "participant_excel" && file.event_id ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={importingFileId === file.id}
+                      onClick={() => handleImportSheetToEvent(file)}
+                    >
+                      <UploadSimple size={15} weight="bold" aria-hidden="true" />
+                      <span>Import into event</span>
+                    </Button>
+                  ) : null}
+
                   <Button
                     size="sm"
                     variant="secondary"

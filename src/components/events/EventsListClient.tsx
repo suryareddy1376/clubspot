@@ -69,6 +69,7 @@ export function EventsListClient({
   const [description, setDescription] = React.useState("");
   const [status, setStatus] = React.useState<EventStatus>("upcoming");
   const [defaultMaxMarks, setDefaultMaxMarks] = React.useState("100");
+  const [participantSheet, setParticipantSheet] = React.useState<File | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -121,9 +122,29 @@ export function EventsListClient({
         return;
       }
 
+      let registeredCount = 0;
+      if (participantSheet) {
+        const importForm = new FormData();
+        importForm.append("file", participantSheet);
+        importForm.append("skipErrors", "true");
+        const importRes = await fetch(
+          `/api/events/${payload.event.id}/import/commit`,
+          {
+            method: "POST",
+            body: importForm,
+          }
+        );
+        if (importRes.ok) {
+          const importPayload = (await importRes.json()) as {
+            summary?: { newRegistrations?: number };
+          };
+          registeredCount = importPayload.summary?.newRegistrations ?? 0;
+        }
+      }
+
       const created: EventWithCounts = {
         ...payload.event,
-        registeredCount: 0,
+        registeredCount,
         attendedCount: 0,
       };
       setEvents((prev) => [created, ...prev]);
@@ -131,6 +152,7 @@ export function EventsListClient({
       setName("");
       setVenue("");
       setDescription("");
+      setParticipantSheet(null);
       router.push(`/events/${created.id}`);
     } catch {
       setFormError("Network error while creating event. Please try again.");
@@ -490,6 +512,21 @@ export function EventsListClient({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Session goals, speakers, or guidelines"
+                />
+              </FieldWrapper>
+
+              <FieldWrapper
+                id="ev-sheet"
+                label="Participant Excel / CSV (optional)"
+                hint="Extracts participants directly into this event and /participants (max 4 MB)."
+              >
+                <Input
+                  id="ev-sheet"
+                  type="file"
+                  accept=".xlsx,.csv"
+                  onChange={(e) =>
+                    setParticipantSheet(e.target.files?.[0] ?? null)
+                  }
                 />
               </FieldWrapper>
 

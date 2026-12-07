@@ -89,6 +89,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const stored = readStoredTheme();
     setThemeState(stored);
     setResolvedTheme(applyThemeToDocument(stored));
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
   React.useEffect(() => {

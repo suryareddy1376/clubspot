@@ -28,12 +28,22 @@ export default async function MembersDirectoryPage() {
           </p>
         </div>
 
-        <Link
-          href="/profile"
-          className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] club-transition shrink-0"
-        >
-          Edit my profile
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {currentMember.role === "superior" ? (
+            <Link
+              href="/admin/members"
+              className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition shrink-0"
+            >
+              Add / Manage permissions
+            </Link>
+          ) : null}
+          <Link
+            href="/profile"
+            className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] club-transition shrink-0"
+          >
+            Edit my profile
+          </Link>
+        </div>
       </div>
 
       {members.length === 0 ? (

@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Plus, ShieldCheck, UserCheck, UserMinus, X } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import {
+  MagnifyingGlass,
+  Plus,
+  ShieldCheck,
+  UserCheck,
+  UserMinus,
+  X,
+} from "@phosphor-icons/react";
 import type { MemberRecord, MemberRole } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +18,11 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FieldWrapper, Input, Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+
+const ROLE_SUMMARY: Record<MemberRole, string> = {
+  superior: "Full access: events, marks, Drive files & member permissions",
+  member: "Volunteer access: events, attendance & participant history",
+};
 
 export function MembersAdminClient({
   initialMembers,
@@ -20,7 +33,9 @@ export function MembersAdminClient({
   currentMemberId: string;
   adminConfigured: boolean;
 }) {
+  const router = useRouter();
   const [members, setMembers] = React.useState(initialMembers);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
 
   const [email, setEmail] = React.useState("");
@@ -30,6 +45,7 @@ export function MembersAdminClient({
   const [department, setDepartment] = React.useState("");
   const [year, setYear] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [modalError, setModalError] = React.useState<string | null>(null);
 
   const [pendingToggle, setPendingToggle] = React.useState<MemberRecord | null>(
     null
@@ -40,9 +56,26 @@ export function MembersAdminClient({
     message: string;
   } | null>(null);
 
+  React.useEffect(() => {
+    setMembers(initialMembers);
+  }, [initialMembers]);
+
+  const filteredMembers = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter(
+      (m) =>
+        m.full_name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.department.toLowerCase().includes(q) ||
+        m.role.toLowerCase().includes(q)
+    );
+  }, [members, searchQuery]);
+
   async function handleCreateMember(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setCreating(true);
+    setModalError(null);
     setFeedback(null);
 
     try {
@@ -64,10 +97,7 @@ export function MembersAdminClient({
       };
 
       if (!res.ok || !payload.member) {
-        setFeedback({
-          tone: "danger",
-          message: payload.error ?? "Failed to create member account.",
-        });
+        setModalError(payload.error ?? "Failed to create member account.");
         return;
       }
 
@@ -81,13 +111,11 @@ export function MembersAdminClient({
       setRole("member");
       setFeedback({
         tone: "success",
-        message: `Account created for ${payload.member.email}.`,
+        message: `Account created for ${payload.member.email} (${payload.member.role}).`,
       });
+      router.refresh();
     } catch {
-      setFeedback({
-        tone: "danger",
-        message: "Network error while creating account.",
-      });
+      setModalError("Network error while creating account.");
     } finally {
       setCreating(false);
     }
@@ -112,7 +140,7 @@ export function MembersAdminClient({
       if (!res.ok || !payload.member) {
         setFeedback({
           tone: "danger",
-          message: payload.error ?? "Could not change member role.",
+          message: payload.error ?? "Could not change member permissions.",
         });
         return;
       }
@@ -122,7 +150,13 @@ export function MembersAdminClient({
       );
       setFeedback({
         tone: "success",
-        message: `Updated ${member.full_name || member.email} to ${newRole}.`,
+        message: `Updated ${member.full_name || member.email} permission to ${newRole === "superior" ? "Superior" : "Member"}.`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while updating member permission.",
       });
     } finally {
       setUpdatingId(null);
@@ -164,21 +198,27 @@ export function MembersAdminClient({
           : `Deactivated ${pendingToggle.email}. They can no longer sign in.`,
       });
       setPendingToggle(null);
+      router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while updating account status.",
+      });
     } finally {
       setUpdatingId(null);
     }
   }
 
   return (
-    <div className="av-enter space-y-8">
+    <div className="av-enter space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
         <div className="space-y-1.5">
           <p className="kicker-index">Access Control</p>
           <h1 className="heading-3 text-[var(--text-primary)]">
-            Member Accounts
+            Member Accounts &amp; Permissions
           </h1>
           <p className="body-6 text-[var(--text-secondary)]">
-            Provision member logins, update roles, and deactivate accounts.
+            Add club members, switch permissions between Superior and Member, and manage active access.
           </p>
         </div>
 
@@ -186,7 +226,10 @@ export function MembersAdminClient({
           variant="primary"
           size="touch"
           disabled={!adminConfigured}
-          onClick={() => setCreateOpen(true)}
+          onClick={() => {
+            setModalError(null);
+            setCreateOpen(true);
+          }}
           className="shrink-0"
         >
           <Plus size={18} weight="bold" aria-hidden="true" />
@@ -197,8 +240,8 @@ export function MembersAdminClient({
       {!adminConfigured ? (
         <InlineAlert
           tone="warning"
-          title="Service role key required"
-          message="Add SUPABASE_SERVICE_ROLE_KEY to .env.local to provision new member logins from this screen."
+          title="Service role key required for creating new logins"
+          message="Add SUPABASE_SERVICE_ROLE_KEY in .env.local / Vercel Environment Variables to add new member logins. You can still edit existing members' Superior/Member permissions below."
         />
       ) : null}
 
@@ -206,8 +249,24 @@ export function MembersAdminClient({
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
+      <div className="relative max-w-md">
+        <MagnifyingGlass
+          size={17}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+          aria-hidden="true"
+        />
+        <Input
+          type="search"
+          aria-label="Filter members by name, email, or permission"
+          placeholder="Search members by name, email, or role..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10 rounded-xl bg-[var(--bg-surface)]"
+        />
+      </div>
+
       <div className="space-y-3">
-        {members.map((m) => {
+        {filteredMembers.map((m) => {
           const isSelf = m.id === currentMemberId;
           const isBusy = updatingId === m.id;
 
@@ -241,12 +300,15 @@ export function MembersAdminClient({
                     {m.email}
                     {m.department ? ` · ${m.department}` : ""}
                   </p>
+                  <p className="caption-5 text-[var(--text-muted)]">
+                    {ROLE_SUMMARY[m.role]}
+                  </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Select
-                  aria-label={`Role for ${m.email}`}
+                  aria-label={`Permission for ${m.email}`}
                   value={m.role}
                   disabled={isBusy}
                   onChange={(e) =>
@@ -308,6 +370,8 @@ export function MembersAdminClient({
               </button>
             </div>
 
+            {modalError ? <InlineAlert tone="danger" message={modalError} /> : null}
+
             <form onSubmit={handleCreateMember} className="space-y-4">
               <FieldWrapper id="new-mem-name" label="Full name" required>
                 <Input
@@ -347,7 +411,7 @@ export function MembersAdminClient({
                   />
                 </FieldWrapper>
 
-                <FieldWrapper id="new-mem-role" label="Role" required>
+                <FieldWrapper id="new-mem-role" label="Permission level" required>
                   <Select
                     id="new-mem-role"
                     value={role}

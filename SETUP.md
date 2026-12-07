@@ -44,12 +44,21 @@ You can now sign in at `/login` and create member and superior accounts from **A
 
 ## 4. Google Drive OAuth (`drive.file` Scope)
 
-1. In Google Cloud Console, enable **Google Drive API**.
-2. Configure OAuth Consent Screen (External in Testing mode with your personal Gmail as a test user, or Internal if approved by college Workspace admin).
-3. Create an **OAuth 2.0 Client ID** (Web Application) with authorized redirect URI `http://localhost:3000/api/drive/callback` (and your production URL callback).
-4. Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to `.env.local`.
-5. Sign in as a Superior, open **Files → Connect Google Drive**, authorize access, and paste the generated `GOOGLE_REFRESH_TOKEN` into `.env.local` (and restart the server).
-6. To switch from a personal Gmail account to the college Workspace account later, swap the Google credentials in `.env.local` without changing application code.
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and enable **Google Drive API**.
+2. Open **Google Auth Platform → Branding / Audience (OAuth Consent Screen)**:
+   - Choose **External** (Testing mode) for personal Gmail, or **Internal** if using a college Workspace domain.
+   - If External in Testing mode, add your Gmail under **Test users**.
+   - Under **Data Access (Scopes)**, add `https://www.googleapis.com/auth/drive.file`.
+3. Open **Clients → Create Client → Web application**:
+   - **Authorized JavaScript origins:**
+     - `https://clubspot-824t.vercel.app`
+     - `http://localhost:3000`
+   - **Authorized redirect URIs:**
+     - `https://clubspot-824t.vercel.app/api/drive/callback`
+     - `http://localhost:3000/api/drive/callback`
+4. Copy the generated **Client ID** and **Client Secret** into `.env.local` and Vercel **Environment Variables** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), and set `NEXT_PUBLIC_APP_URL=https://clubspot-824t.vercel.app` on Vercel.
+5. Sign in as a Superior, open **Files → Connect Google Drive**, complete the Google consent prompt, and copy the returned `GOOGLE_REFRESH_TOKEN` into `.env.local` and Vercel **Environment Variables** (plus optional `GOOGLE_DRIVE_FOLDER_ID`), then redeploy Vercel.
+6. To switch from a personal Gmail account to the college Workspace account later, swap the Google credentials in `.env.local` / Vercel without changing application code.
 
 ## 5. Free-Tier Keep-Alive
 

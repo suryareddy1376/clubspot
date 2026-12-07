@@ -1,0 +1,240 @@
+import { Readable } from "node:stream";
+import ExcelJS from "exceljs";
+import type { ExcelRowError } from "@/lib/excel/column-mapping";
+import type { EventAnalyticsSummary, OverallDashboardSummary } from "@/lib/domain/analytics";
+import type { EventMarkRow, EventRecord } from "@/lib/types/database";
+
+function normalizeWorksheetMatrix(worksheet: ExcelJS.Worksheet): unknown[][] {
+  const matrix: unknown[][] = [];
+  worksheet.eachRow({ includeEmpty: false }, (row) => {
+    const values = Array.isArray(row.values) ? row.values.slice(1) : [];
+    matrix.push(values);
+  });
+  return matrix;
+}
+
+/** Reads the first worksheet from an .xlsx or .csv Buffer into a row matrix. */
+export async function readSpreadsheetMatrix(
+  buffer: Buffer,
+  fileName: string
+): Promise<unknown[][]> {
+  const workbook = new ExcelJS.Workbook();
+  const lowerName = fileName.toLowerCase();
+
+  if (lowerName.endsWith(".csv")) {
+    const worksheet = await workbook.csv.read(Readable.from(buffer));
+    return normalizeWorksheetMatrix(worksheet);
+  }
+
+  await workbook.xlsx.read(Readable.from(buffer));
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) {
+    return [];
+  }
+  return normalizeWorksheetMatrix(worksheet);
+}
+
+function toNodeBuffer(raw: ArrayBuffer | Uint8Array): Buffer {
+  return Buffer.isBuffer(raw) ? raw : Buffer.from(new Uint8Array(raw));
+}
+
+function styleHeaderRow(row: ExcelJS.Row): void {
+  row.font = { bold: true };
+  row.eachCell((cell) => {
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF1F2F4" },
+    };
+  });
+}
+
+/** Generates a clean participant Excel template matching required columns. */
+export async function buildParticipantTemplateWorkbook(): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Participants");
+  sheet.columns = [
+    { header: "reg_no", key: "reg_no", width: 18 },
+    { header: "full_name", key: "full_name", width: 28 },
+    { header: "department", key: "department", width: 16 },
+    { header: "year_of_study", key: "year_of_study", width: 16 },
+    { header: "email", key: "email", width: 28 },
+    { header: "phone", key: "phone", width: 16 },
+  ];
+  styleHeaderRow(sheet.getRow(1));
+  sheet.addRow({
+    reg_no: "99220041001",
+    full_name: "Aarav Subramanian",
+    department: "CSE",
+    year_of_study: "3rd Year",
+    email: "aarav@klu.ac.in",
+    phone: "9876543210",
+  });
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
+/** Generates an error report workbook listing failed Excel rows and reasons. */
+export async function buildErrorReportWorkbook(
+  errors: readonly ExcelRowError[]
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Import Errors");
+  sheet.columns = [
+    { header: "row_number", key: "rowNumber", width: 14 },
+    { header: "reg_no", key: "regNo", width: 20 },
+    { header: "error_reason", key: "reason", width: 48 },
+    { header: "raw_row_json", key: "rawJson", width: 60 },
+  ];
+  styleHeaderRow(sheet.getRow(1));
+
+  for (const err of errors) {
+    sheet.addRow({
+      rowNumber: err.rowNumber,
+      regNo: err.regNo,
+      reason: err.reason,
+      rawJson: JSON.stringify(err.raw),
+    });
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
+/** Generates a full multi-sheet Event Report workbook for superiors. */
+export async function buildEventReportWorkbook(params: {
+  event: EventRecord;
+  roster: readonly EventMarkRow[];
+  analytics: EventAnalyticsSummary;
+}): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+
+  const summarySheet = workbook.addWorksheet("Event Summary");
+  summarySheet.columns = [
+    { header: "Metric", key: "metric", width: 32 },
+    { header: "Value", key: "value", width: 32 },
+  ];
+  styleHeaderRow(summarySheet.getRow(1));
+  summarySheet.addRows([
+    { metric: "Event Name", value: params.event.name },
+    { metric: "Date", value: params.event.event_date },
+    { metric: "Venue", value: params.event.venue },
+    { metric: "Status", value: params.event.status },
+    { metric: "Registered Participants", value: params.analytics.registeredCount },
+    { metric: "Attended Participants", value: params.analytics.attendedCount },
+    { metric: "Attendance Rate (%)", value: `${params.analytics.attendanceRate}%` },
+    { metric: "Graded Participants", value: params.analytics.marksSummary.gradedCount },
+    {
+      metric: "Average Marks",
+      value: params.analytics.marksSummary.averageMarks ?? "N/A",
+    },
+    {
+      metric: "Highest Marks",
+      value: params.analytics.marksSummary.highestMarks ?? "N/A",
+    },
+    {
+      metric: "Lowest Marks",
+      value: params.analytics.marksSummary.lowestMarks ?? "N/A",
+    },
+  ]);
+
+  const deptSheet = workbook.addWorksheet("Department Split");
+  deptSheet.columns = [
+    { header: "Department", key: "department", width: 22 },
+    { header: "Registered", key: "registered", width: 14 },
+    { header: "Attended", key: "attended", width: 14 },
+    { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+  ];
+  styleHeaderRow(deptSheet.getRow(1));
+  for (const dept of params.analytics.departmentSplit) {
+    deptSheet.addRow(dept);
+  }
+
+  const rosterSheet = workbook.addWorksheet("Attendance and Marks");
+  rosterSheet.columns = [
+    { header: "reg_no", key: "reg_no", width: 18 },
+    { header: "full_name", key: "full_name", width: 26 },
+    { header: "department", key: "department", width: 16 },
+    { header: "year_of_study", key: "year_of_study", width: 14 },
+    { header: "attended", key: "attended", width: 12 },
+    { header: "marked_at", key: "marked_at", width: 24 },
+    { header: "marked_by", key: "marked_by_name", width: 22 },
+    { header: "marks", key: "marks", width: 12 },
+    { header: "max_marks", key: "max_marks", width: 12 },
+    { header: "remarks", key: "remarks", width: 32 },
+  ];
+  styleHeaderRow(rosterSheet.getRow(1));
+  for (const row of params.roster) {
+    rosterSheet.addRow({
+      reg_no: row.reg_no,
+      full_name: row.full_name,
+      department: row.department,
+      year_of_study: row.year_of_study,
+      attended: row.attended ? "Present" : "Absent",
+      marked_at: row.marked_at ?? "",
+      marked_by_name: row.marked_by_name ?? "",
+      marks: row.marks ?? "",
+      max_marks: row.marks !== null ? row.max_marks : "",
+      remarks: row.remarks,
+    });
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
+/** Generates a club-wide Overall Analytics Excel workbook for superiors. */
+export async function buildOverallClubReportWorkbook(
+  summary: OverallDashboardSummary
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+
+  const overviewSheet = workbook.addWorksheet("Club Overview");
+  overviewSheet.columns = [
+    { header: "Metric", key: "metric", width: 34 },
+    { header: "Value", key: "value", width: 22 },
+  ];
+  styleHeaderRow(overviewSheet.getRow(1));
+  overviewSheet.addRows([
+    { metric: "Total Unique Participants", value: summary.totalParticipants },
+    { metric: "Total Events", value: summary.totalEvents },
+    { metric: "Completed Events", value: summary.completedEvents },
+    { metric: "Ongoing Events", value: summary.ongoingEvents },
+    { metric: "Upcoming Events", value: summary.upcomingEvents },
+    { metric: "Repeat Participants (2+ Events)", value: summary.repeatParticipants },
+    { metric: "Repeat Participant Rate (%)", value: `${summary.repeatParticipantRate}%` },
+    { metric: "Total Registrations", value: summary.totalRegistrations },
+    { metric: "Total Attended", value: summary.totalAttended },
+    { metric: "Overall Attendance Rate (%)", value: `${summary.overallAttendanceRate}%` },
+  ]);
+
+  const trendSheet = workbook.addWorksheet("Event Attendance Trend");
+  trendSheet.columns = [
+    { header: "Event Name", key: "eventName", width: 30 },
+    { header: "Date", key: "eventDate", width: 14 },
+    { header: "Status", key: "status", width: 14 },
+    { header: "Registered", key: "registeredCount", width: 14 },
+    { header: "Attended", key: "attendedCount", width: 14 },
+    { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+  ];
+  styleHeaderRow(trendSheet.getRow(1));
+  for (const item of summary.eventTrend) {
+    trendSheet.addRow(item);
+  }
+
+  const deptSheet = workbook.addWorksheet("Department Breakdown");
+  deptSheet.columns = [
+    { header: "Department", key: "department", width: 24 },
+    { header: "Registrations", key: "registered", width: 16 },
+    { header: "Attended", key: "attended", width: 14 },
+    { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+  ];
+  styleHeaderRow(deptSheet.getRow(1));
+  for (const dept of summary.departmentSplit) {
+    deptSheet.addRow(dept);
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}

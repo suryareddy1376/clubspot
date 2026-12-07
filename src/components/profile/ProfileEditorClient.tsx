@@ -1,0 +1,426 @@
+"use client";
+
+import * as React from "react";
+import {
+  Camera,
+  Check,
+  Plus,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
+import type { MemberRecord } from "@/lib/types/database";
+import {
+  MAX_PROFILE_PHOTO_BYTES,
+  memberProfileUpdateSchema,
+} from "@/lib/validation/schemas";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import {
+  FieldWrapper,
+  Input,
+  Textarea,
+} from "@/components/ui/FormControls";
+import { InlineAlert } from "@/components/ui/InlineAlert";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
+
+export function ProfileEditorClient({
+  initialMember,
+}: {
+  initialMember: MemberRecord;
+}) {
+  const [member, setMember] = React.useState(initialMember);
+  const [fullName, setFullName] = React.useState(initialMember.full_name);
+  const [department, setDepartment] = React.useState(initialMember.department);
+  const [yearOfStudy, setYearOfStudy] = React.useState(
+    initialMember.year_of_study
+  );
+  const [about, setAbout] = React.useState(initialMember.about);
+  const [skills, setSkills] = React.useState<string[]>(initialMember.skills);
+  const [skillInput, setSkillInput] = React.useState("");
+  const [githubUrl, setGithubUrl] = React.useState(
+    initialMember.github_url ?? ""
+  );
+  const [linkedinUrl, setLinkedinUrl] = React.useState(
+    initialMember.linkedin_url ?? ""
+  );
+  const [photoVersion, setPhotoVersion] = React.useState(0);
+
+  const [saving, setSaving] = React.useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
+    {}
+  );
+  const [feedback, setFeedback] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
+
+  function addSkill() {
+    const clean = skillInput.trim();
+    if (!clean) return;
+    if (skills.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+      setSkillInput("");
+      return;
+    }
+    if (skills.length >= 25) {
+      setFeedback({
+        tone: "danger",
+        message: "You can add up to 25 skills.",
+      });
+      return;
+    }
+    setSkills((prev) => [...prev, clean]);
+    setSkillInput("");
+  }
+
+  function removeSkill(target: string) {
+    setSkills((prev) => prev.filter((s) => s !== target));
+  }
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFeedback(null);
+
+    if (file.size > MAX_PROFILE_PHOTO_BYTES) {
+      setFeedback({
+        tone: "danger",
+        message: "Upload failed. Profile photo must be 2 MB or smaller.",
+      });
+      e.target.value = "";
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+      const res = await fetch("/api/profile/photo", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        photo_path?: string;
+      };
+      if (!res.ok) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Photo upload failed.",
+        });
+        return;
+      }
+      setMember((prev) => ({
+        ...prev,
+        photo_path: payload.photo_path ?? prev.photo_path,
+      }));
+      setPhotoVersion((v) => v + 1);
+      setFeedback({ tone: "success", message: "Profile photo updated." });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while uploading photo.",
+      });
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleRemovePhoto() {
+    setUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/profile/photo", { method: "DELETE" });
+      if (!res.ok) {
+        setFeedback({ tone: "danger", message: "Could not remove photo." });
+        return;
+      }
+      setMember((prev) => ({ ...prev, photo_path: null }));
+      setFeedback({ tone: "success", message: "Profile photo removed." });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback(null);
+    setFieldErrors({});
+
+    const candidate = {
+      full_name: fullName,
+      department,
+      year_of_study: yearOfStudy,
+      about,
+      skills,
+      github_url: githubUrl,
+      linkedin_url: linkedinUrl,
+    };
+
+    const parsed = memberProfileUpdateSchema.safeParse(candidate);
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "form");
+        if (!errs[key]) errs[key] = issue.message;
+      }
+      setFieldErrors(errs);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/members/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        member?: MemberRecord;
+      };
+
+      if (!res.ok || !payload.member) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Failed to update profile.",
+        });
+        return;
+      }
+
+      setMember(payload.member);
+      setFeedback({ tone: "success", message: "Your profile has been saved." });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving profile.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="av-enter max-w-3xl space-y-6">
+      <div className="space-y-1.5 pb-6 border-b border-[var(--border-subtle)]">
+        <p className="kicker-index">Identity</p>
+        <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
+        <p className="body-6 text-[var(--text-secondary)]">
+          Keep your details and links up to date for fellow club members.
+        </p>
+      </div>
+
+      {feedback ? (
+        <InlineAlert tone={feedback.tone} message={feedback.message} />
+      ) : null}
+
+      {/* Read-only role & email + Photo upload */}
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div key={photoVersion}>
+              <MemberAvatar
+                memberId={member.id}
+                fullName={fullName}
+                email={member.email}
+                hasPhoto={Boolean(member.photo_path)}
+                size="lg"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <p className="title-2 text-[var(--text-primary)]">
+                  {fullName.trim() || member.email}
+                </p>
+                <Badge tone={member.role === "superior" ? "accent" : "neutral"}>
+                  {member.role === "superior" ? "Superior" : "Member"}
+                </Badge>
+              </div>
+              <p className="body-6 text-[var(--text-secondary)]">
+                {member.email}
+              </p>
+              <p className="caption-5 text-[var(--text-muted)]">
+                JPG, PNG, or WebP up to 2 MB.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition">
+              <Camera size={16} weight="bold" aria-hidden="true" />
+              <span>{uploadingPhoto ? "Uploading..." : "Change photo"}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={uploadingPhoto}
+                onChange={handlePhotoUpload}
+                className="sr-only"
+              />
+            </label>
+
+            {member.photo_path ? (
+              <Button
+                variant="danger"
+                size="md"
+                disabled={uploadingPhoto}
+                onClick={handleRemovePhoto}
+              >
+                <Trash size={16} weight="bold" aria-hidden="true" />
+                <span>Remove</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+
+      {/* Editable Profile Form */}
+      <Card>
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <FieldWrapper
+            id="prof-name"
+            label="Full name"
+            error={fieldErrors.full_name}
+            required
+          >
+            <Input
+              id="prof-name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              hasError={Boolean(fieldErrors.full_name)}
+              required
+            />
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper
+              id="prof-dept"
+              label="Department"
+              error={fieldErrors.department}
+            >
+              <Input
+                id="prof-dept"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                placeholder="Computer Science and Engineering"
+                hasError={Boolean(fieldErrors.department)}
+              />
+            </FieldWrapper>
+
+            <FieldWrapper
+              id="prof-year"
+              label="Year of study"
+              error={fieldErrors.year_of_study}
+            >
+              <Input
+                id="prof-year"
+                value={yearOfStudy}
+                onChange={(e) => setYearOfStudy(e.target.value)}
+                placeholder="3rd Year"
+                hasError={Boolean(fieldErrors.year_of_study)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper
+            id="prof-about"
+            label="About"
+            error={fieldErrors.about}
+          >
+            <Textarea
+              id="prof-about"
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              placeholder="Share your role in the club and technical interests"
+              hasError={Boolean(fieldErrors.about)}
+            />
+          </FieldWrapper>
+
+          <div className="space-y-2">
+            <label htmlFor="prof-skill-input" className="title-4 text-[var(--text-primary)] block">
+              Skills
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="prof-skill-input"
+                value={skillInput}
+                onChange={(e) => setSkillInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSkill();
+                  }
+                }}
+                placeholder="Add a skill (for example React or Event Operations)"
+              />
+              <Button variant="secondary" onClick={addSkill}>
+                <Plus size={16} weight="bold" aria-hidden="true" />
+                <span>Add</span>
+              </Button>
+            </div>
+            {skills.length > 0 ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-2)] caption-4 text-[var(--text-primary)]"
+                  >
+                    <span>{skill}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${skill}`}
+                      onClick={() => removeSkill(skill)}
+                      className="text-[var(--text-muted)] hover:text-[var(--danger-text)]"
+                    >
+                      <X size={12} weight="bold" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper
+              id="prof-github"
+              label="GitHub link"
+              error={fieldErrors.github_url}
+            >
+              <Input
+                id="prof-github"
+                type="url"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                placeholder="https://github.com/username"
+                hasError={Boolean(fieldErrors.github_url)}
+              />
+            </FieldWrapper>
+
+            <FieldWrapper
+              id="prof-linkedin"
+              label="LinkedIn link"
+              error={fieldErrors.linkedin_url}
+            >
+              <Input
+                id="prof-linkedin"
+                type="url"
+                value={linkedinUrl}
+                onChange={(e) => setLinkedinUrl(e.target.value)}
+                placeholder="https://linkedin.com/in/username"
+                hasError={Boolean(fieldErrors.linkedin_url)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button type="submit" variant="primary" size="touch" loading={saving}>
+              <Check size={18} weight="bold" aria-hidden="true" />
+              <span>{saving ? "Saving..." : "Save profile"}</span>
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}

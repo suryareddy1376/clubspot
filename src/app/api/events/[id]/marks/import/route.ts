@@ -1,0 +1,127 @@
+import { z } from "zod";
+import { requireApiAuth } from "@/lib/auth/session";
+import { getEventRoster } from "@/lib/data/club-queries";
+import { parseMarksMatrix, type ExcelRowError } from "@/lib/excel/column-mapping";
+import { extractSpreadsheetFromFormData } from "@/lib/excel/import-service";
+import { apiError, apiOk } from "@/lib/utils/api-response";
+import type { EventRecord } from "@/lib/types/database";
+
+const uuidSchema = z.string().uuid();
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id: eventId } = await context.params;
+  if (!uuidSchema.safeParse(eventId).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const { data: event } = await auth.supabase
+    .from("events")
+    .select("*")
+    .eq("id", eventId)
+    .maybeSingle<EventRecord>();
+
+  if (!event) return apiError("Event not found.", 404);
+
+  const formData = await request.formData();
+  const skipErrors = formData.get("skipErrors") === "true";
+
+  const extracted = await extractSpreadsheetFromFormData(formData);
+  if (!extracted.ok) {
+    return apiError(extracted.error, extracted.status);
+  }
+
+  const parsed = parseMarksMatrix(
+    extracted.matrix,
+    Number(event.default_max_marks)
+  );
+  if (!parsed.ok) {
+    return apiError(
+      `Missing required column(s): ${parsed.missingColumns.join(", ")}`,
+      400,
+      {
+        missingColumns: parsed.missingColumns,
+        detectedHeaders: parsed.detectedHeaders,
+      }
+    );
+  }
+
+  const { roster } = await getEventRoster(
+    auth.supabase,
+    eventId,
+    "superior",
+    Number(event.default_max_marks)
+  );
+
+  const rosterByRegNo = new Map(roster.map((row) => [row.reg_no, row]));
+  const eligibleRows = [];
+  const allErrors: ExcelRowError[] = [...parsed.errorRows];
+
+  for (const row of parsed.validRows) {
+    const match = rosterByRegNo.get(row.reg_no);
+    if (!match) {
+      allErrors.push({
+        rowNumber: row.rowNumber,
+        regNo: row.reg_no,
+        reason: "Participant is not registered for this event",
+        raw: { reg_no: row.reg_no, marks: String(row.marks) },
+      });
+      continue;
+    }
+    if (!match.attended) {
+      allErrors.push({
+        rowNumber: row.rowNumber,
+        regNo: row.reg_no,
+        reason: "Marks can only be entered for participants marked present",
+        raw: { reg_no: row.reg_no, marks: String(row.marks) },
+      });
+      continue;
+    }
+    eligibleRows.push({
+      reg_no: row.reg_no,
+      marks: row.marks,
+      max_marks: row.max_marks,
+      remarks: row.remarks,
+    });
+  }
+
+  if (allErrors.length > 0 && !skipErrors) {
+    return apiError(
+      `Marks import aborted because ${allErrors.length} row(s) failed validation.`,
+      400,
+      { errorRows: allErrors }
+    );
+  }
+
+  if (eligibleRows.length === 0) {
+    return apiError("No eligible present participants found to grade.", 400, {
+      errorRows: allErrors,
+    });
+  }
+
+  const { data, error } = await auth.supabase.rpc("import_event_marks", {
+    p_event_id: eventId,
+    p_rows: eligibleRows,
+  });
+
+  if (error) {
+    return apiError(error.message, 400);
+  }
+
+  const rpcRes = data as { inserted_count: number; updated_count: number };
+
+  return apiOk({
+    summary: {
+      insertedCount: rpcRes.inserted_count,
+      updatedCount: rpcRes.updated_count,
+      skippedCount: parsed.duplicateInSheetSkipped,
+      errorCount: allErrors.length,
+    },
+    errorRows: allErrors,
+  });
+}

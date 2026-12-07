@@ -1,0 +1,55 @@
+import { requireActiveMember } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { ParticipantRecord } from "@/lib/types/database";
+import {
+  ParticipantsSearchClient,
+  type ParticipantListItem,
+} from "@/components/participants/ParticipantsSearchClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function ParticipantsPage() {
+  await requireActiveMember();
+  const supabase = await createSupabaseServerClient();
+
+  const { data: participants } = await supabase
+    .from("participants")
+    .select("*")
+    .order("reg_no", { ascending: true })
+    .limit(100);
+
+  const list = (participants ?? []) as ParticipantRecord[];
+  const ids = list.map((p) => p.id);
+
+  const countsMap = new Map<string, { registered: number; attended: number }>();
+  if (ids.length > 0) {
+    const { data: regs } = await supabase
+      .from("registrations")
+      .select("participant_id, attended")
+      .in("participant_id", ids);
+
+    for (const r of (regs ?? []) as {
+      participant_id: string;
+      attended: boolean;
+    }[]) {
+      const curr = countsMap.get(r.participant_id) ?? {
+        registered: 0,
+        attended: 0,
+      };
+      curr.registered += 1;
+      if (r.attended) curr.attended += 1;
+      countsMap.set(r.participant_id, curr);
+    }
+  }
+
+  const initialParticipants: ParticipantListItem[] = list.map((p) => {
+    const counts = countsMap.get(p.id) ?? { registered: 0, attended: 0 };
+    return {
+      ...p,
+      eventsRegistered: counts.registered,
+      eventsAttended: counts.attended,
+    };
+  });
+
+  return <ParticipantsSearchClient initialParticipants={initialParticipants} />;
+}

@@ -1,0 +1,78 @@
+import { z } from "zod";
+import { requireApiAuth } from "@/lib/auth/session";
+import { getParticipantDetail } from "@/lib/data/club-queries";
+import { participantUpdateSchema } from "@/lib/validation/schemas";
+import { apiError, apiOk } from "@/lib/utils/api-response";
+import type { ParticipantRecord } from "@/lib/types/database";
+
+const uuidSchema = z.string().uuid();
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("member");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid participant ID.", 400);
+  }
+
+  try {
+    const detail = await getParticipantDetail(
+      auth.supabase,
+      id,
+      auth.member.role
+    );
+    if (!detail.participant) {
+      return apiError("Participant not found.", 404);
+    }
+    return apiOk(detail);
+  } catch (err) {
+    return apiError(
+      err instanceof Error ? err.message : "Failed to load participant.",
+      500
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid participant ID.", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Invalid JSON request body.", 400);
+  }
+
+  const parsed = participantUpdateSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid participant fields.",
+      400
+    );
+  }
+
+  const { data, error } = await auth.supabase
+    .from("participants")
+    .update(parsed.data)
+    .eq("id", id)
+    .select("*")
+    .maybeSingle<ParticipantRecord>();
+
+  if (error) return apiError(error.message, 400);
+  if (!data) return apiError("Participant not found.", 404);
+
+  return apiOk({ participant: data });
+}

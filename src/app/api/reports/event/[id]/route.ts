@@ -1,0 +1,71 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireApiAuth } from "@/lib/auth/session";
+import { getEventRoster } from "@/lib/data/club-queries";
+import { computeEventAnalytics } from "@/lib/domain/analytics";
+import { buildEventReportWorkbook } from "@/lib/excel/workbook";
+import { apiError } from "@/lib/utils/api-response";
+import type { EventRecord } from "@/lib/types/database";
+
+const uuidSchema = z.string().uuid();
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const { data: event, error } = await auth.supabase
+    .from("events")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle<EventRecord>();
+
+  if (error) return apiError(error.message, 500);
+  if (!event) return apiError("Event not found.", 404);
+
+  try {
+    const { roster } = await getEventRoster(
+      auth.supabase,
+      id,
+      "superior",
+      Number(event.default_max_marks)
+    );
+    const analytics = computeEventAnalytics(
+      roster.map((r) => ({
+        department: r.department,
+        attended: r.attended,
+        marks: r.marks,
+        maxMarks: r.max_marks,
+      }))
+    );
+
+    const buffer = await buildEventReportWorkbook({ event, roster, analytics });
+    const safeSlug = event.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 48);
+
+    return new NextResponse(new Uint8Array(buffer), {
+      status: 200,
+      headers: {
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${safeSlug || "event"}_report.xlsx"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (err) {
+    return apiError(
+      err instanceof Error ? err.message : "Failed to generate event report.",
+      500
+    );
+  }
+}

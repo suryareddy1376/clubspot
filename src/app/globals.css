@@ -1,0 +1,287 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* AV Skill Foundation: Linear Near-Black Dark & Clean White Light Themes */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #010102;
+  --bg-surface: #0f1011;
+  --bg-surface-2: #141516;
+  --bg-subtle: #18191a;
+  --bg-elevated: #191a1b;
+
+  --text-primary: #f4f5f7;
+  --text-secondary: #a1a6b3;
+  --text-muted: #787d8a;
+
+  --border-subtle: #23252a;
+  --border-strong: #34343a;
+  --border-highlight: #3e3e44;
+
+  --accent-primary: #5e6ad2;
+  --accent-cta: #515ec9;
+  --accent-primary-hover: #6d78e0;
+  --accent-text: #a5b0ff;
+  --accent-surface: rgba(94, 106, 210, 0.14);
+  --accent-border: rgba(94, 106, 210, 0.36);
+
+  --info-text: #c7ceff;
+  --backdrop-scrim: rgba(1, 1, 2, 0.75);
+
+  --success-text: #6ee7b7;
+  --success-cta: #059669;
+  --success-cta-hover: #047857;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --success-border: rgba(16, 185, 129, 0.3);
+
+  --warning-text: #fcd34d;
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-border: rgba(245, 158, 11, 0.3);
+
+  --danger-text: #fca5a5;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.3);
+
+  --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+  --ease-club: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #ffffff;
+  --bg-surface: #f8f9fb;
+  --bg-surface-2: #f1f3f6;
+  --bg-subtle: #e9ecf2;
+  --bg-elevated: #ffffff;
+
+  --text-primary: #111318;
+  --text-secondary: #4a505e;
+  --text-muted: #666d7e;
+
+  --border-subtle: #e4e7ee;
+  --border-strong: #cfd4df;
+  --border-highlight: #b6bdcc;
+
+  --accent-primary: #4f5bd5;
+  --accent-cta: #4854c8;
+  --accent-primary-hover: #3d48b8;
+  --accent-text: #3f4bb8;
+  --accent-surface: rgba(79, 91, 213, 0.1);
+  --accent-border: rgba(72, 84, 200, 0.3);
+
+  --info-text: #3730a3;
+  --backdrop-scrim: rgba(15, 23, 42, 0.42);
+
+  --success-text: #047857;
+  --success-cta: #059669;
+  --success-cta-hover: #047857;
+  --success-bg: rgba(5, 150, 105, 0.1);
+  --success-border: rgba(5, 150, 105, 0.28);
+
+  --warning-text: #b45309;
+  --warning-bg: rgba(217, 119, 6, 0.11);
+  --warning-border: rgba(217, 119, 6, 0.3);
+
+  --danger-text: #b91c1c;
+  --danger-bg: rgba(220, 38, 38, 0.1);
+  --danger-border: rgba(220, 38, 38, 0.26);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-style: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+    font-style: normal;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--accent-surface);
+    color: var(--text-primary);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Responsive Mobile-First Pentagram Scale + Framer Micro-interactions */
+@layer components {
+  .heading-1 {
+    @apply text-[1.75rem] sm:text-5xl lg:text-[3.25rem] font-semibold;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+  }
+  .heading-2 {
+    @apply text-2xl sm:text-4xl lg:text-5xl font-semibold;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+  }
+  .heading-3 {
+    @apply text-[1.375rem] sm:text-[1.75rem] lg:text-[2rem] font-semibold;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .heading-4 {
+    @apply text-lg sm:text-2xl lg:text-[1.75rem] font-semibold;
+    letter-spacing: -0.018em;
+    line-height: 1.2;
+  }
+  .heading-5 {
+    @apply text-[1.0625rem] sm:text-xl lg:text-2xl font-semibold;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+  .heading-6 {
+    @apply text-base sm:text-lg lg:text-xl font-semibold;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .title-1 {
+    @apply text-base sm:text-xl font-medium;
+    letter-spacing: -0.01em;
+  }
+  .title-2 {
+    @apply text-[0.9375rem] sm:text-lg font-medium;
+    letter-spacing: -0.008em;
+  }
+  .title-3 {
+    @apply text-[0.9375rem] sm:text-base font-medium;
+  }
+  .title-4 {
+    @apply text-sm font-medium;
+  }
+  .title-5 {
+    @apply text-xs font-medium;
+  }
+
+  .body-1 {
+    @apply text-[0.9375rem] sm:text-base font-semibold;
+  }
+  .body-2 {
+    @apply text-[0.9375rem] sm:text-base font-medium;
+  }
+  .body-3 {
+    @apply text-[0.9375rem] sm:text-base font-normal;
+  }
+  .body-4 {
+    @apply text-sm font-semibold;
+  }
+  .body-5 {
+    @apply text-sm font-medium;
+  }
+  .body-6 {
+    @apply text-[0.8125rem] sm:text-sm font-normal;
+  }
+
+  .button-lg {
+    @apply text-[0.9375rem] sm:text-base font-semibold;
+  }
+  .button-md {
+    @apply text-sm font-semibold;
+  }
+  .button-sm {
+    @apply text-sm font-medium;
+  }
+  .button-xsm {
+    @apply text-xs font-medium;
+  }
+
+  .caption-1 {
+    @apply text-xs sm:text-sm font-medium;
+  }
+  .caption-2 {
+    @apply text-xs sm:text-sm font-normal;
+  }
+  .caption-3 {
+    @apply text-xs font-semibold;
+  }
+  .caption-4 {
+    @apply text-xs font-medium;
+  }
+  .caption-5 {
+    @apply text-xs font-normal;
+  }
+
+  .kicker-index {
+    @apply font-mono text-[11px] sm:text-xs font-medium uppercase tracking-widest text-[var(--text-muted)];
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .club-transition {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-club);
+  }
+
+  .club-spring {
+    transition-property: transform, opacity;
+    transition-duration: 240ms;
+    transition-timing-function: var(--ease-spring);
+  }
+}
+
+@keyframes avFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.av-enter {
+  animation: avFadeRise 260ms var(--ease-club) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-enter {
+    animation: none;
+  }
+}

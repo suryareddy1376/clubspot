@@ -1,0 +1,521 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  computeOverallDashboard,
+  type OverallDashboardSummary,
+} from "@/lib/domain/analytics";
+import type {
+  AttendanceLogRecord,
+  ConfidentialFileRecord,
+  EventMarkRow,
+  EventRecord,
+  EventRosterRow,
+  EventStatus,
+  MemberRecord,
+  MemberRole,
+  ParticipantRecord,
+} from "@/lib/types/database";
+
+export interface EventWithCounts extends EventRecord {
+  registeredCount: number;
+  attendedCount: number;
+}
+
+export interface ParticipantHistoryItem {
+  registrationId: string;
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  venue: string;
+  status: EventRecord["status"];
+  attended: boolean;
+  markedAt: string | null;
+  marks: number | null;
+  maxMarks: number | null;
+  remarks: string | null;
+}
+
+export interface AttendanceLogViewItem extends AttendanceLogRecord {
+  participantName: string;
+  participantRegNo: string;
+  changedByName: string;
+}
+
+/** Fetches all events ordered newest first, enriched with registration and attendance counts. */
+export async function listEventsWithCounts(
+  supabase: SupabaseClient
+): Promise<EventWithCounts[]> {
+  const { data: events, error: eventsError } = await supabase
+    .from("events")
+    .select("*")
+    .order("event_date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (eventsError) {
+    throw new Error(eventsError.message);
+  }
+
+  const eventList = (events ?? []) as EventRecord[];
+  if (eventList.length === 0) {
+    return [];
+  }
+
+  const { data: regs, error: regsError } = await supabase
+    .from("registrations")
+    .select("event_id, attended");
+
+  if (regsError) {
+    throw new Error(regsError.message);
+  }
+
+  const countsByEvent = new Map<
+    string,
+    { registered: number; attended: number }
+  >();
+
+  for (const reg of (regs ?? []) as { event_id: string; attended: boolean }[]) {
+    const entry = countsByEvent.get(reg.event_id) ?? {
+      registered: 0,
+      attended: 0,
+    };
+    entry.registered += 1;
+    if (reg.attended) entry.attended += 1;
+    countsByEvent.set(reg.event_id, entry);
+  }
+
+  return eventList.map((ev) => {
+    const counts = countsByEvent.get(ev.id) ?? { registered: 0, attended: 0 };
+    return {
+      ...ev,
+      registeredCount: counts.registered,
+      attendedCount: counts.attended,
+    };
+  });
+}
+
+/** Fetches the full registration roster for an event, including marks only for superiors. */
+export async function getEventRoster(
+  supabase: SupabaseClient,
+  eventId: string,
+  role: MemberRole,
+  defaultMaxMarks: number
+): Promise<{
+  roster: EventMarkRow[];
+  logs: AttendanceLogViewItem[];
+}> {
+  const { data: regRows, error: regError } = await supabase
+    .from("registrations")
+    .select(
+      `
+      id,
+      participant_id,
+      event_id,
+      attended,
+      marked_at,
+      marked_by,
+      participants!inner (
+        id,
+        reg_no,
+        full_name,
+        department,
+        year_of_study,
+        email,
+        phone
+      )
+    `
+    )
+    .eq("event_id", eventId);
+
+  if (regError) {
+    throw new Error(regError.message);
+  }
+
+  const { data: membersData } = await supabase
+    .from("members")
+    .select("id, full_name, email");
+
+  const memberNameMap = new Map<string, string>();
+  for (const m of (membersData ?? []) as {
+    id: string;
+    full_name: string;
+    email: string;
+  }[]) {
+    memberNameMap.set(m.id, m.full_name.trim() || m.email);
+  }
+
+  type RawRegJoin = {
+    id: string;
+    participant_id: string;
+    event_id: string;
+    attended: boolean;
+    marked_at: string | null;
+    marked_by: string | null;
+    participants:
+      | {
+          id: string;
+          reg_no: string;
+          full_name: string;
+          department: string;
+          year_of_study: string;
+          email: string;
+          phone: string;
+        }
+      | {
+          id: string;
+          reg_no: string;
+          full_name: string;
+          department: string;
+          year_of_study: string;
+          email: string;
+          phone: string;
+        }[];
+  };
+
+  const marksByReg = new Map<
+    string,
+    {
+      id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+      updated_at: string;
+    }
+  >();
+
+  const typedRegs = (regRows ?? []) as unknown as RawRegJoin[];
+  const registrationIds = typedRegs.map((r) => r.id);
+
+  if (role === "superior" && registrationIds.length > 0) {
+    const { data: marksData, error: marksError } = await supabase
+      .from("event_marks")
+      .select("id, registration_id, marks, max_marks, remarks, updated_at")
+      .in("registration_id", registrationIds);
+
+    if (marksError) {
+      throw new Error(marksError.message);
+    }
+
+    for (const m of (marksData ?? []) as {
+      id: string;
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+      updated_at: string;
+    }[]) {
+      marksByReg.set(m.registration_id, {
+        id: m.id,
+        marks: Number(m.marks),
+        max_marks: Number(m.max_marks),
+        remarks: m.remarks,
+        updated_at: m.updated_at,
+      });
+    }
+  }
+
+  const participantLookup = new Map<
+    string,
+    { reg_no: string; full_name: string }
+  >();
+
+  const roster: EventMarkRow[] = typedRegs
+    .map((row) => {
+      const p = Array.isArray(row.participants)
+        ? row.participants[0]
+        : row.participants;
+      if (!p) {
+        return null;
+      }
+      participantLookup.set(p.id, {
+        reg_no: p.reg_no,
+        full_name: p.full_name,
+      });
+
+      const mark = role === "superior" ? marksByReg.get(row.id) : undefined;
+      const baseRow: EventRosterRow = {
+        registration_id: row.id,
+        participant_id: row.participant_id,
+        event_id: row.event_id,
+        reg_no: p.reg_no,
+        full_name: p.full_name,
+        department: p.department,
+        year_of_study: p.year_of_study,
+        email: p.email,
+        phone: p.phone,
+        attended: row.attended,
+        marked_at: row.marked_at,
+        marked_by: row.marked_by,
+        marked_by_name: row.marked_by
+          ? (memberNameMap.get(row.marked_by) ?? "Club Member")
+          : null,
+      };
+
+      return {
+        ...baseRow,
+        mark_id: mark?.id ?? null,
+        marks: mark ? mark.marks : null,
+        max_marks: mark?.max_marks ?? defaultMaxMarks,
+        remarks: mark?.remarks ?? "",
+        mark_updated_at: mark?.updated_at ?? null,
+      };
+    })
+    .filter((item): item is EventMarkRow => item !== null)
+    .sort((a, b) => a.reg_no.localeCompare(b.reg_no));
+
+  const { data: logsData } = await supabase
+    .from("attendance_log")
+    .select("*")
+    .eq("event_id", eventId)
+    .order("changed_at", { ascending: false })
+    .limit(100);
+
+  const logs: AttendanceLogViewItem[] = (
+    (logsData ?? []) as AttendanceLogRecord[]
+  ).map((log) => {
+    const participant = participantLookup.get(log.participant_id);
+    return {
+      ...log,
+      participantName: participant?.full_name ?? "Participant",
+      participantRegNo: participant?.reg_no ?? "",
+      changedByName: memberNameMap.get(log.changed_by) ?? "Club Member",
+    };
+  });
+
+  return { roster, logs };
+}
+
+/** Fetches a participant's profile and event participation history. */
+export async function getParticipantDetail(
+  supabase: SupabaseClient,
+  participantId: string,
+  role: MemberRole
+): Promise<{
+  participant: ParticipantRecord | null;
+  history: ParticipantHistoryItem[];
+}> {
+  const { data: participant, error } = await supabase
+    .from("participants")
+    .select("*")
+    .eq("id", participantId)
+    .maybeSingle<ParticipantRecord>();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!participant) {
+    return { participant: null, history: [] };
+  }
+
+  const { data: regs, error: regsError } = await supabase
+    .from("registrations")
+    .select(
+      `
+      id,
+      event_id,
+      attended,
+      marked_at,
+      events!inner (
+        id,
+        name,
+        event_date,
+        venue,
+        status
+      )
+    `
+    )
+    .eq("participant_id", participantId);
+
+  if (regsError) {
+    throw new Error(regsError.message);
+  }
+
+  type RawHistoryJoin = {
+    id: string;
+    event_id: string;
+    attended: boolean;
+    marked_at: string | null;
+    events:
+      | {
+          id: string;
+          name: string;
+          event_date: string;
+          venue: string;
+          status: EventRecord["status"];
+        }
+      | {
+          id: string;
+          name: string;
+          event_date: string;
+          venue: string;
+          status: EventRecord["status"];
+        }[];
+  };
+
+  const typedRegs = (regs ?? []) as unknown as RawHistoryJoin[];
+  const marksMap = new Map<
+    string,
+    { marks: number; max_marks: number; remarks: string }
+  >();
+
+  if (role === "superior" && typedRegs.length > 0) {
+    const regIds = typedRegs.map((r) => r.id);
+    const { data: marks } = await supabase
+      .from("event_marks")
+      .select("registration_id, marks, max_marks, remarks")
+      .in("registration_id", regIds);
+
+    for (const m of (marks ?? []) as {
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+    }[]) {
+      marksMap.set(m.registration_id, {
+        marks: Number(m.marks),
+        max_marks: Number(m.max_marks),
+        remarks: m.remarks,
+      });
+    }
+  }
+
+  const history: ParticipantHistoryItem[] = typedRegs
+    .map((reg) => {
+      const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
+      if (!ev) return null;
+      const mark = role === "superior" ? marksMap.get(reg.id) : undefined;
+      return {
+        registrationId: reg.id,
+        eventId: ev.id,
+        eventName: ev.name,
+        eventDate: ev.event_date,
+        venue: ev.venue,
+        status: ev.status,
+        attended: reg.attended,
+        markedAt: reg.marked_at,
+        marks: mark ? mark.marks : null,
+        maxMarks: mark ? mark.max_marks : null,
+        remarks: mark ? mark.remarks : null,
+      };
+    })
+    .filter((item): item is ParticipantHistoryItem => item !== null)
+    .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+
+  return { participant, history };
+}
+
+/** Lists confidential files for superiors with optional search and category filters. */
+export async function listConfidentialFiles(
+  supabase: SupabaseClient,
+  filters?: { query?: string; category?: string; eventId?: string }
+): Promise<
+  (ConfidentialFileRecord & {
+    eventName: string | null;
+    uploadedByName: string | null;
+  })[]
+> {
+  let req = supabase
+    .from("files")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (filters?.query?.trim()) {
+    req = req.ilike("display_name", `%${filters.query.trim()}%`);
+  }
+  if (filters?.category && filters.category !== "all") {
+    req = req.eq("file_category", filters.category);
+  }
+  if (filters?.eventId && filters.eventId !== "all") {
+    req = req.eq("event_id", filters.eventId);
+  }
+
+  const { data: filesData, error } = await req;
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const files = (filesData ?? []) as ConfidentialFileRecord[];
+  if (files.length === 0) return [];
+
+  const [{ data: eventsData }, { data: membersData }] = await Promise.all([
+    supabase.from("events").select("id, name"),
+    supabase.from("members").select("id, full_name, email"),
+  ]);
+
+  const eventMap = new Map<string, string>();
+  for (const ev of (eventsData ?? []) as { id: string; name: string }[]) {
+    eventMap.set(ev.id, ev.name);
+  }
+
+  const memberMap = new Map<string, string>();
+  for (const m of (membersData ?? []) as {
+    id: string;
+    full_name: string;
+    email: string;
+  }[]) {
+    memberMap.set(m.id, m.full_name.trim() || m.email);
+  }
+
+  return files.map((file) => ({
+    ...file,
+    eventName: file.event_id ? (eventMap.get(file.event_id) ?? null) : null,
+    uploadedByName: file.uploaded_by
+      ? (memberMap.get(file.uploaded_by) ?? null)
+      : null,
+  }));
+}
+
+/** Lists club members (active only for members; all accounts for superiors). */
+export async function listClubMembers(
+  supabase: SupabaseClient,
+  includeInactive: boolean
+): Promise<MemberRecord[]> {
+  let query = supabase
+    .from("members")
+    .select("*")
+    .order("role", { ascending: false })
+    .order("full_name", { ascending: true });
+
+  if (!includeInactive) {
+    query = query.eq("is_active", true);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(error.message);
+  }
+  return (data ?? []) as MemberRecord[];
+}
+
+/** Fetches club-wide participant, event, and registration data for the overall dashboard. */
+export async function getOverallDashboardSummary(
+  supabase: SupabaseClient
+): Promise<OverallDashboardSummary> {
+  const [participantsRes, eventsRes, registrationsRes] = await Promise.all([
+    supabase.from("participants").select("id, department"),
+    supabase.from("events").select("id, name, event_date, status"),
+    supabase
+      .from("registrations")
+      .select("participant_id, event_id, attended"),
+  ]);
+
+  if (participantsRes.error) throw new Error(participantsRes.error.message);
+  if (eventsRes.error) throw new Error(eventsRes.error.message);
+  if (registrationsRes.error) throw new Error(registrationsRes.error.message);
+
+  return computeOverallDashboard({
+    participants: (participantsRes.data ?? []) as {
+      id: string;
+      department: string;
+    }[],
+    events: (eventsRes.data ?? []) as {
+      id: string;
+      name: string;
+      event_date: string;
+      status: EventStatus;
+    }[],
+    registrations: (registrationsRes.data ?? []) as {
+      participant_id: string;
+      event_id: string;
+      attended: boolean;
+    }[],
+  });
+}

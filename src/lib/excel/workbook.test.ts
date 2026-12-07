@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import ExcelJS from "exceljs";
+import {
+  buildErrorReportWorkbook,
+  buildEventReportWorkbook,
+  buildOverallClubReportWorkbook,
+  buildParticipantTemplateWorkbook,
+  readSpreadsheetMatrix,
+} from "./workbook";
+import { parseParticipantMatrix } from "./column-mapping";
+
+describe("ExcelJS workbook generation and parsing round-trips", () => {
+  it("generates a participant template that parses cleanly back through parseParticipantMatrix", async () => {
+    const buffer = await buildParticipantTemplateWorkbook();
+    expect(buffer.byteLength).toBeGreaterThan(0);
+
+    const matrix = await readSpreadsheetMatrix(buffer, "template.xlsx");
+    const parsed = parseParticipantMatrix(matrix);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.validRows).toHaveLength(1);
+      expect(parsed.validRows[0]?.reg_no).toBe("99220041001");
+      expect(parsed.validRows[0]?.department).toBe("CSE");
+    }
+  });
+
+  it("builds downloadable error, event, and overall club workbooks with expected sheets", async () => {
+    const errorBuf = await buildErrorReportWorkbook([
+      {
+        rowNumber: 3,
+        regNo: "99220041099",
+        reason: "Missing department",
+        raw: { reg_no: "99220041099", full_name: "Test" },
+      },
+    ]);
+    expect(errorBuf.byteLength).toBeGreaterThan(0);
+
+    const eventBuf = await buildEventReportWorkbook({
+      event: {
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        name: "AI Workshop",
+        event_date: "2026-12-07",
+        venue: "KARE Hall",
+        description: "Hands on session",
+        status: "completed",
+        default_max_marks: 100,
+        created_by: null,
+        created_at: "2026-12-07T00:00:00Z",
+        updated_at: "2026-12-07T00:00:00Z",
+      },
+      roster: [],
+      analytics: {
+        registeredCount: 0,
+        attendedCount: 0,
+        absentCount: 0,
+        attendanceRate: 0,
+        departmentSplit: [],
+        marksSummary: {
+          gradedCount: 0,
+          pendingGradeCount: 0,
+          averageMarks: null,
+          averagePercent: null,
+          highestMarks: null,
+          lowestMarks: null,
+          bands: [],
+        },
+      },
+    });
+
+    const loadedEventWb = new ExcelJS.Workbook();
+    await loadedEventWb.xlsx.read(
+      (await import("node:stream")).Readable.from(eventBuf)
+    );
+    expect(loadedEventWb.worksheets.map((w) => w.name)).toEqual([
+      "Event Summary",
+      "Department Split",
+      "Attendance and Marks",
+    ]);
+
+    const overallBuf = await buildOverallClubReportWorkbook({
+      totalParticipants: 120,
+      totalEvents: 4,
+      completedEvents: 3,
+      ongoingEvents: 1,
+      upcomingEvents: 0,
+      repeatParticipants: 42,
+      repeatParticipantRate: 35,
+      totalRegistrations: 210,
+      totalAttended: 185,
+      overallAttendanceRate: 88.1,
+      eventTrend: [],
+      departmentSplit: [],
+    });
+    expect(overallBuf.byteLength).toBeGreaterThan(0);
+  });
+});

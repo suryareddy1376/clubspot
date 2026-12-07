@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { requireApiAuth } from "@/lib/auth/session";
+import { getEventRoster } from "@/lib/data/club-queries";
+import { computeEventAnalytics } from "@/lib/domain/analytics";
+import { eventSchema } from "@/lib/validation/schemas";
+import { apiError, apiOk } from "@/lib/utils/api-response";
+import type { EventRecord } from "@/lib/types/database";
+
+const uuidSchema = z.string().uuid();
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("member");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const { data: event, error } = await auth.supabase
+    .from("events")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle<EventRecord>();
+
+  if (error) return apiError(error.message, 500);
+  if (!event) return apiError("Event not found.", 404);
+
+  try {
+    const { roster, logs } = await getEventRoster(
+      auth.supabase,
+      id,
+      auth.member.role,
+      Number(event.default_max_marks)
+    );
+
+    const analytics =
+      auth.member.role === "superior"
+        ? computeEventAnalytics(
+            roster.map((r) => ({
+              department: r.department,
+              attended: r.attended,
+              marks: r.marks,
+              maxMarks: r.max_marks,
+            }))
+          )
+        : null;
+
+    return apiOk({ event, roster, logs, analytics });
+  } catch (err) {
+    return apiError(
+      err instanceof Error ? err.message : "Failed to load event roster.",
+      500
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Invalid JSON request body.", 400);
+  }
+
+  const parsed = eventSchema.partial().safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid event update fields.",
+      400
+    );
+  }
+
+  const { data, error } = await auth.supabase
+    .from("events")
+    .update(parsed.data)
+    .eq("id", id)
+    .select("*")
+    .maybeSingle<EventRecord>();
+
+  if (error) return apiError(error.message, 400);
+  if (!data) return apiError("Event not found.", 404);
+
+  return apiOk({ event: data });
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const { error } = await auth.supabase.from("events").delete().eq("id", id);
+  if (error) return apiError(error.message, 400);
+
+  return apiOk({ deleted: true });
+}

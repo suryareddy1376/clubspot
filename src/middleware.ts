@@ -1,0 +1,120 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { isSupabaseConfigured } from "@/lib/env";
+
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/api/health",
+  "/api/auth/login",
+  "/api/auth/logout",
+]);
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname);
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (!isSupabaseConfigured()) {
+    if (pathname === "/" || pathname === "/login" || pathname === "/api/health") {
+      return NextResponse.next();
+    }
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Supabase credentials are not configured yet." },
+        { status: 503 }
+      );
+    }
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("setup", "missing");
+    return NextResponse.redirect(loginUrl);
+  }
+
+  let response = NextResponse.next({
+    request: {
+      headers: request.headers,
+    },
+  });
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+  const supabase = createServerClient(url, anonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+        response = NextResponse.next({
+          request,
+        });
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, options);
+        }
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    if (isPublicPath(pathname)) {
+      return response;
+    }
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    return NextResponse.redirect(loginUrl);
+  }
+
+  const { data: memberRow } = await supabase
+    .from("members")
+    .select("role, is_active")
+    .eq("id", user.id)
+    .maybeSingle<{ role: string; is_active: boolean }>();
+
+  if (!memberRow || !memberRow.is_active) {
+    await supabase.auth.signOut();
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Account is inactive or not registered." },
+        { status: 403 }
+      );
+    }
+    if (pathname !== "/login") {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("error", "deactivated");
+      return NextResponse.redirect(loginUrl);
+    }
+    return response;
+  }
+
+  if (pathname === "/login") {
+    const dest = request.nextUrl.clone();
+    dest.pathname = memberRow.role === "superior" ? "/dashboard" : "/events";
+    dest.search = "";
+    return NextResponse.redirect(dest);
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};

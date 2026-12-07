@@ -1,0 +1,11 @@
+.env
+.env*.local
+/.next
+/out
+/coverage
+/tests
+/supabase
+/scripts
+/.agents
+*.tsbuildinfo
+SETUP.md

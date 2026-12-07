@@ -28,6 +28,10 @@ import {
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { formatDisplayDate } from "@/lib/utils/format";
+import {
+  getDefaultEventStatus,
+  localDateInputValue,
+} from "@/lib/utils/event-status";
 
 const STATUS_BADGE: Record<
   EventStatus,
@@ -62,12 +66,13 @@ export function EventsListClient({
 
   const [createOpen, setCreateOpen] = React.useState(false);
   const [name, setName] = React.useState("");
-  const [eventDate, setEventDate] = React.useState(
-    () => new Date().toISOString().slice(0, 10)
-  );
+  const [eventDate, setEventDate] = React.useState(() => localDateInputValue());
   const [venue, setVenue] = React.useState("");
   const [description, setDescription] = React.useState("");
-  const [status, setStatus] = React.useState<EventStatus>("upcoming");
+  const [status, setStatus] = React.useState<EventStatus>(() =>
+    getDefaultEventStatus(localDateInputValue())
+  );
+  const [statusOverridden, setStatusOverridden] = React.useState(false);
   const [defaultMaxMarks, setDefaultMaxMarks] = React.useState("100");
   const [participantSheet, setParticipantSheet] = React.useState<File | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -186,7 +191,13 @@ export function EventsListClient({
           <Button
             variant="primary"
             size="touch"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              const today = localDateInputValue();
+              setEventDate(today);
+              setStatus(getDefaultEventStatus(today));
+              setStatusOverridden(false);
+              setCreateOpen(true);
+            }}
             className="shrink-0"
           >
             <Plus size={18} weight="bold" aria-hidden="true" />
@@ -463,7 +474,13 @@ export function EventsListClient({
                     id="ev-date"
                     type="date"
                     value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setEventDate(nextDate);
+                      if (!statusOverridden) {
+                        setStatus(getDefaultEventStatus(nextDate));
+                      }
+                    }}
                     required
                   />
                 </FieldWrapper>
@@ -472,7 +489,10 @@ export function EventsListClient({
                   <Select
                     id="ev-status"
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as EventStatus)}
+                    onChange={(e) => {
+                      setStatus(e.target.value as EventStatus);
+                      setStatusOverridden(true);
+                    }}
                   >
                     <option value="upcoming">Upcoming</option>
                     <option value="ongoing">Ongoing</option>

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Input } from "@/components/ui/FormControls";
+import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
 interface AttendancePanelProps {
@@ -27,6 +27,16 @@ interface AttendancePanelProps {
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
   onRefresh: () => Promise<void>;
+}
+
+interface ParticipantSearchResult {
+  id: string;
+  reg_no: string;
+  full_name: string;
+  department: string;
+  year_of_study: string;
+  email: string;
+  phone: string;
 }
 
 const ACTION_LABEL = {
@@ -51,6 +61,26 @@ export function AttendancePanel({
   const [busyRegId, setBusyRegId] = React.useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [bulkLoading, setBulkLoading] = React.useState(false);
+  const [participantModal, setParticipantModal] = React.useState<
+    "add" | "enroll" | null
+  >(null);
+  const [participantBusy, setParticipantBusy] = React.useState(false);
+  const [participantError, setParticipantError] = React.useState<string | null>(
+    null
+  );
+  const [participantSearch, setParticipantSearch] = React.useState("");
+  const [participantMatches, setParticipantMatches] = React.useState<
+    ParticipantSearchResult[]
+  >([]);
+  const [searchingParticipants, setSearchingParticipants] = React.useState(false);
+  const [manualParticipant, setManualParticipant] = React.useState({
+    reg_no: "",
+    full_name: "",
+    department: "",
+    year_of_study: "",
+    email: "",
+    phone: "",
+  });
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -59,6 +89,48 @@ export function AttendancePanel({
   React.useEffect(() => {
     searchRef.current?.focus({ preventScroll: true });
   }, []);
+
+  React.useEffect(() => {
+    if (participantModal !== "enroll" || participantSearch.trim().length < 2) {
+      setParticipantMatches([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearchingParticipants(true);
+      setParticipantError(null);
+      try {
+        const response = await fetch(
+          `/api/events/${eventId}/participants?q=${encodeURIComponent(
+            participantSearch.trim()
+          )}`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        const payload = (await response.json()) as {
+          error?: string;
+          participants?: ParticipantSearchResult[];
+        };
+        if (!response.ok) {
+          setParticipantError(
+            payload.error ?? "Could not search existing participants."
+          );
+          return;
+        }
+        setParticipantMatches(payload.participants ?? []);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setParticipantError("Network error while searching participants.");
+      } finally {
+        if (!controller.signal.aborted) setSearchingParticipants(false);
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [eventId, participantModal, participantSearch]);
 
   const filteredRoster = React.useMemo(() => {
     const clean = query.trim().toLowerCase();
@@ -192,6 +264,92 @@ export function AttendancePanel({
     }
   }
 
+  function closeParticipantModal() {
+    if (participantBusy) return;
+    setParticipantModal(null);
+    setParticipantError(null);
+    setParticipantSearch("");
+  }
+
+  async function handleAddParticipant(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setParticipantBusy(true);
+    setParticipantError(null);
+    try {
+      const response = await fetch(`/api/events/${eventId}/participants`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add", ...manualParticipant }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        summary?: { new_registrations?: number; already_registered_skipped?: number };
+      };
+      if (!response.ok) {
+        setParticipantError(payload.error ?? "Could not add participant.");
+        return;
+      }
+      const added = payload.summary?.new_registrations ?? 0;
+      setFeedback({
+        tone: "success",
+        message:
+          added > 0
+            ? `${manualParticipant.full_name} added to this event.`
+            : `${manualParticipant.full_name} was already registered for this event.`,
+      });
+      setManualParticipant({
+        reg_no: "",
+        full_name: "",
+        department: "",
+        year_of_study: "",
+        email: "",
+        phone: "",
+      });
+      setParticipantModal(null);
+      await onRefresh();
+    } catch {
+      setParticipantError("Network error while adding participant.");
+    } finally {
+      setParticipantBusy(false);
+    }
+  }
+
+  async function handleEnrollParticipant(participant: ParticipantSearchResult) {
+    setParticipantBusy(true);
+    setParticipantError(null);
+    try {
+      const response = await fetch(`/api/events/${eventId}/participants`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "enroll",
+          participant_id: participant.id,
+        }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        enrolled?: boolean;
+      };
+      if (!response.ok) {
+        setParticipantError(payload.error ?? "Could not enroll participant.");
+        return;
+      }
+      setFeedback({
+        tone: "success",
+        message: payload.enrolled
+          ? `${participant.full_name} enrolled in this event.`
+          : `${participant.full_name} is already enrolled in this event.`,
+      });
+      setParticipantModal(null);
+      setParticipantSearch("");
+      await onRefresh();
+    } catch {
+      setParticipantError("Network error while enrolling participant.");
+    } finally {
+      setParticipantBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Live Counter Bar */}
@@ -279,6 +437,32 @@ export function AttendancePanel({
             ) : null}
           </div>
         </div>
+        {currentMember.role === "superior" ? (
+          <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setParticipantError(null);
+                setParticipantModal("add");
+              }}
+            >
+              + Add participant
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setParticipantError(null);
+                setParticipantModal("enroll");
+              }}
+            >
+              + Enroll existing participant
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       {feedback ? (
@@ -443,6 +627,184 @@ export function AttendancePanel({
         onConfirm={handleBulkMark}
         onCancel={() => setBulkOpen(false)}
       />
+
+      {participantModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="participant-dialog-title"
+        >
+          <Card surface={3} className="av-enter w-full max-w-xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="participant-dialog-title"
+                  className="heading-6 text-[var(--text-primary)]"
+                >
+                  {participantModal === "add"
+                    ? "Add participant"
+                    : "Enroll existing participant"}
+                </h2>
+                <p className="body-6 mt-1 text-[var(--text-secondary)]">
+                  {participantModal === "add"
+                    ? "Add a walk-in participant to the shared registry and this event."
+                    : "Search the participant registry for someone not yet enrolled."}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={participantBusy}
+                onClick={closeParticipantModal}
+              >
+                Close
+              </Button>
+            </div>
+
+            {participantError ? (
+              <InlineAlert tone="danger" message={participantError} />
+            ) : null}
+
+            {participantModal === "add" ? (
+              <form onSubmit={handleAddParticipant} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FieldWrapper id="manual-reg-no" label="Registration number" required>
+                    <Input
+                      id="manual-reg-no"
+                      value={manualParticipant.reg_no}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          reg_no: e.target.value,
+                        }))
+                      }
+                      required
+                      maxLength={40}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="manual-full-name" label="Full name" required>
+                    <Input
+                      id="manual-full-name"
+                      value={manualParticipant.full_name}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          full_name: e.target.value,
+                        }))
+                      }
+                      required
+                      maxLength={120}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="manual-department" label="Department" required>
+                    <Input
+                      id="manual-department"
+                      value={manualParticipant.department}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          department: e.target.value,
+                        }))
+                      }
+                      required
+                      maxLength={100}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="manual-year" label="Year of study">
+                    <Input
+                      id="manual-year"
+                      value={manualParticipant.year_of_study}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          year_of_study: e.target.value,
+                        }))
+                      }
+                      maxLength={40}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="manual-email" label="Email">
+                    <Input
+                      id="manual-email"
+                      type="email"
+                      value={manualParticipant.email}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          email: e.target.value,
+                        }))
+                      }
+                      maxLength={254}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="manual-phone" label="Phone">
+                    <Input
+                      id="manual-phone"
+                      type="tel"
+                      value={manualParticipant.phone}
+                      onChange={(e) =>
+                        setManualParticipant((current) => ({
+                          ...current,
+                          phone: e.target.value,
+                        }))
+                      }
+                      maxLength={30}
+                    />
+                  </FieldWrapper>
+                </div>
+                <div className="flex justify-end">
+                  <Button type="submit" variant="primary" loading={participantBusy}>
+                    Add to event
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <Input
+                  type="search"
+                  aria-label="Search existing participants"
+                  placeholder="Search by name, registration number, or email"
+                  value={participantSearch}
+                  onChange={(e) => setParticipantSearch(e.target.value)}
+                />
+                {searchingParticipants ? (
+                  <p className="body-6 text-[var(--text-secondary)]">Searching…</p>
+                ) : participantSearch.trim().length < 2 ? (
+                  <p className="body-6 text-[var(--text-muted)]">
+                    Enter at least two characters to search.
+                  </p>
+                ) : participantMatches.length === 0 ? (
+                  <p className="body-6 text-[var(--text-muted)]">
+                    No available participants match that search.
+                  </p>
+                ) : (
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {participantMatches.map((participant) => (
+                      <button
+                        key={participant.id}
+                        type="button"
+                        disabled={participantBusy}
+                        onClick={() => void handleEnrollParticipant(participant)}
+                        className="w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+                      >
+                        <span className="block title-4 text-[var(--text-primary)]">
+                          {participant.full_name}
+                        </span>
+                        <span className="block caption-2 text-[var(--text-secondary)]">
+                          {participant.reg_no} · {participant.department}
+                          {participant.email ? ` · ${participant.email}` : ""}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

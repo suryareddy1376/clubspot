@@ -19,6 +19,7 @@ export default async function FilesPage() {
     supabase
       .from("events")
       .select("id, name")
+      .is("archived_at", null)
       .order("event_date", { ascending: false }),
   ]);
 

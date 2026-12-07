@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { GithubLogo, LinkedinLogo, UsersThree } from "@phosphor-icons/react/ssr";
 import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { listClubMembers } from "@/lib/data/club-queries";
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import {
+  getMemberAttendanceStatsMap,
+  listClubMembers,
+} from "@/lib/data/club-queries";
+import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +13,15 @@ export default async function MembersDirectoryPage() {
   const currentMember = await requireActiveMember();
   const supabase = await createSupabaseServerClient();
   const members = await listClubMembers(supabase, false);
+  const statsMap = await getMemberAttendanceStatsMap(
+    supabase,
+    members.map((m) => m.email)
+  );
+
+  const entries = members.map((member) => ({
+    member,
+    attendance: statsMap.get(member.email.trim().toLowerCase()) ?? null,
+  }));
 
   return (
     <div className="av-enter space-y-8">
@@ -24,7 +32,7 @@ export default async function MembersDirectoryPage() {
             Club Members
           </h1>
           <p className="body-6 text-[var(--text-secondary)]">
-            View member roles, departments, skills, and contact links across the club.
+            View member roles, departments, skills, and event attendance across the club.
           </p>
         </div>
 
@@ -46,108 +54,10 @@ export default async function MembersDirectoryPage() {
         </div>
       </div>
 
-      {members.length === 0 ? (
-        <EmptyState
-          icon={<UsersThree size={24} weight="bold" aria-hidden="true" />}
-          title="No active members found"
-          description="Club members created by superiors will appear in this directory."
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {members.map((m) => {
-            const displayName = m.full_name.trim() || m.email;
-            const isSelf = m.id === currentMember.id;
-
-            return (
-              <Card
-                key={m.id}
-                className="flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] club-transition"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <MemberAvatar
-                        memberId={m.id}
-                        fullName={m.full_name}
-                        email={m.email}
-                        hasPhoto={Boolean(m.photo_path)}
-                      />
-                      <div className="min-w-0">
-                        <Link
-                          href={`/members/${m.id}`}
-                          className="title-3 text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline block truncate"
-                        >
-                          {displayName}
-                        </Link>
-                        <p className="caption-5 text-[var(--text-muted)] truncate">
-                          {m.department || "Department not set"}
-                          {m.year_of_study ? ` · ${m.year_of_study}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge tone={m.role === "superior" ? "accent" : "neutral"}>
-                      {m.role === "superior" ? "Superior" : "Member"}
-                    </Badge>
-                  </div>
-
-                  {m.about ? (
-                    <p className="body-6 text-[var(--text-secondary)] line-clamp-2">
-                      {m.about}
-                    </p>
-                  ) : null}
-
-                  {m.skills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.skills.slice(0, 5).map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] caption-4 text-[var(--text-secondary)]"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
-                  <div className="flex items-center gap-2">
-                    {m.github_url ? (
-                      <a
-                        href={m.github_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${displayName} GitHub`}
-                        className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                      >
-                        <GithubLogo size={18} weight="bold" aria-hidden="true" />
-                      </a>
-                    ) : null}
-                    {m.linkedin_url ? (
-                      <a
-                        href={m.linkedin_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${displayName} LinkedIn`}
-                        className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                      >
-                        <LinkedinLogo size={18} weight="bold" aria-hidden="true" />
-                      </a>
-                    ) : null}
-                  </div>
-
-                  <Link
-                    href={isSelf ? "/profile" : `/members/${m.id}`}
-                    className="caption-3 text-[var(--accent-text)] hover:underline"
-                  >
-                    {isSelf ? "Edit profile" : "View profile"}
-                  </Link>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+      <MembersDirectoryClient
+        entries={entries}
+        currentMemberId={currentMember.id}
+      />
     </div>
   );
 }

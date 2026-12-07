@@ -7,6 +7,9 @@ import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
+const deleteEventSchema = z.object({
+  event_name: z.string().trim().min(1, "Event name confirmation is required."),
+});
 
 export async function GET(
   _request: Request,
@@ -99,7 +102,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireApiAuth("superior");
@@ -108,6 +111,31 @@ export async function DELETE(
   const { id } = await context.params;
   if (!uuidSchema.safeParse(id).success) {
     return apiError("Invalid event ID.", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Type the event name to confirm deletion.", 400);
+  }
+  const parsed = deleteEventSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid event name confirmation.",
+      400
+    );
+  }
+
+  const { data: event, error: eventError } = await auth.supabase
+    .from("events")
+    .select("name")
+    .eq("id", id)
+    .maybeSingle<{ name: string }>();
+  if (eventError) return apiError(eventError.message, 500);
+  if (!event) return apiError("Event not found.", 404);
+  if (parsed.data.event_name !== event.name) {
+    return apiError("Event name confirmation does not match.", 400);
   }
 
   const { error } = await auth.supabase.from("events").delete().eq("id", id);

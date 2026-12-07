@@ -310,7 +310,12 @@ export function MembersAdminClient({
                 <Select
                   aria-label={`Permission for ${m.email}`}
                   value={m.role}
-                  disabled={isBusy}
+                  disabled={isBusy || isSelf}
+                  title={
+                    isSelf
+                      ? "You cannot demote or deactivate your own account."
+                      : undefined
+                  }
                   onChange={(e) =>
                     handleRoleChange(m, e.target.value as MemberRole)
                   }
@@ -323,7 +328,12 @@ export function MembersAdminClient({
                 <Button
                   size="md"
                   variant={m.is_active ? "danger" : "success"}
-                  disabled={isBusy}
+                  disabled={isBusy || isSelf}
+                  title={
+                    isSelf
+                      ? "You cannot demote or deactivate your own account."
+                      : undefined
+                  }
                   onClick={() => setPendingToggle(m)}
                 >
                   {m.is_active ? (

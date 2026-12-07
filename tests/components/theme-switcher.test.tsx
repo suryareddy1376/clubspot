@@ -27,7 +27,7 @@ describe("ThemeProvider and ThemeSwitcher", () => {
     document.documentElement.removeAttribute("data-theme-preference");
   });
 
-  it("cycles separate button through Dark -> White -> System -> Dark", () => {
+  it("cycles separate button through Dark -> Light -> System -> Dark", () => {
     mockMatchMedia(false);
 
     render(
@@ -42,7 +42,7 @@ describe("ThemeProvider and ThemeSwitcher", () => {
 
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(toggle).toHaveTextContent("White");
+    expect(toggle).toHaveTextContent("Light");
     expect(window.localStorage.getItem("clubspot-theme")).toBe("light");
 
     fireEvent.click(toggle);
@@ -56,7 +56,7 @@ describe("ThemeProvider and ThemeSwitcher", () => {
     expect(toggle).toHaveTextContent("Dark");
   });
 
-  it("supports direct selection via segmented White, Dark, and System buttons", () => {
+  it("supports direct selection via segmented Light, Dark, and System buttons", () => {
     mockMatchMedia(true);
 
     render(
@@ -65,7 +65,7 @@ describe("ThemeProvider and ThemeSwitcher", () => {
       </ThemeProvider>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "White" }));
+    fireEvent.click(screen.getByRole("button", { name: "Light" }));
     expect(document.documentElement.dataset.theme).toBe("light");
 
     fireEvent.click(screen.getByRole("button", { name: "System" }));

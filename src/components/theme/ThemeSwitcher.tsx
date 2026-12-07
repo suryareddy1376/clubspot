@@ -18,8 +18,8 @@ const THEME_META: Record<
     icon: <Moon size={16} weight="bold" aria-hidden="true" />,
   },
   light: {
-    label: "White",
-    shortLabel: "White",
+    label: "Light",
+    shortLabel: "Light",
     icon: <Sun size={16} weight="bold" aria-hidden="true" />,
   },
   system: {

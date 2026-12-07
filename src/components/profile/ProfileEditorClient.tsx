@@ -9,6 +9,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { MemberRecord } from "@/lib/types/database";
+import type { MemberAttendanceStats } from "@/lib/data/club-queries";
 import {
   MAX_PROFILE_PHOTO_BYTES,
   memberProfileUpdateSchema,
@@ -26,8 +27,10 @@ import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 export function ProfileEditorClient({
   initialMember,
+  attendance = null,
 }: {
   initialMember: MemberRecord;
+  attendance?: MemberAttendanceStats | null;
 }) {
   const [member, setMember] = React.useState(initialMember);
   const [fullName, setFullName] = React.useState(initialMember.full_name);
@@ -230,13 +233,18 @@ export function ProfileEditorClient({
               />
             </div>
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="title-2 text-[var(--text-primary)]">
                   {fullName.trim() || member.email}
                 </p>
                 <Badge tone={member.role === "superior" ? "accent" : "neutral"}>
                   {member.role === "superior" ? "Superior" : "Member"}
                 </Badge>
+                {attendance ? (
+                  <Badge tone={attendance.attendedCount > 0 ? "success" : "neutral"}>
+                    Attended {attendance.attendedCount} of {attendance.registeredCount} event(s)
+                  </Badge>
+                ) : null}
               </div>
               <p className="body-6 text-[var(--text-secondary)]">
                 {member.email}

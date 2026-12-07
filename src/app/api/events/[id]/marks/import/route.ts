@@ -90,6 +90,13 @@ export async function POST(
     });
   }
 
+  const maxMarksWarnings = eligibleRows
+    .filter((row) => row.max_marks !== Number(event.default_max_marks))
+    .map(
+      (row) =>
+        `${row.reg_no} uses max_marks ${row.max_marks}, different from the event default of ${event.default_max_marks}.`
+    );
+
   if (allErrors.length > 0 && !skipErrors) {
     return apiError(
       `Marks import aborted because ${allErrors.length} row(s) failed validation.`,
@@ -101,6 +108,16 @@ export async function POST(
   if (eligibleRows.length === 0) {
     return apiError("No eligible present participants found to grade.", 400, {
       errorRows: allErrors,
+    });
+  }
+
+  if (formData.get("preview") === "true") {
+    return apiOk({
+      preview: {
+        eligibleCount: eligibleRows.length,
+        errorRows: allErrors,
+        maxMarksWarnings,
+      },
     });
   }
 
@@ -121,6 +138,7 @@ export async function POST(
       updatedCount: rpcRes.updated_count,
       skippedCount: parsed.duplicateInSheetSkipped,
       errorCount: allErrors.length,
+      maxMarksWarnings,
     },
     errorRows: allErrors,
   });

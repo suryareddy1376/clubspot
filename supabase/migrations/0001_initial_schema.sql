@@ -250,6 +250,10 @@ BEGIN
     END IF;
   END IF;
 
+  IF v_jwt_role <> 'service_role' AND OLD.id = (select auth.uid()) AND (NEW.role <> OLD.role OR NEW.is_active = false) THEN
+    RAISE EXCEPTION 'Cannot demote or deactivate your own account';
+  END IF;
+
   IF OLD.role = 'superior' AND OLD.is_active = true AND (NEW.role <> 'superior' OR NEW.is_active = false) THEN
     SELECT count(*) INTO v_other_active_superiors
     FROM public.members

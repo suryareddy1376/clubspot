@@ -75,6 +75,37 @@ export async function buildParticipantTemplateWorkbook(): Promise<Buffer> {
   return toNodeBuffer(raw);
 }
 
+/** Generates a marks template containing only the participants marked present. */
+export async function buildEventMarksTemplateWorkbook(params: {
+  roster: readonly EventMarkRow[];
+  defaultMaxMarks: number;
+}): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Marks");
+  sheet.columns = [
+    { header: "reg_no", key: "reg_no", width: 18 },
+    { header: "full_name", key: "full_name", width: 28 },
+    { header: "marks", key: "marks", width: 14 },
+    { header: "max_marks", key: "max_marks", width: 14 },
+    { header: "remarks", key: "remarks", width: 32 },
+  ];
+  styleHeaderRow(sheet.getRow(1));
+
+  for (const row of params.roster) {
+    if (!row.attended) continue;
+    sheet.addRow({
+      reg_no: row.reg_no,
+      full_name: row.full_name,
+      marks: "",
+      max_marks: params.defaultMaxMarks,
+      remarks: "",
+    });
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
 /** Generates an error report workbook listing failed Excel rows and reasons. */
 export async function buildErrorReportWorkbook(
   errors: readonly ExcelRowError[]

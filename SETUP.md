@@ -27,6 +27,7 @@ Run both SQL migrations in order in the **Supabase SQL Editor** (or with Supabas
 
 1. `supabase/migrations/0001_initial_schema.sql`
 2. `supabase/migrations/0002_storage_and_bootstrap.sql`
+3. `supabase/migrations/0003_event_archive.sql`
 
 ### Recommended Supabase Auth Setting
 

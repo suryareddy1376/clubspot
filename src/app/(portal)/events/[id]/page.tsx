@@ -2,9 +2,9 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getEventRoster } from "@/lib/data/club-queries";
+import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
-import type { EventRecord } from "@/lib/types/database";
+import type { ConfidentialFileRecord, EventRecord } from "@/lib/types/database";
 import { EventWorkspaceClient } from "@/components/events/EventWorkspaceClient";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +51,16 @@ export default async function EventDetailPage({
         )
       : null;
 
+  let linkedFiles: ConfidentialFileRecord[] = [];
+  let vaultParticipantSheets: ConfidentialFileRecord[] = [];
+  if (member.role === "superior") {
+    const allFiles = await listConfidentialFiles(supabase);
+    linkedFiles = allFiles.filter((file) => file.event_id === id);
+    vaultParticipantSheets = allFiles.filter(
+      (file) => file.file_category === "participant_excel"
+    );
+  }
+
   return (
     <EventWorkspaceClient
       initialEvent={event}
@@ -58,6 +68,8 @@ export default async function EventDetailPage({
       initialLogs={logs}
       initialAnalytics={analytics}
       currentMember={member}
+      linkedFiles={linkedFiles}
+      vaultParticipantSheets={vaultParticipantSheets}
     />
   );
 }

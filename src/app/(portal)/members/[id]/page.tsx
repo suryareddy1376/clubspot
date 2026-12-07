@@ -9,6 +9,8 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getMemberAttendanceStatsMap } from "@/lib/data/club-queries";
+import { formatDisplayDate } from "@/lib/utils/format";
 import type { MemberRecord } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -41,6 +43,8 @@ export default async function MemberProfileViewPage({
 
   const displayName = profile.full_name.trim() || profile.email;
   const isSelf = profile.id === currentMember.id;
+  const statsMap = await getMemberAttendanceStatsMap(supabase, [profile.email]);
+  const attendance = statsMap.get(profile.email.trim().toLowerCase()) ?? null;
 
   return (
     <div className="av-enter max-w-3xl space-y-6">
@@ -140,6 +144,47 @@ export default async function MemberProfileViewPage({
             ) : null}
           </div>
         ) : null}
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="title-4 text-[var(--text-primary)]">
+            Event Attendance History
+          </h2>
+          {attendance ? (
+            <Badge tone={attendance.attendedCount > 0 ? "success" : "neutral"}>
+              Attended {attendance.attendedCount} of {attendance.registeredCount} event(s)
+            </Badge>
+          ) : null}
+        </div>
+
+        {!attendance || attendance.history.length === 0 ? (
+          <p className="body-6 text-[var(--text-muted)]">
+            No linked event registrations found for {profile.email}.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {attendance.history.map((item) => (
+              <Link
+                key={item.eventId}
+                href={`/events/${item.eventId}`}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] hover:border-[var(--border-strong)] club-transition"
+              >
+                <div className="min-w-0">
+                  <p className="body-5 text-[var(--text-primary)] truncate">
+                    {item.eventName}
+                  </p>
+                  <p className="caption-5 text-[var(--text-muted)]">
+                    {formatDisplayDate(item.eventDate)}
+                  </p>
+                </div>
+                <Badge tone={item.attended ? "success" : "neutral"}>
+                  {item.attended ? "Present" : "Registered"}
+                </Badge>
+              </Link>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

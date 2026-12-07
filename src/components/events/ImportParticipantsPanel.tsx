@@ -8,8 +8,10 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import type { ExcelRowError, ParsedParticipantRow } from "@/lib/excel/column-mapping";
+import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
 interface PreviewResponse {
@@ -38,13 +40,19 @@ interface CommitResultSummary {
 
 export function ImportParticipantsPanel({
   eventId,
+  vaultParticipantSheets = [],
   onImported,
 }: {
   eventId: string;
+  vaultParticipantSheets?: ConfidentialFileRecord[];
   onImported: () => Promise<void>;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [selectedVaultFileId, setSelectedVaultFileId] = React.useState(
+    vaultParticipantSheets[0]?.id ?? ""
+  );
+  const [importingVault, setImportingVault] = React.useState(false);
   const [preview, setPreview] = React.useState<PreviewResponse | null>(null);
   const [commitResult, setCommitResult] = React.useState<{
     summary: CommitResultSummary;
@@ -91,6 +99,36 @@ export function ImportParticipantsPanel({
       setErrorMessage("Network error while reading spreadsheet.");
     } finally {
       setLoadingPreview(false);
+    }
+  }
+
+  async function handleVaultImport() {
+    if (!selectedVaultFileId) return;
+    setImportingVault(true);
+    setErrorMessage(null);
+    setCommitResult(null);
+    try {
+      const response = await fetch(`/api/files/${selectedVaultFileId}/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: eventId }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        summary?: CommitResultSummary;
+      };
+      if (!response.ok) {
+        setErrorMessage(payload.error ?? "Failed to import file from Files Vault.");
+        return;
+      }
+      if (payload.summary) {
+        setCommitResult({ summary: payload.summary, errorRows: [] });
+      }
+      await onImported();
+    } catch {
+      setErrorMessage("Network error while importing from Files Vault.");
+    } finally {
+      setImportingVault(false);
     }
   }
 
@@ -155,6 +193,41 @@ export function ImportParticipantsPanel({
 
   return (
     <div className="space-y-6">
+      {vaultParticipantSheets.length > 0 ? (
+        <Card className="space-y-3 p-6">
+          <div>
+            <h3 className="title-1 text-[var(--text-primary)]">
+              Import from Files Vault
+            </h3>
+            <p className="body-6 text-[var(--text-secondary)]">
+              Select a participant Excel sheet already stored in the Files Vault to import directly into this event.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-[240px] flex-1">
+              <Select
+                aria-label="Select participant sheet from Files Vault"
+                value={selectedVaultFileId}
+                onChange={(e) => setSelectedVaultFileId(e.target.value)}
+              >
+                {vaultParticipantSheets.map((sheet) => (
+                  <option key={sheet.id} value={sheet.id}>
+                    {sheet.display_name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!selectedVaultFileId || importingVault}
+              onClick={() => void handleVaultImport()}
+            >
+              {importingVault ? "Importing…" : "Import from Vault"}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
       <Card className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">

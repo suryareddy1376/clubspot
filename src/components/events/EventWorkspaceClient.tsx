@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CalendarBlank,
@@ -13,6 +14,7 @@ import {
   type EventAnalyticsSummary,
 } from "@/lib/domain/analytics";
 import type {
+  ConfidentialFileRecord,
   EventMarkRow,
   EventRecord,
   EventStatus,
@@ -22,6 +24,7 @@ import { formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   FieldWrapper,
   Input,
@@ -29,12 +32,13 @@ import {
   Textarea,
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { getDefaultEventStatus } from "@/lib/utils/event-status";
 import { AttendancePanel } from "./AttendancePanel";
 import { ImportParticipantsPanel } from "./ImportParticipantsPanel";
 import { EventMarksPanel } from "./EventMarksPanel";
 import { EventDashboardPanel } from "./EventDashboardPanel";
 
-type TabId = "attendance" | "details" | "import" | "marks" | "dashboard";
+type TabId = "attendance" | "details" | "import" | "marks" | "dashboard" | "files";
 
 const STATUS_BADGE: Record<
   EventStatus,
@@ -51,13 +55,18 @@ export function EventWorkspaceClient({
   initialLogs,
   initialAnalytics,
   currentMember,
+  linkedFiles = [],
+  vaultParticipantSheets = [],
 }: {
   initialEvent: EventRecord;
   initialRoster: EventMarkRow[];
   initialLogs: AttendanceLogViewItem[];
   initialAnalytics: EventAnalyticsSummary | null;
   currentMember: MemberRecord;
+  linkedFiles?: ConfidentialFileRecord[];
+  vaultParticipantSheets?: ConfidentialFileRecord[];
 }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabId>("attendance");
   const [event, setEvent] = React.useState(initialEvent);
   const [roster, setRoster] = React.useState(initialRoster);
@@ -70,12 +79,24 @@ export function EventWorkspaceClient({
   const [editStatus, setEditStatus] = React.useState<EventStatus>(
     initialEvent.status
   );
+  const [statusOverridden, setStatusOverridden] = React.useState(false);
   const [editMaxMarks, setEditMaxMarks] = React.useState(
     String(initialEvent.default_max_marks)
   );
   const [editDesc, setEditDesc] = React.useState(initialEvent.description);
   const [savingDetails, setSavingDetails] = React.useState(false);
   const [detailsMsg, setDetailsMsg] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
+  const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const [deleteName, setDeleteName] = React.useState("");
+  const [eventActionBusy, setEventActionBusy] = React.useState(false);
+  const [fileImportBusyId, setFileImportBusyId] = React.useState<string | null>(
+    null
+  );
+  const [fileImportMessage, setFileImportMessage] = React.useState<{
     tone: "success" | "danger";
     message: string;
   } | null>(null);
@@ -155,12 +176,114 @@ export function EventWorkspaceClient({
     }
   }
 
+  async function handleArchiveEvent(archived: boolean) {
+    setEventActionBusy(true);
+    setDetailsMsg(null);
+    try {
+      const response = await fetch(`/api/events/${event.id}/archive`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        event?: EventRecord;
+      };
+      if (!response.ok || !payload.event) {
+        setDetailsMsg({
+          tone: "danger",
+          message: payload.error ?? "Could not update event archive status.",
+        });
+        return;
+      }
+      setEvent(payload.event);
+      setArchiveDialogOpen(false);
+      setDetailsMsg({
+        tone: "success",
+        message: archived ? "Event archived." : "Event restored to the active list.",
+      });
+    } catch {
+      setDetailsMsg({
+        tone: "danger",
+        message: "Network error while updating event archive status.",
+      });
+    } finally {
+      setEventActionBusy(false);
+    }
+  }
+
+  async function handleDeleteEvent() {
+    if (deleteName.trim() !== event.name) return;
+    setEventActionBusy(true);
+    setDetailsMsg(null);
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_name: deleteName.trim() }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setDetailsMsg({
+          tone: "danger",
+          message: payload.error ?? "Could not delete event.",
+        });
+        return;
+      }
+      router.push("/events");
+      router.refresh();
+    } catch {
+      setDetailsMsg({
+        tone: "danger",
+        message: "Network error while deleting event.",
+      });
+    } finally {
+      setEventActionBusy(false);
+    }
+  }
+
+  async function handleLinkedFileImport(fileId: string) {
+    setFileImportBusyId(fileId);
+    setFileImportMessage(null);
+    try {
+      const response = await fetch(`/api/files/${fileId}/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: event.id }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        summary?: { newRegistrations: number };
+      };
+      if (!response.ok || !payload.summary) {
+        setFileImportMessage({
+          tone: "danger",
+          message: payload.error ?? "Could not import participant sheet.",
+        });
+        return;
+      }
+      setFileImportMessage({
+        tone: "success",
+        message: `Imported participant sheet: ${payload.summary.newRegistrations} new registration(s).`,
+      });
+      await refreshEvent();
+    } catch {
+      setFileImportMessage({
+        tone: "danger",
+        message: "Network error while importing participant sheet.",
+      });
+    } finally {
+      setFileImportBusyId(null);
+    }
+  }
+
   const tabs: { id: TabId; label: string }[] = isSuperior
     ? [
         { id: "attendance", label: "Attendance" },
         { id: "import", label: "Import Excel" },
         { id: "marks", label: "Marks" },
         { id: "dashboard", label: "Dashboard" },
+        { id: "files", label: "Files" },
         { id: "details", label: "Details" },
       ]
     : [
@@ -187,7 +310,11 @@ export function EventWorkspaceClient({
             <h1 className="heading-3 text-[var(--text-primary)]">
               {event.name}
             </h1>
-            <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
+            {event.archived_at ? (
+              <Badge tone="neutral">Archived</Badge>
+            ) : (
+              <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-4 body-6 text-[var(--text-secondary)]">
             <span className="inline-flex items-center gap-1.5">
@@ -244,6 +371,7 @@ export function EventWorkspaceClient({
       {activeTab === "import" && isSuperior ? (
         <ImportParticipantsPanel
           eventId={event.id}
+          vaultParticipantSheets={vaultParticipantSheets}
           onImported={refreshEvent}
         />
       ) : null}
@@ -259,6 +387,78 @@ export function EventWorkspaceClient({
 
       {activeTab === "dashboard" && isSuperior && analytics ? (
         <EventDashboardPanel eventId={event.id} analytics={analytics} />
+      ) : null}
+
+      {activeTab === "files" && isSuperior ? (
+        <Card className="space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="title-1 text-[var(--text-primary)]">
+                Linked Event Files
+              </h2>
+              <p className="body-6 text-[var(--text-secondary)]">
+                Confidential files linked to this event in the Files Vault.
+              </p>
+            </div>
+            <Link
+              href="/files"
+              className="caption-1 font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              Open Files Vault
+            </Link>
+          </div>
+
+          {fileImportMessage ? (
+            <InlineAlert
+              tone={fileImportMessage.tone}
+              message={fileImportMessage.message}
+            />
+          ) : null}
+
+          {linkedFiles.length === 0 ? (
+            <p className="body-6 text-[var(--text-muted)]">
+              No files are currently linked to this event. Upload or link a file in the Files Vault to see it here.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {linkedFiles.map((file) => (
+                <div
+                  key={file.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="title-4 truncate text-[var(--text-primary)]">
+                      {file.display_name}
+                    </p>
+                    <p className="caption-2 text-[var(--text-muted)]">
+                      {file.file_category.replace(/_/g, " ")} ·{" "}
+                      {(file.file_size_bytes / 1024).toFixed(1)} KB
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={`/api/files/${file.id}/download`}
+                      className="inline-flex h-9 items-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 caption-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] club-transition"
+                    >
+                      Download
+                    </a>
+                    {file.file_category === "participant_excel" ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={fileImportBusyId === file.id}
+                        onClick={() => void handleLinkedFileImport(file.id)}
+                      >
+                        Import into event
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       ) : null}
 
       {activeTab === "details" ? (
@@ -290,7 +490,13 @@ export function EventWorkspaceClient({
                     id="edit-ev-date"
                     type="date"
                     value={editDate}
-                    onChange={(e) => setEditDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setEditDate(nextDate);
+                      if (!statusOverridden) {
+                        setEditStatus(getDefaultEventStatus(nextDate));
+                      }
+                    }}
                     required
                   />
                 </FieldWrapper>
@@ -299,9 +505,10 @@ export function EventWorkspaceClient({
                   <Select
                     id="edit-ev-status"
                     value={editStatus}
-                    onChange={(e) =>
-                      setEditStatus(e.target.value as EventStatus)
-                    }
+                    onChange={(e) => {
+                      setEditStatus(e.target.value as EventStatus);
+                      setStatusOverridden(true);
+                    }}
                   >
                     <option value="upcoming">Upcoming</option>
                     <option value="ongoing">Ongoing</option>
@@ -381,7 +588,105 @@ export function EventWorkspaceClient({
               </dl>
             </div>
           )}
+
+          {isSuperior ? (
+            <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+              <h3 className="title-4 text-[var(--text-primary)]">
+                Event actions
+              </h3>
+              <p className="body-6 text-[var(--text-secondary)]">
+                Archived events are removed from the active Events list. Deleting
+                permanently removes this event and its attendance records.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={eventActionBusy}
+                  onClick={() =>
+                    event.archived_at
+                      ? void handleArchiveEvent(false)
+                      : setArchiveDialogOpen(true)
+                  }
+                >
+                  {event.archived_at ? "Restore event" : "Archive event"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={eventActionBusy}
+                  onClick={() => {
+                    setDeleteName("");
+                    setDeleteDialogOpen(true);
+                  }}
+                >
+                  Delete event
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </Card>
+      ) : null}
+
+      <ConfirmDialog
+        open={archiveDialogOpen}
+        title="Archive this event?"
+        description="The event and its records will be preserved, but it will no longer appear in the active Events list. You can restore it later from this page."
+        confirmLabel="Archive event"
+        confirmVariant="danger"
+        loading={eventActionBusy}
+        onConfirm={() => void handleArchiveEvent(true)}
+        onCancel={() => setArchiveDialogOpen(false)}
+      />
+
+      {deleteDialogOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-event-title"
+        >
+          <Card surface={3} className="av-enter w-full max-w-md space-y-4">
+            <div>
+              <h2
+                id="delete-event-title"
+                className="heading-6 text-[var(--text-primary)]"
+              >
+                Permanently delete event?
+              </h2>
+              <p className="body-6 mt-2 text-[var(--text-secondary)]">
+                This also deletes its registrations and attendance history. Type{" "}
+                <strong className="text-[var(--text-primary)]">{event.name}</strong>{" "}
+                to confirm.
+              </p>
+            </div>
+            <Input
+              aria-label="Type event name to confirm deletion"
+              value={deleteName}
+              onChange={(e) => setDeleteName(e.target.value)}
+              autoComplete="off"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={eventActionBusy}
+                onClick={() => setDeleteDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={eventActionBusy}
+                disabled={deleteName.trim() !== event.name}
+                onClick={() => void handleDeleteEvent()}
+              >
+                Delete permanently
+              </Button>
+            </div>
+          </Card>
+        </div>
       ) : null}
     </div>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import {
   buildErrorReportWorkbook,
+  buildEventMarksTemplateWorkbook,
   buildEventReportWorkbook,
   buildOverallClubReportWorkbook,
   buildParticipantTemplateWorkbook,
@@ -24,6 +25,60 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     }
   });
 
+  it("generates a marks template for present participants with the event default max", async () => {
+    const buffer = await buildEventMarksTemplateWorkbook({
+      defaultMaxMarks: 80,
+      roster: [
+        {
+          registration_id: "reg-1",
+          participant_id: "participant-1",
+          event_id: "event-1",
+          reg_no: "REG001",
+          full_name: "Present Student",
+          department: "CSE",
+          year_of_study: "3rd Year",
+          email: "",
+          phone: "",
+          attended: true,
+          marked_at: null,
+          marked_by: null,
+          marked_by_name: null,
+          mark_id: null,
+          marks: null,
+          max_marks: 100,
+          remarks: "",
+          mark_updated_at: null,
+        },
+        {
+          registration_id: "reg-2",
+          participant_id: "participant-2",
+          event_id: "event-1",
+          reg_no: "REG002",
+          full_name: "Absent Student",
+          department: "CSE",
+          year_of_study: "2nd Year",
+          email: "",
+          phone: "",
+          attended: false,
+          marked_at: null,
+          marked_by: null,
+          marked_by_name: null,
+          mark_id: null,
+          marks: null,
+          max_marks: 100,
+          remarks: "",
+          mark_updated_at: null,
+        },
+      ],
+    });
+
+    const matrix = await readSpreadsheetMatrix(buffer, "marks-template.xlsx");
+    expect(matrix).toEqual([
+      ["reg_no", "full_name", "marks", "max_marks", "remarks"],
+      ["REG001", "Present Student", "", 80, ""],
+    ]);
+  });
+
   it("builds downloadable error, event, and overall club workbooks with expected sheets", async () => {
     const errorBuf = await buildErrorReportWorkbook([
       {
@@ -43,6 +98,7 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
         venue: "KARE Hall",
         description: "Hands on session",
         status: "completed",
+        archived_at: null,
         default_max_marks: 100,
         created_by: null,
         created_at: "2026-12-07T00:00:00Z",

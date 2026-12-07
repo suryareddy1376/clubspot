@@ -46,6 +46,12 @@ export function EventMarksPanel({
   } | null>(null);
   const [importing, setImporting] = React.useState(false);
   const [importErrors, setImportErrors] = React.useState<ExcelRowError[]>([]);
+  const [marksFile, setMarksFile] = React.useState<File | null>(null);
+  const [marksPreview, setMarksPreview] = React.useState<{
+    eligibleCount: number;
+    errorRows: ExcelRowError[];
+    maxMarksWarnings: string[];
+  } | null>(null);
 
   React.useEffect(() => {
     const initial: Record<string, MarksDraft> = {};
@@ -128,11 +134,14 @@ export function EventMarksPanel({
     setImporting(true);
     setFeedback(null);
     setImportErrors([]);
+    setMarksPreview(null);
+    setMarksFile(null);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("skipErrors", "true");
+      formData.append("preview", "true");
 
       const response = await fetch(`/api/events/${eventId}/marks/import`, {
         method: "POST",
@@ -141,15 +150,64 @@ export function EventMarksPanel({
 
       const payload = (await response.json()) as {
         error?: string;
+        preview?: {
+          eligibleCount: number;
+          errorRows: ExcelRowError[];
+          maxMarksWarnings: string[];
+        };
+        errorRows?: ExcelRowError[];
+      };
+
+      if (!response.ok || !payload.preview) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not preview marks spreadsheet.",
+        });
+        setImportErrors(payload.errorRows ?? []);
+        return;
+      }
+
+      setMarksFile(file);
+      setMarksPreview(payload.preview);
+      setImportErrors(payload.preview.errorRows);
+      setFeedback({
+        tone: "success",
+        message: "Marks spreadsheet validated. Review the preview before importing.",
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while previewing marks spreadsheet.",
+      });
+    } finally {
+      setImporting(false);
+      event.target.value = "";
+    }
+  }
+
+  async function handleCommitMarksImport() {
+    if (!marksFile) return;
+    setImporting(true);
+    setFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", marksFile);
+      formData.append("skipErrors", "true");
+      const response = await fetch(`/api/events/${eventId}/marks/import`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await response.json()) as {
+        error?: string;
         summary?: {
           insertedCount: number;
           updatedCount: number;
           skippedCount: number;
           errorCount: number;
+          maxMarksWarnings?: string[];
         };
         errorRows?: ExcelRowError[];
       };
-
       if (!response.ok || !payload.summary) {
         setFeedback({
           tone: "danger",
@@ -164,6 +222,8 @@ export function EventMarksPanel({
         tone: "success",
         message: `Marks import complete: ${payload.summary.insertedCount} added, ${payload.summary.updatedCount} updated, ${payload.summary.errorCount} row errors.`,
       });
+      setMarksPreview(null);
+      setMarksFile(null);
       await onSaved();
     } catch {
       setFeedback({
@@ -172,7 +232,38 @@ export function EventMarksPanel({
       });
     } finally {
       setImporting(false);
-      event.target.value = "";
+    }
+  }
+
+  async function downloadMarksTemplate() {
+    setFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/events/${eventId}/marks/template`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) {
+        const payload = (await response.json()) as { error?: string };
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not download marks template.",
+        });
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "clubspot-marks-template.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while downloading marks template.",
+      });
     }
   }
 
@@ -210,21 +301,68 @@ export function EventMarksPanel({
           </p>
         </div>
 
-        <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
-          <FileXls size={18} weight="bold" aria-hidden="true" />
-          <span>{importing ? "Importing..." : "Upload marks Excel"}</span>
-          <input
-            type="file"
-            accept=".xlsx,.csv"
-            disabled={importing}
-            onChange={handleMarksExcelUpload}
-            className="sr-only"
-          />
-        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void downloadMarksTemplate()}
+          >
+            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+            Download marks template
+          </Button>
+          <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
+            <FileXls size={18} weight="bold" aria-hidden="true" />
+            <span>{importing ? "Reviewing..." : "Review marks Excel"}</span>
+            <input
+              type="file"
+              accept=".xlsx,.csv"
+              disabled={importing}
+              onChange={handleMarksExcelUpload}
+              className="sr-only"
+            />
+          </label>
+        </div>
       </Card>
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
+      ) : null}
+
+      {marksPreview ? (
+        <Card padding="sm" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="title-4 text-[var(--text-primary)]">
+                Import preview
+              </p>
+              <p className="body-6 text-[var(--text-secondary)]">
+                {marksPreview.eligibleCount} valid present participant(s) will be
+                imported. {marksPreview.errorRows.length} row(s) will be skipped.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={marksPreview.eligibleCount === 0 || importing}
+              loading={importing}
+              onClick={() => void handleCommitMarksImport()}
+            >
+              Import valid marks
+            </Button>
+          </div>
+          {marksPreview.maxMarksWarnings.length > 0 ? (
+            <InlineAlert
+              tone="warning"
+              message={`Some rows differ from the event default (${defaultMaxMarks}): ${marksPreview.maxMarksWarnings.join(" ")}`}
+            />
+          ) : null}
+          {marksPreview.errorRows.length > 0 ? (
+            <p className="caption-2 text-[var(--danger-text)]">
+              Invalid rows are excluded from this import; see the error list below.
+            </p>
+          ) : null}
+        </Card>
       ) : null}
 
       {importErrors.length > 0 ? (

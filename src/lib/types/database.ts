@@ -50,6 +50,7 @@ export interface EventRecord {
   venue: string;
   description: string;
   status: EventStatus;
+  archived_at: string | null;
   default_max_marks: number;
   created_by: string | null;
   created_at: string;

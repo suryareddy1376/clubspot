@@ -47,6 +47,7 @@ export async function listEventsWithCounts(
   const { data: events, error: eventsError } = await supabase
     .from("events")
     .select("*")
+    .is("archived_at", null)
     .order("event_date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -491,7 +492,10 @@ export async function getOverallDashboardSummary(
 ): Promise<OverallDashboardSummary> {
   const [participantsRes, eventsRes, registrationsRes] = await Promise.all([
     supabase.from("participants").select("id, department"),
-    supabase.from("events").select("id, name, event_date, status"),
+    supabase
+      .from("events")
+      .select("id, name, event_date, status")
+      .is("archived_at", null),
     supabase
       .from("registrations")
       .select("participant_id, event_id, attended"),
@@ -518,4 +522,111 @@ export async function getOverallDashboardSummary(
       attended: boolean;
     }[],
   });
+}
+
+export interface MemberAttendanceEventItem {
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  attended: boolean;
+}
+
+export interface MemberAttendanceStats {
+  participantId: string;
+  regNo: string;
+  registeredCount: number;
+  attendedCount: number;
+  history: MemberAttendanceEventItem[];
+}
+
+/**
+ * Resolves multi-event attendance history for club members by matching
+ * normalized email against the event participants registry.
+ */
+export async function getMemberAttendanceStatsMap(
+  supabase: SupabaseClient,
+  emails: string[]
+): Promise<Map<string, MemberAttendanceStats>> {
+  const result = new Map<string, MemberAttendanceStats>();
+  const normalizedEmails = Array.from(
+    new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))
+  );
+  if (normalizedEmails.length === 0) return result;
+
+  const { data: participants, error: participantsError } = await supabase
+    .from("participants")
+    .select("id, reg_no, email");
+  if (participantsError) {
+    throw new Error(participantsError.message);
+  }
+
+  const matchedByParticipantId = new Map<
+    string,
+    { emailLower: string; regNo: string }
+  >();
+  const emailSet = new Set(normalizedEmails);
+
+  for (const p of (participants ?? []) as {
+    id: string;
+    reg_no: string;
+    email: string;
+  }[]) {
+    const emailLower = (p.email ?? "").trim().toLowerCase();
+    if (emailLower && emailSet.has(emailLower)) {
+      matchedByParticipantId.set(p.id, { emailLower, regNo: p.reg_no });
+      if (!result.has(emailLower)) {
+        result.set(emailLower, {
+          participantId: p.id,
+          regNo: p.reg_no,
+          registeredCount: 0,
+          attendedCount: 0,
+          history: [],
+        });
+      }
+    }
+  }
+
+  if (matchedByParticipantId.size === 0) return result;
+
+  const participantIds = Array.from(matchedByParticipantId.keys());
+  const { data: regs, error: registrationsError } = await supabase
+    .from("registrations")
+    .select("participant_id, attended, events ( id, name, event_date )")
+    .in("participant_id", participantIds);
+  if (registrationsError) {
+    throw new Error(registrationsError.message);
+  }
+
+  type RawReg = {
+    participant_id: string;
+    attended: boolean;
+    events:
+      | { id: string; name: string; event_date: string }
+      | { id: string; name: string; event_date: string }[]
+      | null;
+  };
+
+  for (const reg of (regs ?? []) as unknown as RawReg[]) {
+    const match = matchedByParticipantId.get(reg.participant_id);
+    const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
+    if (!match || !ev) continue;
+
+    const entry = result.get(match.emailLower);
+    if (!entry) continue;
+
+    entry.registeredCount += 1;
+    if (reg.attended) entry.attendedCount += 1;
+    entry.history.push({
+      eventId: ev.id,
+      eventName: ev.name,
+      eventDate: ev.event_date,
+      attended: reg.attended,
+    });
+  }
+
+  for (const stats of result.values()) {
+    stats.history.sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+  }
+
+  return result;
 }

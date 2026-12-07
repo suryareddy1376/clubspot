@@ -42,6 +42,12 @@ node scripts/bootstrap-superior.mjs "lead@kareclub.edu" "ChooseAStrongPass123" "
 
 You can now sign in at `/login` and create member and superior accounts from **Accounts**.
 
+To bootstrap an individual member account directly from the command line, run:
+
+```bash
+node scripts/bootstrap-member.mjs "member@klu.ac.in" "ChooseAStrongPass123" "Member Name"
+```
+
 ## 4. Google Drive OAuth (`drive.file` Scope)
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and enable **Google Drive API**.

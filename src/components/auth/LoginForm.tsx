@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   EnvelopeSimple,
-  LockKey,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -16,6 +15,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getRoleHome } from "@/lib/auth/roles";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { BrandLockup } from "@/components/shared/BrandLockup";
+import { BrandMark } from "@/components/shared/BrandMark";
 import { loginSchema } from "@/lib/validation/schemas";
 
 interface LoginFormProps {
@@ -113,8 +113,8 @@ export function LoginForm({
       <Card className="w-full space-y-6">
         <div className="space-y-2.5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-surface)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
-              <LockKey size={19} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center shrink-0">
+              <BrandMark size={24} />
             </div>
             <div>
               <p className="kicker-index">AWS Club Portal</p>

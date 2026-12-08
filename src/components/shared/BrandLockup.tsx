@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/shared/BrandMark";
 
 interface BrandLockupProps {
   compact?: boolean;
@@ -7,7 +8,6 @@ interface BrandLockupProps {
 }
 
 export function BrandLockup({
-  compact = false,
   href = "/",
   className = "",
 }: BrandLockupProps) {
@@ -17,14 +17,8 @@ export function BrandLockup({
       className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}
       aria-label="ClubSpot by AWS Group"
     >
-      <span
-        className={[
-          "rounded-lg border flex items-center justify-center font-mono text-[var(--text-primary)] shrink-0",
-          compact ? "w-8 h-8 text-[12px]" : "w-8 h-8 text-[13px]",
-          "bg-[var(--accent-surface)] border-[var(--accent-border)]",
-        ].join(" ")}
-      >
-        CS
+      <span className="w-8 h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] flex items-center justify-center shrink-0">
+        <BrandMark size={20} />
       </span>
       <span className="flex flex-col justify-center leading-none">
         <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">

@@ -25,15 +25,10 @@ export function ParticipantsSearchClient({
 }: {
   initialParticipants: ParticipantListItem[];
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState("");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
   const [items, setItems] = React.useState<ParticipantListItem[]>(initialParticipants);
   const [loading, setLoading] = React.useState(false);
-
-  React.useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
 
   React.useEffect(() => {
     const trimmed = query.trim();
@@ -82,8 +77,9 @@ export function ParticipantsSearchClient({
             aria-hidden="true"
           />
           <Input
-            ref={inputRef}
             type="search"
+            autoComplete="off"
+            name="directory-search"
             aria-label="Search participant by registration number or name"
             placeholder="Search by registration number (e.g. 99220041001) or student name"
             value={query}

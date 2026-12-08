@@ -79,6 +79,8 @@ export function MembersDirectoryClient({
           />
           <Input
             type="search"
+            autoComplete="off"
+            name="directory-search"
             aria-label="Search club members by name, email, department, or skill"
             placeholder="Search by name, department, or skill..."
             value={query}
@@ -122,7 +124,7 @@ export function MembersDirectoryClient({
           description="Try clearing your search or role/department filters."
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 auto-rows-fr gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map(({ member: m, attendance }) => {
             const displayName = m.full_name.trim() || m.email;
             const isSelf = m.id === currentMemberId;
@@ -130,10 +132,10 @@ export function MembersDirectoryClient({
             return (
               <Card
                 key={m.id}
-                className="flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] club-transition"
+                className="h-full min-h-[250px] flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] club-transition"
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-1 flex-col space-y-3">
+                  <div className="flex min-h-[44px] items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <MemberAvatar
                         memberId={m.id}
@@ -154,38 +156,54 @@ export function MembersDirectoryClient({
                         </p>
                       </div>
                     </div>
-                    <Badge tone={m.role === "superior" ? "accent" : "neutral"}>
+                    <Badge
+                      tone={m.role === "superior" ? "accent" : "neutral"}
+                      className="shrink-0"
+                    >
                       {m.role === "superior" ? "Superior" : "Member"}
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-h-[26px] items-center gap-2">
                     <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
                       Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
                     </Badge>
                   </div>
 
-                  {m.about ? (
-                    <p className="body-6 text-[var(--text-secondary)] line-clamp-2">
-                      {m.about}
-                    </p>
-                  ) : null}
+                  <p className="body-6 h-[2.75rem] overflow-hidden text-[var(--text-secondary)] line-clamp-2">
+                    {m.about || (
+                      <span className="text-[var(--text-muted)]">
+                        No bio added yet.
+                      </span>
+                    )}
+                  </p>
 
-                  {m.skills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.skills.slice(0, 5).map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] caption-4 text-[var(--text-secondary)]"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
+                  <div className="flex h-[3.5rem] content-start flex-wrap items-center gap-1.5 overflow-hidden">
+                    {m.skills.length > 0 ? (
+                      <>
+                        {m.skills.slice(0, 3).map((skill) => (
+                          <span
+                            key={skill}
+                            className="max-w-[120px] truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-0.5 caption-4 text-[var(--text-secondary)]"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                        {m.skills.length > 3 ? (
+                          <span className="rounded-md bg-[var(--bg-surface-2)] px-2 py-0.5 caption-4 text-[var(--text-muted)]">
+                            +{m.skills.length - 3}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="caption-4 text-[var(--text-muted)]">
+                        No skills listed
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
+                <div className="mt-auto flex min-h-[42px] items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
                   <div className="flex items-center gap-2">
                     {m.github_url ? (
                       <a

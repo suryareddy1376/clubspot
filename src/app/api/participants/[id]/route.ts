@@ -4,6 +4,7 @@ import { getParticipantDetail } from "@/lib/data/club-queries";
 import { participantUpdateSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ParticipantRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -73,6 +74,16 @@ export async function PATCH(
 
   if (error) return apiError(error.message, 400);
   if (!data) return apiError("Participant not found.", 404);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "participant.updated",
+    targetType: "participant",
+    targetId: data.id,
+    targetLabel: data.full_name,
+    metadata: { changed_fields: Object.keys(parsed.data) },
+  });
 
   return apiOk({ participant: data });
 }

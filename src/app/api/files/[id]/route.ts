@@ -4,6 +4,7 @@ import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
 import { fileRenameSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -45,6 +46,15 @@ export async function PATCH(
   if (error) return apiError(error.message, 400);
   if (!data) return apiError("File record not found.", 404);
 
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "file.updated",
+    targetType: "file",
+    targetId: data.id,
+    targetLabel: data.display_name,
+  });
+
   return apiOk({ file: data });
 }
 
@@ -62,9 +72,9 @@ export async function DELETE(
 
   const { data: fileRow, error: fetchError } = await auth.supabase
     .from("files")
-    .select("id, drive_file_id")
+    .select("id, drive_file_id, display_name")
     .eq("id", id)
-    .maybeSingle<{ id: string; drive_file_id: string }>();
+    .maybeSingle<{ id: string; drive_file_id: string; display_name: string }>();
 
   if (fetchError) return apiError(fetchError.message, 500);
   if (!fileRow) return apiError("File record not found.", 404);
@@ -90,6 +100,15 @@ export async function DELETE(
   if (deleteError) {
     return apiError(deleteError.message, 400);
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "file.deleted",
+    targetType: "file",
+    targetId: id,
+    targetLabel: fileRow.display_name,
+  });
 
   return apiOk({ deleted: true });
 }

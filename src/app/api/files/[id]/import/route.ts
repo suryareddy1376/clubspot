@@ -6,6 +6,7 @@ import { parseParticipantMatrix } from "@/lib/excel/column-mapping";
 import { readSpreadsheetMatrix } from "@/lib/excel/workbook";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -124,6 +125,20 @@ export async function POST(
     }
 
     const summary = data as ImportRpcResult;
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "participants.imported",
+      targetType: "event",
+      targetId: targetEventId,
+      targetLabel: fileRow.display_name,
+      metadata: {
+        inserted: summary.new_participants,
+        updated: summary.existing_participants,
+        registrations: summary.new_registrations,
+      },
+    });
+
     return apiOk({
       summary: {
         newParticipants: summary.new_participants,

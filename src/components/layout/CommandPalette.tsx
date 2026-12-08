@@ -15,6 +15,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { MemberRole } from "@/lib/types/database";
+import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 
 interface PaletteItem {
   id: string;
@@ -68,7 +69,7 @@ function getNavigationCommands(role: MemberRole): PaletteItem[] {
     },
   ];
 
-  if (role === "superior") {
+  if (isSuperiorOrAbove(role)) {
     return [
       {
         id: "nav-dashboard",
@@ -95,6 +96,18 @@ function getNavigationCommands(role: MemberRole): PaletteItem[] {
         group: "Navigate",
         icon: <ShieldCheck size={16} weight="bold" aria-hidden="true" />,
       },
+      ...(isSuperAdmin(role)
+        ? [
+            {
+              id: "nav-activity",
+              label: "Activity Log",
+              subtitle: "Private audit trail of member and superior actions",
+              href: "/admin/activity",
+              group: "Navigate" as const,
+              icon: <ShieldCheck size={16} weight="bold" aria-hidden="true" />,
+            },
+          ]
+        : []),
     ];
   }
 

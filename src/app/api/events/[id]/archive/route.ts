@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 const archiveBodySchema = z.object({ archived: z.boolean() });
@@ -41,5 +42,16 @@ export async function PATCH(
 
   if (error) return apiError(error.message, 400);
   if (!data) return apiError("Event not found.", 404);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.updated",
+    targetType: "event",
+    targetId: data.id,
+    targetLabel: data.name,
+    metadata: { archived: parsed.data.archived },
+  });
+
   return apiOk({ event: data });
 }

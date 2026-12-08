@@ -15,6 +15,8 @@ import type { MemberRecord } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { logActivity } from "@/lib/audit/log-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -37,12 +39,32 @@ export default async function MemberProfileViewPage({
     .eq("id", id)
     .maybeSingle<MemberRecord>();
 
-  if (!profile || (!profile.is_active && currentMember.role !== "superior")) {
+  if (
+    !profile ||
+    (profile.role === "super_admin" && !isSuperAdmin(currentMember.role)) ||
+    (!profile.is_active && !isSuperiorOrAbove(currentMember.role))
+  ) {
     notFound();
   }
 
-  const displayName = profile.full_name.trim() || profile.email;
   const isSelf = profile.id === currentMember.id;
+  if (!isSelf) {
+    await logActivity({
+      supabase,
+      actor: currentMember,
+      action: "profile.viewed",
+      targetType: "member",
+      targetId: profile.id,
+      targetLabel: profile.full_name,
+      metadata: {
+        target_role: profile.role,
+        target_department: profile.department,
+      },
+      dedupeWindowSeconds: 60,
+    });
+  }
+
+  const displayName = profile.full_name.trim() || profile.email;
   const statsMap = await getMemberAttendanceStatsMap(supabase, [profile.email]);
   const attendance = statsMap.get(profile.email.trim().toLowerCase()) ?? null;
 
@@ -71,8 +93,12 @@ export default async function MemberProfileViewPage({
                 <h1 className="heading-4 text-[var(--text-primary)]">
                   {displayName}
                 </h1>
-                <Badge tone={profile.role === "superior" ? "accent" : "neutral"}>
-                  {profile.role === "superior" ? "Superior" : "Member"}
+                <Badge tone={profile.role !== "member" ? "accent" : "neutral"}>
+                  {profile.role === "super_admin"
+                    ? "Super Admin"
+                    : profile.role === "superior"
+                      ? "Superior"
+                      : "Member"}
                 </Badge>
               </div>
               <p className="body-6 text-[var(--text-secondary)] flex items-center gap-1.5">

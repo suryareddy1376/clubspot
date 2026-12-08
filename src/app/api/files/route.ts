@@ -8,6 +8,7 @@ import {
 } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 function resolveAllowedMimeType(file: File): string | null {
   const mime = file.type.toLowerCase();
@@ -146,6 +147,19 @@ export async function POST(request: Request) {
     if (error || !data) {
       throw new Error(error?.message ?? "Failed to save file metadata.");
     }
+
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "file.uploaded",
+      targetType: "file",
+      targetId: data.id,
+      targetLabel: data.display_name,
+      metadata: {
+        category: data.file_category,
+        event_id: data.event_id,
+      },
+    });
 
     return apiOk({ file: data }, 201);
   } catch (err) {

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeRegNo } from "@/lib/validation/schemas";
+import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
   computeOverallDashboard,
   type OverallDashboardSummary,
@@ -186,7 +187,7 @@ export async function getEventRoster(
   const typedRegs = (regRows ?? []) as unknown as RawRegJoin[];
   const registrationIds = typedRegs.map((r) => r.id);
 
-  if (role === "superior" && registrationIds.length > 0) {
+  if (isSuperiorOrAbove(role) && registrationIds.length > 0) {
     const { data: marksData, error: marksError } = await supabase
       .from("event_marks")
       .select("id, registration_id, marks, max_marks, remarks, updated_at")
@@ -232,7 +233,7 @@ export async function getEventRoster(
         full_name: p.full_name,
       });
 
-      const mark = role === "superior" ? marksByReg.get(row.id) : undefined;
+      const mark = isSuperiorOrAbove(role) ? marksByReg.get(row.id) : undefined;
       const baseRow: EventRosterRow = {
         registration_id: row.id,
         participant_id: row.participant_id,
@@ -358,7 +359,7 @@ export async function getParticipantDetail(
     { marks: number; max_marks: number; remarks: string }
   >();
 
-  if (role === "superior" && typedRegs.length > 0) {
+  if (isSuperiorOrAbove(role) && typedRegs.length > 0) {
     const regIds = typedRegs.map((r) => r.id);
     const { data: marks } = await supabase
       .from("event_marks")
@@ -383,7 +384,7 @@ export async function getParticipantDetail(
     .map((reg) => {
       const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
       if (!ev) return null;
-      const mark = role === "superior" ? marksMap.get(reg.id) : undefined;
+      const mark = isSuperiorOrAbove(role) ? marksMap.get(reg.id) : undefined;
       return {
         registrationId: reg.id,
         eventId: ev.id,
@@ -465,16 +466,24 @@ export async function listConfidentialFiles(
   }));
 }
 
-/** Lists club members (active only for members; all accounts for superiors). */
+/** Lists visible club accounts, excluding the viewer's own Super Admin record. */
 export async function listClubMembers(
   supabase: SupabaseClient,
-  includeInactive: boolean
+  includeInactive: boolean,
+  viewerRole: MemberRole = "member",
+  viewerId?: string
 ): Promise<MemberRecord[]> {
   let query = supabase
     .from("members")
     .select("*")
     .order("role", { ascending: false })
     .order("full_name", { ascending: true });
+
+  if (isSuperAdmin(viewerRole)) {
+    if (viewerId) query = query.neq("id", viewerId);
+  } else {
+    query = query.neq("role", "super_admin");
+  }
 
   if (!includeInactive) {
     query = query.eq("is_active", true);

@@ -5,6 +5,8 @@ import { computeEventAnalytics } from "@/lib/domain/analytics";
 import { eventSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 const deleteEventSchema = z.object({
@@ -41,7 +43,7 @@ export async function GET(
     );
 
     const analytics =
-      auth.member.role === "superior"
+      isSuperiorOrAbove(auth.member.role)
         ? computeEventAnalytics(
             roster.map((r) => ({
               department: r.department,
@@ -98,6 +100,16 @@ export async function PATCH(
   if (error) return apiError(error.message, 400);
   if (!data) return apiError("Event not found.", 404);
 
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.updated",
+    targetType: "event",
+    targetId: data.id,
+    targetLabel: data.name,
+    metadata: { changed_fields: Object.keys(parsed.data) },
+  });
+
   return apiOk({ event: data });
 }
 
@@ -140,6 +152,15 @@ export async function DELETE(
 
   const { error } = await auth.supabase.from("events").delete().eq("id", id);
   if (error) return apiError(error.message, 400);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.deleted",
+    targetType: "event",
+    targetId: id,
+    targetLabel: event.name,
+  });
 
   return apiOk({ deleted: true });
 }

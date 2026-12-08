@@ -6,6 +6,8 @@ import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
 import type { EventRecord } from "@/lib/types/database";
 import { EventWorkspaceClient } from "@/components/events/EventWorkspaceClient";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
+import { logActivity } from "@/lib/audit/log-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -32,15 +34,25 @@ export default async function EventDetailPage({
     notFound();
   }
 
+  await logActivity({
+    supabase,
+    actor: member,
+    action: "event.viewed",
+    targetType: "event",
+    targetId: event.id,
+    targetLabel: event.name,
+    dedupeWindowSeconds: 60,
+  });
+
   const [{ roster, logs }, allFiles] = await Promise.all([
     getEventRoster(supabase, id, member.role, Number(event.default_max_marks)),
-    member.role === "superior"
+    isSuperiorOrAbove(member.role)
       ? listConfidentialFiles(supabase)
       : Promise.resolve([]),
   ]);
 
   const analytics =
-    member.role === "superior"
+    isSuperiorOrAbove(member.role)
       ? computeEventAnalytics(
           roster.map((r) => ({
             department: r.department,

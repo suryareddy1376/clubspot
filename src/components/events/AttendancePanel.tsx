@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 
 interface AttendancePanelProps {
   eventId: string;
@@ -441,7 +442,7 @@ export function AttendancePanel({
             ) : null}
           </div>
         </div>
-        {currentMember.role === "superior" ? (
+        {isSuperiorOrAbove(currentMember.role) ? (
           <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
             <Button
               type="button"
@@ -479,7 +480,7 @@ export function AttendancePanel({
           icon={<Users size={24} weight="bold" aria-hidden="true" />}
           title="No participants registered yet"
           description={
-            currentMember.role === "superior"
+            isSuperiorOrAbove(currentMember.role)
               ? "Import an Excel sheet in the Import Excel tab to populate this event roster."
               : "Ask a club superior to import the participant Excel sheet for this event."
           }

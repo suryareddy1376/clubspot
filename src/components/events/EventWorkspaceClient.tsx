@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getDefaultEventStatus } from "@/lib/utils/event-status";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { AttendancePanel } from "./AttendancePanel";
 import { ImportParticipantsPanel } from "./ImportParticipantsPanel";
 import { EventMarksPanel } from "./EventMarksPanel";
@@ -101,7 +102,7 @@ export function EventWorkspaceClient({
     message: string;
   } | null>(null);
 
-  const isSuperior = currentMember.role === "superior";
+  const isSuperior = isSuperiorOrAbove(currentMember.role);
 
   const refreshEvent = React.useCallback(async () => {
     const response = await fetch(`/api/events/${event.id}`, {

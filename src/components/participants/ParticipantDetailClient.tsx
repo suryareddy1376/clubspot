@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 
 export function ParticipantDetailClient({
   initialParticipant,
@@ -104,7 +105,7 @@ export function ParticipantDetailClient({
             </p>
           </div>
 
-          {role === "superior" ? (
+          {isSuperiorOrAbove(role) ? (
             <Button
               variant="secondary"
               size="sm"
@@ -117,7 +118,7 @@ export function ParticipantDetailClient({
 
         {msg ? <InlineAlert tone={msg.tone} message={msg.message} /> : null}
 
-        {editing && role === "superior" ? (
+        {editing && isSuperiorOrAbove(role) ? (
           <form onSubmit={handleSave} className="space-y-4 pt-3 border-t border-[var(--border-subtle)]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FieldWrapper id="pt-name" label="Full name" required>
@@ -226,7 +227,7 @@ export function ParticipantDetailClient({
                   </p>
                 </div>
 
-                {role === "superior" && item.marks !== null ? (
+                {isSuperiorOrAbove(role) && item.marks !== null ? (
                   <div className="sm:text-right shrink-0">
                     <p className="body-4 font-mono tabular-nums text-[var(--text-primary)]">
                       {item.marks} / {item.maxMarks}

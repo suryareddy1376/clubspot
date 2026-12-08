@@ -8,6 +8,8 @@ import {
 } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
+import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -31,7 +33,7 @@ export async function GET(
 
   if (error) return apiError(error.message, 500);
   if (!member) return apiError("Member not found.", 404);
-  if (!member.is_active && auth.member.role !== "superior") {
+  if (!member.is_active && !isSuperiorOrAbove(auth.member.role)) {
     return apiError("Member not found.", 404);
   }
 
@@ -66,7 +68,7 @@ export async function PATCH(
     "role" in rawBody || "is_active" in rawBody;
 
   if (isAdminMutation) {
-    if (auth.member.role !== "superior") {
+    if (!isSuperiorOrAbove(auth.member.role)) {
       return apiError(
         "Forbidden. Only superiors can change member roles or active status.",
         403
@@ -81,6 +83,30 @@ export async function PATCH(
       );
     }
 
+    let targetMember: Pick<MemberRecord, "id" | "role" | "full_name"> | null = null;
+    if (isSuperAdmin(auth.member.role)) {
+      const { data, error } = await auth.supabase
+        .from("members")
+        .select("id, role, full_name")
+        .eq("id", id)
+        .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
+      if (error) return apiError(error.message, 500);
+      targetMember = data;
+    } else if (isSupabaseAdminConfigured()) {
+      const admin = createSupabaseAdminClient();
+      const { data, error } = await admin
+        .from("members")
+        .select("id, role, full_name")
+        .eq("id", id)
+        .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
+      if (error) return apiError(error.message, 500);
+      targetMember = data;
+    }
+
+    if (targetMember?.role === "super_admin" && !isSuperAdmin(auth.member.role)) {
+      return apiError("Forbidden. Super Admin accounts are protected.", 403);
+    }
+
     const { data: updated, error } = await auth.supabase
       .from("members")
       .update(parsedAdmin.data)
@@ -91,14 +117,40 @@ export async function PATCH(
     if (error) return apiError(error.message, 400);
     if (!updated) return apiError("Member not found.", 404);
 
+    let authUpdateError: string | null = null;
     if (
       parsedAdmin.data.is_active !== undefined &&
       isSupabaseAdminConfigured()
     ) {
       const admin = createSupabaseAdminClient();
-      await admin.auth.admin.updateUserById(id, {
+      const { error: authError } = await admin.auth.admin.updateUserById(id, {
         ban_duration: parsedAdmin.data.is_active ? "none" : "876000h",
       });
+      authUpdateError = authError?.message ?? null;
+    }
+
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action:
+        parsedAdmin.data.is_active === false
+          ? "member.deactivated"
+          : "member.updated",
+      targetType: "member",
+      targetId: updated.id,
+      targetLabel: updated.full_name,
+      metadata: {
+        role: updated.role,
+        is_active: updated.is_active,
+        changed_fields: Object.keys(parsedAdmin.data),
+      },
+    });
+
+    if (authUpdateError) {
+      return apiError(
+        `Member status was updated, but the sign-in ban could not be changed: ${authUpdateError}`,
+        502
+      );
     }
 
     return apiOk({ member: updated });
@@ -137,6 +189,18 @@ export async function PATCH(
       400
     );
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "profile.updated",
+    targetType: "member",
+    targetId: updatedProfile.id,
+    targetLabel: updatedProfile.full_name,
+    metadata: {
+      changed_fields: Object.keys(parsedProfile.data),
+    },
+  });
 
   return apiOk({ member: updatedProfile });
 }

@@ -3,6 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { extractRegNoFromEmail } from "@/lib/data/club-queries";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 const addParticipantSchema = z.object({
@@ -106,18 +107,21 @@ export async function GET(
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
+        .neq("role", "super_admin")
         .ilike("full_name", `%${query}%`)
         .limit(50),
       auth.supabase
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
+        .neq("role", "super_admin")
         .ilike("email", `%${query}%`)
         .limit(50),
       auth.supabase
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
+        .neq("role", "super_admin")
         .ilike("department", `%${query}%`)
         .limit(50),
     ]);
@@ -299,6 +303,15 @@ export async function POST(
     );
 
     if (error) return apiError(error.message, 400);
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "participants.imported",
+      targetType: "event",
+      targetId: eventId,
+      targetLabel: "Event participants",
+      metadata: { summary: data },
+    });
     return apiOk({ summary: data }, 201);
   }
 
@@ -341,6 +354,17 @@ export async function POST(
     if (error) return apiError(error.message, 400);
     const summary = data as { new_registrations?: number } | null;
     const enrolled = (summary?.new_registrations ?? 0) > 0;
+    if (enrolled) {
+      await logActivity({
+        supabase: auth.supabase,
+        actor: auth.member,
+        action: "participant.enrolled",
+        targetType: "event",
+        targetId: eventId,
+        targetLabel: "Event participant",
+        metadata: { member_id: member.id },
+      });
+    }
     return apiOk({ enrolled }, enrolled ? 201 : 200);
   }
 
@@ -364,6 +388,16 @@ export async function POST(
     participant_id: participantId,
   });
   if (error) return apiError(error.message, 400);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "participant.enrolled",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: "Event participant",
+    metadata: { participant_id: participantId },
+  });
 
   return apiOk({ enrolled: true }, 201);
 }

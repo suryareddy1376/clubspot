@@ -66,6 +66,24 @@ describe("Role-aware navigation and Command Palette", () => {
     expect(screen.getAllByText("Files").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Accounts").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Events").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Activity Log")).not.toBeInTheDocument();
+  });
+
+  it("gives Super Admin the superior navigation plus a private activity log", () => {
+    render(
+      <AppShell member={{ ...baseMember, role: "super_admin" }}>
+        <div>Portal body</div>
+      </AppShell>
+    );
+
+    expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Files").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Accounts").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Activity Log").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Super Admin").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByLabelText("Open quick jump command palette"));
+    expect(screen.getAllByText("Activity Log").length).toBeGreaterThan(0);
   });
 
   it("keeps the navigation drawer closed by default and opens/closes on button click", () => {

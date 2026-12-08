@@ -1,4 +1,5 @@
 import type { MemberRole } from "@/lib/types/database";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 
 export const DEFAULT_CLUB_TIMEZONE =
   process.env.CLUB_TIMEZONE ?? "Asia/Kolkata";
@@ -36,7 +37,7 @@ export function canUserUnmarkAttendance(params: {
   if (!params.attended) {
     return { allowed: false, reason: "Participant is not marked present." };
   }
-  if (params.role === "superior") {
+  if (isSuperiorOrAbove(params.role)) {
     return { allowed: true };
   }
   if (!params.markedBy || params.markedBy !== params.currentMemberId) {

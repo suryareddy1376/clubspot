@@ -4,6 +4,7 @@ import { getEventRoster } from "@/lib/data/club-queries";
 import { markEntrySchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventMarkRecord, EventRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -109,6 +110,20 @@ export async function PUT(
     return apiError(error?.message ?? "Failed to save marks.", 400);
   }
 
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "marks.updated",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: "Event marks",
+    metadata: {
+      registration_id: parsed.data.registration_id,
+      marks: parsed.data.marks,
+      max_marks: parsed.data.max_marks,
+    },
+  });
+
   return apiOk({ mark: savedMark });
 }
 
@@ -149,6 +164,16 @@ export async function DELETE(
   if (error) {
     return apiError(error.message, 400);
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "marks.updated",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: "Event marks",
+    metadata: { registration_id: registrationId, deleted: true },
+  });
 
   return apiOk({ deleted: true });
 }

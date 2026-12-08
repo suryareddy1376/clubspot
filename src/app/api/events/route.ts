@@ -3,6 +3,7 @@ import { listEventsWithCounts } from "@/lib/data/club-queries";
 import { eventSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 export async function GET() {
   const auth = await requireApiAuth("member");
@@ -50,6 +51,15 @@ export async function POST(request: Request) {
   if (error || !data) {
     return apiError(error?.message ?? "Could not create event.", 400);
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.created",
+    targetType: "event",
+    targetId: data.id,
+    targetLabel: data.name,
+  });
 
   return apiOk({ event: data }, 201);
 }

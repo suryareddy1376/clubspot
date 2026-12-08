@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -61,6 +62,19 @@ export async function POST(
       return apiError(error.message, 400);
     }
 
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "attendance.marked",
+      targetType: "event",
+      targetId: eventId,
+      targetLabel: "Event attendance",
+      metadata: {
+        registration_id: parsed.data.registrationId,
+        attended: parsed.data.attended,
+      },
+    });
+
     return apiOk({ result: data });
   }
 
@@ -79,6 +93,19 @@ export async function POST(
   if (error) {
     return apiError(error.message, 400);
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "attendance.marked",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: "Event attendance",
+    metadata: {
+      action: "bulk_mark",
+      registration_count: parsed.data.registrationIds?.length ?? null,
+    },
+  });
 
   return apiOk({ result: data });
 }

@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function MembersAdminPage() {
   const currentMember = await requireActiveSuperior();
   const supabase = await createSupabaseServerClient();
-  const members = await listClubMembers(supabase, true);
+  const members = await listClubMembers(
+    supabase,
+    true,
+    currentMember.role,
+    currentMember.id
+  );
 
   return (
     <MembersAdminClient

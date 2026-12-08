@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { getRoleHome } from "@/lib/auth/roles";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { loginSchema } from "@/lib/validation/schemas";
 
@@ -68,7 +69,7 @@ export function LoginForm({
 
       const payload = (await response.json()) as {
         error?: string;
-        member?: { role: "member" | "superior" };
+        member?: { role: "member" | "superior" | "super_admin" };
       };
 
       if (!response.ok || !payload.member) {
@@ -78,8 +79,7 @@ export function LoginForm({
         return;
       }
 
-      const destination =
-        payload.member.role === "superior" ? "/dashboard" : "/events";
+      const destination = getRoleHome(payload.member.role);
       router.replace(destination);
       router.refresh();
     } catch {

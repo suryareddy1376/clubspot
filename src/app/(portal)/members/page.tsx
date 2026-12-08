@@ -6,13 +6,19 @@ import {
   listClubMembers,
 } from "@/lib/data/club-queries";
 import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
 export default async function MembersDirectoryPage() {
   const currentMember = await requireActiveMember();
   const supabase = await createSupabaseServerClient();
-  const members = await listClubMembers(supabase, false);
+  const members = await listClubMembers(
+    supabase,
+    false,
+    currentMember.role,
+    currentMember.id
+  );
   const statsMap = await getMemberAttendanceStatsMap(
     supabase,
     members.map((m) => m.email)
@@ -37,7 +43,7 @@ export default async function MembersDirectoryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {currentMember.role === "superior" ? (
+          {isSuperiorOrAbove(currentMember.role) ? (
             <Link
               href="/admin/members"
               className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition shrink-0"

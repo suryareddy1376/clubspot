@@ -32,6 +32,7 @@ import {
   getDefaultEventStatus,
   localDateInputValue,
 } from "@/lib/utils/event-status";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 
 const STATUS_BADGE: Record<
   EventStatus,
@@ -181,13 +182,13 @@ export function EventsListClient({
           <p className="kicker-index">Events Workspace</p>
           <h1 className="heading-3 text-[var(--text-primary)]">Club Events</h1>
           <p className="body-6 text-[var(--text-secondary)]">
-            {role === "superior"
+            {isSuperiorOrAbove(role)
               ? "Manage event schedules, participant imports, attendance, marks, and analytics."
               : "Open an event to view participant rosters and mark attendance."}
           </p>
         </div>
 
-        {role === "superior" ? (
+        {isSuperiorOrAbove(role) ? (
           <Button
             variant="primary"
             size="touch"
@@ -301,7 +302,7 @@ export function EventsListClient({
               : "No events matched your search or status filter."
           }
           action={
-            role === "superior" && events.length === 0 ? (
+            isSuperiorOrAbove(role) && events.length === 0 ? (
               <Button variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus size={16} weight="bold" aria-hidden="true" />
                 <span>Create first event</span>
@@ -439,7 +440,7 @@ export function EventsListClient({
       )}
 
       {/* Create Event Modal (Superior only) */}
-      {createOpen && role === "superior" ? (
+      {createOpen && isSuperiorOrAbove(role) ? (
         <div
           className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
           role="dialog"

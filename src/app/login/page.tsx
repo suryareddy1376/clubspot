@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentMemberContext } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { getRoleHome } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,7 +15,7 @@ export default async function LoginPage({
 }) {
   const ctx = await getCurrentMemberContext();
   if (ctx.configured && ctx.member) {
-    redirect(ctx.member.role === "superior" ? "/dashboard" : "/events");
+    redirect(getRoleHome(ctx.member.role));
   }
 
   const params = await searchParams;

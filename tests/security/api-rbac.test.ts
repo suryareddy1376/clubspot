@@ -47,6 +47,7 @@ import { GET as getDashboard } from "@/app/api/dashboard/route";
 import { GET as getOverallReport } from "@/app/api/reports/overall/route";
 import { POST as createMember } from "@/app/api/members/route";
 import { PATCH as patchMember } from "@/app/api/members/[id]/route";
+import { GET as getAdminActivity } from "@/app/api/admin/activity/route";
 
 describe("API role-based access control for members", () => {
   beforeEach(() => {
@@ -115,5 +116,12 @@ describe("API role-based access control for members", () => {
       { params: Promise.resolve({ id: otherId }) }
     );
     expect(editOtherRes.status).toBe(403);
+  });
+
+  it("blocks members from reading the private activity log", async () => {
+    const response = await getAdminActivity(
+      new Request("http://localhost/api/admin/activity")
+    );
+    expect(response.status).toBe(403);
   });
 });

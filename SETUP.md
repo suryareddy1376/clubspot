@@ -28,6 +28,7 @@ Run both SQL migrations in order in the **Supabase SQL Editor** (or with Supabas
 1. `supabase/migrations/0001_initial_schema.sql`
 2. `supabase/migrations/0002_storage_and_bootstrap.sql`
 3. `supabase/migrations/0003_event_archive.sql`
+4. `supabase/migrations/0004_super_admin_activity.sql`
 
 ### Recommended Supabase Auth Setting
 
@@ -42,6 +43,21 @@ node scripts/bootstrap-superior.mjs "lead@kareclub.edu" "ChooseAStrongPass123" "
 ```
 
 You can now sign in at `/login` and create member and superior accounts from **Accounts**.
+
+To grant your own account the hidden Super Admin role, promote it manually in
+the Supabase SQL Editor after creating the account. Replace the email below
+with the account you control; Super Admin promotion is intentionally not
+available in the portal:
+
+```sql
+UPDATE public.members
+SET role = 'super_admin', is_active = true
+WHERE email = 'your-super-admin-email@klu.ac.in';
+```
+
+The private **Activity Log** is visible only to Super Admins. Members and
+superiors cannot see Super Admin accounts in directories, account lists, or
+enrollment search, and the audit log is append-only.
 
 To bootstrap an individual member account directly from the command line, run:
 

@@ -5,6 +5,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { memberCreateSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
+import { logActivity } from "@/lib/audit/log-activity";
 
 export async function GET() {
   const auth = await requireApiAuth("member");
@@ -13,7 +15,9 @@ export async function GET() {
   try {
     const members = await listClubMembers(
       auth.supabase,
-      auth.member.role === "superior"
+      isSuperiorOrAbove(auth.member.role),
+      auth.member.role,
+      auth.member.id
     );
     return apiOk({ members });
   } catch (err) {
@@ -87,6 +91,16 @@ export async function POST(request: Request) {
       400
     );
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "member.created",
+    targetType: "member",
+    targetId: insertedMember.id,
+    targetLabel: insertedMember.full_name,
+    metadata: { role: insertedMember.role },
+  });
 
   return apiOk({ member: insertedMember }, 201);
 }

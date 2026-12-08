@@ -5,6 +5,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
 import { apiError } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -44,6 +45,15 @@ export async function GET(
     const downloaded = await driveStorageProvider.downloadPrivateFile(
       fileRow.drive_file_id
     );
+
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "file.downloaded",
+      targetType: "file",
+      targetId: fileRow.id,
+      targetLabel: fileRow.display_name,
+    });
 
     const extMatch = fileRow.original_filename.match(/(\.[a-z0-9]+)$/i);
     const ext = extMatch?.[1] ?? "";

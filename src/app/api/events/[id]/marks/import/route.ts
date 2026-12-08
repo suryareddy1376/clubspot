@@ -5,6 +5,7 @@ import { parseMarksMatrix, type ExcelRowError } from "@/lib/excel/column-mapping
 import { extractSpreadsheetFromFormData } from "@/lib/excel/import-service";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
 
@@ -131,6 +132,19 @@ export async function POST(
   }
 
   const rpcRes = data as { inserted_count: number; updated_count: number };
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "marks.updated",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: event.name,
+    metadata: {
+      inserted: rpcRes.inserted_count,
+      updated: rpcRes.updated_count,
+    },
+  });
 
   return apiOk({
     summary: {

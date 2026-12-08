@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { CommandPalette } from "./CommandPalette";
+import { getRoleHome, isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 
 interface NavItem {
   href: string;
@@ -49,8 +50,8 @@ function buildNavItems(role: MemberRecord["role"]): NavItem[] {
     },
   ];
 
-  if (role === "superior") {
-    return [
+  if (isSuperiorOrAbove(role)) {
+    const elevated: NavItem[] = [
       {
         href: "/dashboard",
         label: "Dashboard",
@@ -67,12 +68,22 @@ function buildNavItems(role: MemberRecord["role"]): NavItem[] {
         label: "Accounts",
         icon: <ShieldCheck size={17} weight="bold" aria-hidden="true" />,
       },
+      ...(isSuperAdmin(role)
+        ? [
+            {
+              href: "/admin/activity",
+              label: "Activity Log",
+              icon: <ShieldCheck size={17} weight="bold" aria-hidden="true" />,
+            },
+          ]
+        : []),
       {
         href: "/profile",
         label: "My Profile",
         icon: <UserCircle size={17} weight="bold" aria-hidden="true" />,
       },
     ];
+    return elevated;
   }
 
   return [
@@ -163,7 +174,7 @@ export function AppShell({
             </button>
 
             <Link
-              href={member.role === "superior" ? "/dashboard" : "/events"}
+              href={getRoleHome(member.role)}
               className="flex items-center gap-2.5 min-w-0 group"
             >
               <span className="w-8 h-8 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] caption-3 font-mono group-hover:border-[var(--accent-primary)] club-transition shrink-0">
@@ -175,10 +186,14 @@ export function AppShell({
             </Link>
 
             <Badge
-              tone={member.role === "superior" ? "accent" : "neutral"}
+              tone={member.role !== "member" ? "accent" : "neutral"}
               className="hidden sm:inline-flex"
             >
-              {member.role === "superior" ? "Superior" : "Member"}
+              {member.role === "super_admin"
+                ? "Super Admin"
+                : member.role === "superior"
+                  ? "Superior"
+                  : "Member"}
             </Badge>
           </div>
 
@@ -225,7 +240,7 @@ export function AppShell({
       >
         <div className="p-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
           <Link
-            href={member.role === "superior" ? "/dashboard" : "/events"}
+            href={getRoleHome(member.role)}
             className="flex items-center gap-2.5 min-w-0"
           >
             <span className="w-8 h-8 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] caption-3 font-mono shrink-0">
@@ -239,8 +254,12 @@ export function AppShell({
           </Link>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Badge tone={member.role === "superior" ? "accent" : "neutral"}>
-              {member.role === "superior" ? "Superior" : "Member"}
+            <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
+              {member.role === "super_admin"
+                ? "Super Admin"
+                : member.role === "superior"
+                  ? "Superior"
+                  : "Member"}
             </Badge>
             <button
               type="button"

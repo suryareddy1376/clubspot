@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import type { MemberRecord } from "@/lib/types/database";
 import { apiError } from "@/lib/utils/api-response";
 import type { NextResponse } from "next/server";
@@ -73,7 +74,16 @@ export const requireActiveMember = cache(async (): Promise<MemberRecord> => {
 /** Server Component guard requiring an active superior role. */
 export async function requireActiveSuperior(): Promise<MemberRecord> {
   const member = await requireActiveMember();
-  if (member.role !== "superior") {
+  if (!isSuperiorOrAbove(member.role)) {
+    redirect("/events?error=forbidden");
+  }
+  return member;
+}
+
+/** Server Component guard requiring the private super-admin role. */
+export async function requireSuperAdmin(): Promise<MemberRecord> {
+  const member = await requireActiveMember();
+  if (!isSuperAdmin(member.role)) {
     redirect("/events?error=forbidden");
   }
   return member;
@@ -129,7 +139,7 @@ export async function requireApiAuth(
     };
   }
 
-  if (requiredRole === "superior" && memberRow.role !== "superior") {
+  if (requiredRole === "superior" && !isSuperiorOrAbove(memberRow.role)) {
     return {
       ok: false,
       response: apiError(

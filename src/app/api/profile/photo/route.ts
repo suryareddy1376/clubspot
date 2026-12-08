@@ -1,6 +1,7 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { MAX_PROFILE_PHOTO_BYTES } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import { logActivity } from "@/lib/audit/log-activity";
 
 function detectImageType(
   buffer: Buffer
@@ -98,6 +99,16 @@ export async function POST(request: Request) {
       .catch(() => undefined);
   }
 
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "profile.updated",
+    targetType: "member",
+    targetId: auth.member.id,
+    targetLabel: auth.member.full_name,
+    metadata: { changed_fields: ["photo_path"] },
+  });
+
   return apiOk({ photo_path: storagePath });
 }
 
@@ -121,6 +132,16 @@ export async function DELETE() {
   if (error) {
     return apiError(error.message, 400);
   }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "profile.updated",
+    targetType: "member",
+    targetId: auth.member.id,
+    targetLabel: auth.member.full_name,
+    metadata: { changed_fields: ["photo_path"] },
+  });
 
   return apiOk({ photo_path: null });
 }

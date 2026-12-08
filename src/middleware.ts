@@ -133,7 +133,7 @@ export async function middleware(request: NextRequest) {
 
   if (pathname === "/login") {
     const dest = request.nextUrl.clone();
-    dest.pathname = memberRow.role === "superior" ? "/dashboard" : "/events";
+    dest.pathname = memberRow.role === "member" ? "/events" : "/dashboard";
     dest.search = "";
     return withNoCache(NextResponse.redirect(dest), request);
   }

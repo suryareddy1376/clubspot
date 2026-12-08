@@ -239,8 +239,12 @@ export function ProfileEditorClient({
                 <p className="title-2 text-[var(--text-primary)]">
                   {fullName.trim() || member.email}
                 </p>
-                <Badge tone={member.role === "superior" ? "accent" : "neutral"}>
-                  {member.role === "superior" ? "Superior" : "Member"}
+                <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
+                  {member.role === "super_admin"
+                    ? "Super Admin"
+                    : member.role === "superior"
+                      ? "Superior"
+                      : "Member"}
                 </Badge>
                 <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
                   Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)

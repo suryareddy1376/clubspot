@@ -157,10 +157,14 @@ export function MembersDirectoryClient({
                       </div>
                     </div>
                     <Badge
-                      tone={m.role === "superior" ? "accent" : "neutral"}
+                      tone={m.role !== "member" ? "accent" : "neutral"}
                       className="shrink-0"
                     >
-                      {m.role === "superior" ? "Superior" : "Member"}
+                      {m.role === "super_admin"
+                        ? "Super Admin"
+                        : m.role === "superior"
+                          ? "Superior"
+                          : "Member"}
                     </Badge>
                   </div>
 

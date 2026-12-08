@@ -1,4 +1,4 @@
-export type MemberRole = "member" | "superior";
+export type MemberRole = "member" | "superior" | "super_admin";
 
 export type EventStatus = "upcoming" | "ongoing" | "completed";
 

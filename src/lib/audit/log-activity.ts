@@ -1,0 +1,98 @@
+import { headers } from "next/headers";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isSupabaseAdminConfigured } from "@/lib/env";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { MemberRole } from "@/lib/types/database";
+
+export type ActivityAction =
+  | "profile.viewed"
+  | "profile.updated"
+  | "event.viewed"
+  | "event.created"
+  | "event.updated"
+  | "event.deleted"
+  | "participant.enrolled"
+  | "participants.imported"
+  | "attendance.marked"
+  | "marks.updated"
+  | "file.uploaded"
+  | "file.updated"
+  | "file.downloaded"
+  | "file.deleted"
+  | "participant.updated"
+  | "member.created"
+  | "member.updated"
+  | "member.deactivated"
+  | "search.executed";
+
+export interface LogActivityInput {
+  supabase: SupabaseClient;
+  actor: { id: string; role: MemberRole };
+  action: ActivityAction;
+  targetType?: "member" | "event" | "participant" | "file" | "page";
+  targetId?: string | null;
+  targetLabel?: string | null;
+  metadata?: Record<string, unknown>;
+  dedupeWindowSeconds?: number;
+}
+
+export async function logActivity({
+  supabase,
+  actor,
+  action,
+  targetType,
+  targetId = null,
+  targetLabel = null,
+  metadata = {},
+  dedupeWindowSeconds = 0,
+}: LogActivityInput): Promise<void> {
+  if (actor.role === "super_admin") return;
+
+  try {
+    if (dedupeWindowSeconds > 0 && targetId && isSupabaseAdminConfigured()) {
+      const admin = createSupabaseAdminClient();
+      const since = new Date(
+        Date.now() - dedupeWindowSeconds * 1000
+      ).toISOString();
+      const { data: recent, error: dedupeError } = await admin
+        .from("activity_logs")
+        .select("id")
+        .eq("actor_id", actor.id)
+        .eq("action", action)
+        .eq("target_id", targetId)
+        .gte("created_at", since)
+        .limit(1);
+
+      if (dedupeError) {
+        console.error("[activity-log] dedupe lookup failed:", dedupeError);
+      } else if (recent?.length) {
+        return;
+      }
+    }
+
+    const requestHeaders = await headers();
+    const ipAddress =
+      requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      requestHeaders.get("x-real-ip") ??
+      null;
+    const userAgent = requestHeaders.get("user-agent")?.slice(0, 250) ?? null;
+
+    const { error } = await supabase.from("activity_logs").insert({
+      actor_id: actor.id,
+      actor_role: actor.role,
+      action,
+      target_type: targetType ?? null,
+      target_id: targetId,
+      target_label: targetLabel,
+      metadata,
+      ip_address: ipAddress,
+      user_agent: userAgent,
+    });
+
+    if (error) {
+      console.error("[activity-log] insert failed:", error);
+    }
+  } catch (error) {
+    console.error("[activity-log] request failed:", error);
+  }
+}

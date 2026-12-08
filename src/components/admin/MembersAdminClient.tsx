@@ -21,6 +21,7 @@ import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 const ROLE_SUMMARY: Record<MemberRole, string> = {
   superior: "Full access: events, marks, Drive files & member permissions",
+  super_admin: "Full portal access and private activity audit",
   member: "Volunteer access: events, attendance & participant history",
 };
 
@@ -288,8 +289,12 @@ export function MembersAdminClient({
                     <span className="title-3 text-[var(--text-primary)] truncate">
                       {m.full_name.trim() || m.email}
                     </span>
-                    <Badge tone={m.role === "superior" ? "accent" : "neutral"}>
-                      {m.role === "superior" ? "Superior" : "Member"}
+                    <Badge tone={m.role !== "member" ? "accent" : "neutral"}>
+                      {m.role === "super_admin"
+                        ? "Super Admin"
+                        : m.role === "superior"
+                          ? "Superior"
+                          : "Member"}
                     </Badge>
                     <Badge tone={m.is_active ? "success" : "danger"}>
                       {m.is_active ? "Active" : "Deactivated"}

@@ -63,6 +63,7 @@ export function ConfidentialFilesClient({
   const [displayName, setDisplayName] = React.useState("");
   const [category, setCategory] = React.useState<FileCategory>("letter_pdf");
   const [eventId, setEventId] = React.useState("");
+  const [autoImportToEvent, setAutoImportToEvent] = React.useState(true);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [uploading, setUploading] = React.useState(false);
 
@@ -187,7 +188,10 @@ export function ConfidentialFilesClient({
         method: "POST",
         body: formData,
       });
-      const payload = (await res.json()) as { error?: string };
+      const payload = (await res.json()) as {
+        error?: string;
+        file?: { id?: string };
+      };
       if (!res.ok) {
         setFeedback({
           tone: "danger",
@@ -200,10 +204,57 @@ export function ConfidentialFilesClient({
       setDisplayName("");
       setSelectedFile(null);
       setEventId("");
-      setFeedback({
-        tone: "success",
-        message: "Confidential file uploaded securely to private Drive storage.",
-      });
+
+      const shouldAutoImport =
+        category === "participant_excel" &&
+        Boolean(eventId) &&
+        autoImportToEvent;
+
+      if (shouldAutoImport && !payload.file?.id) {
+        setFeedback({
+          tone: "danger",
+          message:
+            "File uploaded, but automatic import could not start because the server returned no file ID.",
+        });
+      } else if (shouldAutoImport && payload.file?.id) {
+        try {
+          const importRes = await fetch(
+            `/api/files/${payload.file.id}/import`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ event_id: eventId }),
+            }
+          );
+          const importPayload = (await importRes.json()) as {
+            error?: string;
+            summary?: { newRegistrations: number };
+          };
+          if (!importRes.ok || !importPayload.summary) {
+            setFeedback({
+              tone: "danger",
+              message: `File uploaded, but participant import failed: ${importPayload.error ?? "The import returned no summary."}`,
+            });
+          } else {
+            setFeedback({
+              tone: "success",
+              message: `Uploaded and imported ${importPayload.summary.newRegistrations} participant(s) into the event roster.`,
+            });
+          }
+        } catch {
+          setFeedback({
+            tone: "danger",
+            message:
+              "File uploaded, but participant import could not be completed.",
+          });
+        }
+      } else {
+        setFeedback({
+          tone: "success",
+          message: "Confidential file uploaded securely to private Drive storage.",
+        });
+      }
+
       await refreshFiles();
     } catch {
       setFeedback({
@@ -560,6 +611,20 @@ export function ConfidentialFilesClient({
                   </Select>
                 </FieldWrapper>
               </div>
+
+              {category === "participant_excel" && eventId ? (
+                <label className="flex items-start gap-2 body-6 text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={autoImportToEvent}
+                    onChange={(e) => setAutoImportToEvent(e.target.checked)}
+                    className="mt-1 accent-[var(--accent-primary)]"
+                  />
+                  <span>
+                    Immediately extract and import participants into this event roster
+                  </span>
+                </label>
+              ) : null}
 
               <FieldWrapper
                 id="file-binary"

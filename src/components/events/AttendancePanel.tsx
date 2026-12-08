@@ -37,6 +37,8 @@ interface ParticipantSearchResult {
   year_of_study: string;
   email: string;
   phone: string;
+  source: "participant" | "member";
+  member_id?: string;
 }
 
 const ACTION_LABEL = {
@@ -323,7 +325,9 @@ export function AttendancePanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "enroll",
-          participant_id: participant.id,
+          ...(participant.source === "member"
+            ? { member_id: participant.member_id }
+            : { participant_id: participant.id }),
         }),
       });
       const payload = (await response.json()) as {
@@ -790,10 +794,15 @@ export function AttendancePanel({
                         className="w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                       >
                         <span className="block title-4 text-[var(--text-primary)]">
-                          {participant.full_name}
+                          <span>{participant.full_name}</span>
+                          {participant.source === "member" ? (
+                            <Badge tone="accent" className="ml-2">
+                              Club Member
+                            </Badge>
+                          ) : null}
                         </span>
                         <span className="block caption-2 text-[var(--text-secondary)]">
-                          {participant.reg_no} · {participant.department}
+                          {participant.reg_no || "Registration number unavailable"} · {participant.department || "Department not set"}
                           {participant.email ? ` · ${participant.email}` : ""}
                         </span>
                       </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Camera,
   Check,
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { formatDisplayDate } from "@/lib/utils/format";
 
 export function ProfileEditorClient({
   initialMember,
@@ -240,11 +242,9 @@ export function ProfileEditorClient({
                 <Badge tone={member.role === "superior" ? "accent" : "neutral"}>
                   {member.role === "superior" ? "Superior" : "Member"}
                 </Badge>
-                {attendance ? (
-                  <Badge tone={attendance.attendedCount > 0 ? "success" : "neutral"}>
-                    Attended {attendance.attendedCount} of {attendance.registeredCount} event(s)
-                  </Badge>
-                ) : null}
+                <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
+                  Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+                </Badge>
               </div>
               <p className="body-6 text-[var(--text-secondary)]">
                 {member.email}
@@ -428,6 +428,45 @@ export function ProfileEditorClient({
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="title-4 text-[var(--text-primary)]">
+            Event Attendance History
+          </h2>
+          <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
+            Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} registered event(s)
+          </Badge>
+        </div>
+
+        {!attendance || attendance.history.length === 0 ? (
+          <p className="body-6 text-[var(--text-muted)]">
+            No linked event registrations found for {member.email}.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {attendance.history.map((item) => (
+              <Link
+                key={item.eventId}
+                href={`/events/${item.eventId}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 hover:border-[var(--border-strong)] club-transition"
+              >
+                <div className="min-w-0">
+                  <p className="body-5 truncate text-[var(--text-primary)]">
+                    {item.eventName}
+                  </p>
+                  <p className="caption-5 text-[var(--text-muted)]">
+                    {formatDisplayDate(item.eventDate)}
+                  </p>
+                </div>
+                <Badge tone={item.attended ? "success" : "neutral"}>
+                  {item.attended ? "Present" : "Registered"}
+                </Badge>
+              </Link>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

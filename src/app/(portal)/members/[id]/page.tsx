@@ -151,11 +151,9 @@ export default async function MemberProfileViewPage({
           <h2 className="title-4 text-[var(--text-primary)]">
             Event Attendance History
           </h2>
-          {attendance ? (
-            <Badge tone={attendance.attendedCount > 0 ? "success" : "neutral"}>
-              Attended {attendance.attendedCount} of {attendance.registeredCount} event(s)
-            </Badge>
-          ) : null}
+          <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
+            Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+          </Badge>
         </div>
 
         {!attendance || attendance.history.length === 0 ? (

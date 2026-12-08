@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -55,7 +56,7 @@ export async function getCurrentMemberContext(): Promise<{
 }
 
 /** Server Component guard requiring an active authenticated club member. */
-export async function requireActiveMember(): Promise<MemberRecord> {
+export const requireActiveMember = cache(async (): Promise<MemberRecord> => {
   const ctx = await getCurrentMemberContext();
   if (!ctx.configured) {
     redirect("/login?setup=missing");
@@ -67,7 +68,7 @@ export async function requireActiveMember(): Promise<MemberRecord> {
     redirect("/login");
   }
   return ctx.member;
-}
+});
 
 /** Server Component guard requiring an active superior role. */
 export async function requireActiveSuperior(): Promise<MemberRecord> {

@@ -348,6 +348,7 @@ export function EventsListClient({
                       <td className="py-3.5 px-4 body-4 text-[var(--text-primary)]">
                         <Link
                           href={`/events/${ev.id}`}
+                          prefetch={false}
                           className="hover:text-[var(--accent-text)] hover:underline underline-offset-4"
                         >
                           {ev.name}
@@ -382,7 +383,12 @@ export function EventsListClient({
                 : 0;
 
             return (
-              <Link key={ev.id} href={`/events/${ev.id}`} className="group block">
+              <Link
+                key={ev.id}
+                href={`/events/${ev.id}`}
+                prefetch={false}
+                className="group block"
+              >
                 <Card className="h-full flex flex-col justify-between gap-4 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--bg-surface-2)] club-transition active:scale-[0.99]">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
@@ -435,13 +441,17 @@ export function EventsListClient({
       {/* Create Event Modal (Superior only) */}
       {createOpen && role === "superior" ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-event-title"
         >
-          <Card surface={3} className="av-enter w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-5">
-            <div className="flex items-center justify-between gap-3">
+          <div className="flex min-h-full items-start justify-center sm:items-center">
+            <Card
+              surface={3}
+              className="av-enter my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto space-y-5"
+            >
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-inherit px-4 pb-3 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
               <h2 id="create-event-title" className="heading-6 text-[var(--text-primary)]">
                 Create new event
               </h2>
@@ -563,7 +573,8 @@ export function EventsListClient({
                 </Button>
               </div>
             </form>
-          </Card>
+            </Card>
+          </div>
         </div>
       ) : null}
     </div>

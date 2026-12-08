@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizeRegNo } from "@/lib/validation/schemas";
 import {
   computeOverallDashboard,
   type OverallDashboardSummary,
@@ -532,7 +533,7 @@ export interface MemberAttendanceEventItem {
 }
 
 export interface MemberAttendanceStats {
-  participantId: string;
+  participantId: string | null;
   regNo: string;
   registeredCount: number;
   attendedCount: number;
@@ -540,9 +541,14 @@ export interface MemberAttendanceStats {
 }
 
 /**
- * Resolves multi-event attendance history for club members by matching
- * normalized email against the event participants registry.
+ * Resolves multi-event attendance history by matching member emails or
+ * registration numbers inferred from institutional email addresses.
  */
+export function extractRegNoFromEmail(email: string): string | null {
+  const match = email.trim().match(/^(\d{6,})@klu\.ac\.in$/i);
+  return match?.[1] ? normalizeRegNo(match[1]) : null;
+}
+
 export async function getMemberAttendanceStatsMap(
   supabase: SupabaseClient,
   emails: string[]
@@ -553,6 +559,25 @@ export async function getMemberAttendanceStatsMap(
   );
   if (normalizedEmails.length === 0) return result;
 
+  const emailByRegNo = new Map<string, string[]>();
+  for (const email of normalizedEmails) {
+    const regNo = extractRegNoFromEmail(email);
+    if (!regNo) continue;
+    const matches = emailByRegNo.get(regNo) ?? [];
+    matches.push(email);
+    emailByRegNo.set(regNo, matches);
+  }
+
+  for (const email of normalizedEmails) {
+    result.set(email, {
+      participantId: null,
+      regNo: extractRegNoFromEmail(email) ?? "",
+      registeredCount: 0,
+      attendedCount: 0,
+      history: [],
+    });
+  }
+
   const { data: participants, error: participantsError } = await supabase
     .from("participants")
     .select("id, reg_no, email");
@@ -562,7 +587,7 @@ export async function getMemberAttendanceStatsMap(
 
   const matchedByParticipantId = new Map<
     string,
-    { emailLower: string; regNo: string }
+    { emailKeys: string[] }
   >();
   const emailSet = new Set(normalizedEmails);
 
@@ -572,16 +597,17 @@ export async function getMemberAttendanceStatsMap(
     email: string;
   }[]) {
     const emailLower = (p.email ?? "").trim().toLowerCase();
-    if (emailLower && emailSet.has(emailLower)) {
-      matchedByParticipantId.set(p.id, { emailLower, regNo: p.reg_no });
-      if (!result.has(emailLower)) {
-        result.set(emailLower, {
-          participantId: p.id,
-          regNo: p.reg_no,
-          registeredCount: 0,
-          attendedCount: 0,
-          history: [],
-        });
+    const emailKeys = emailSet.has(emailLower)
+      ? [emailLower]
+      : emailByRegNo.get(normalizeRegNo(p.reg_no)) ?? [];
+    if (emailKeys.length === 0) continue;
+
+    matchedByParticipantId.set(p.id, { emailKeys });
+    for (const emailKey of emailKeys) {
+      const stats = result.get(emailKey);
+      if (stats) {
+        stats.participantId = p.id;
+        stats.regNo = p.reg_no;
       }
     }
   }
@@ -611,17 +637,19 @@ export async function getMemberAttendanceStatsMap(
     const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
     if (!match || !ev) continue;
 
-    const entry = result.get(match.emailLower);
-    if (!entry) continue;
+    for (const emailKey of match.emailKeys) {
+      const entry = result.get(emailKey);
+      if (!entry) continue;
 
-    entry.registeredCount += 1;
-    if (reg.attended) entry.attendedCount += 1;
-    entry.history.push({
-      eventId: ev.id,
-      eventName: ev.name,
-      eventDate: ev.event_date,
-      attended: reg.attended,
-    });
+      entry.registeredCount += 1;
+      if (reg.attended) entry.attendedCount += 1;
+      entry.history.push({
+        eventId: ev.id,
+        eventName: ev.name,
+        eventDate: ev.event_date,
+        attended: reg.attended,
+      });
+    }
   }
 
   for (const stats of result.values()) {

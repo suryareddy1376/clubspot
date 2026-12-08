@@ -159,13 +159,11 @@ export function MembersDirectoryClient({
                     </Badge>
                   </div>
 
-                  {attendance ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={attendance.attendedCount > 0 ? "success" : "neutral"}>
-                        Attended {attendance.attendedCount} of {attendance.registeredCount} event(s)
-                      </Badge>
-                    </div>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
+                      Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+                    </Badge>
+                  </div>
 
                   {m.about ? (
                     <p className="body-6 text-[var(--text-secondary)] line-clamp-2">

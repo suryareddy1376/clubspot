@@ -4,7 +4,7 @@ import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
-import type { ConfidentialFileRecord, EventRecord } from "@/lib/types/database";
+import type { EventRecord } from "@/lib/types/database";
 import { EventWorkspaceClient } from "@/components/events/EventWorkspaceClient";
 
 export const dynamic = "force-dynamic";
@@ -32,12 +32,12 @@ export default async function EventDetailPage({
     notFound();
   }
 
-  const { roster, logs } = await getEventRoster(
-    supabase,
-    id,
-    member.role,
-    Number(event.default_max_marks)
-  );
+  const [{ roster, logs }, allFiles] = await Promise.all([
+    getEventRoster(supabase, id, member.role, Number(event.default_max_marks)),
+    member.role === "superior"
+      ? listConfidentialFiles(supabase)
+      : Promise.resolve([]),
+  ]);
 
   const analytics =
     member.role === "superior"
@@ -51,15 +51,10 @@ export default async function EventDetailPage({
         )
       : null;
 
-  let linkedFiles: ConfidentialFileRecord[] = [];
-  let vaultParticipantSheets: ConfidentialFileRecord[] = [];
-  if (member.role === "superior") {
-    const allFiles = await listConfidentialFiles(supabase);
-    linkedFiles = allFiles.filter((file) => file.event_id === id);
-    vaultParticipantSheets = allFiles.filter(
-      (file) => file.file_category === "participant_excel"
-    );
-  }
+  const linkedFiles = allFiles.filter((file) => file.event_id === id);
+  const vaultParticipantSheets = allFiles.filter(
+    (file) => file.file_category === "participant_excel"
+  );
 
   return (
     <EventWorkspaceClient

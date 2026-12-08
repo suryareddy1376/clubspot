@@ -14,7 +14,10 @@ function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname);
 }
 
-function withNoCache(res: NextResponse): NextResponse {
+function withNoCache(res: NextResponse, request: NextRequest): NextResponse {
+  if (request.headers.get("next-router-prefetch") === "1") {
+    return res;
+  }
   res.headers.set(
     "Cache-Control",
     "no-store, no-cache, must-revalidate, proxy-revalidate"
@@ -29,20 +32,21 @@ export async function middleware(request: NextRequest) {
 
   if (!isSupabaseConfigured()) {
     if (pathname === "/" || pathname === "/login" || pathname === "/api/health") {
-      return withNoCache(NextResponse.next());
+      return withNoCache(NextResponse.next(), request);
     }
     if (pathname.startsWith("/api/")) {
       return withNoCache(
         NextResponse.json(
           { error: "Supabase credentials are not configured yet." },
           { status: 503 }
-        )
+        ),
+        request
       );
     }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("setup", "missing");
-    return withNoCache(NextResponse.redirect(loginUrl));
+    return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
   let response = withNoCache(
@@ -50,7 +54,8 @@ export async function middleware(request: NextRequest) {
       request: {
         headers: request.headers,
       },
-    })
+    }),
+    request
   );
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -68,7 +73,8 @@ export async function middleware(request: NextRequest) {
         response = withNoCache(
           NextResponse.next({
             request,
-          })
+          }),
+          request
         );
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
@@ -90,12 +96,13 @@ export async function middleware(request: NextRequest) {
         NextResponse.json(
           { error: "Authentication required." },
           { status: 401 }
-        )
+        ),
+        request
       );
     }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    return withNoCache(NextResponse.redirect(loginUrl));
+    return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
   const { data: memberRow } = await supabase
@@ -111,14 +118,15 @@ export async function middleware(request: NextRequest) {
         NextResponse.json(
           { error: "Account is inactive or not registered." },
           { status: 403 }
-        )
+        ),
+        request
       );
     }
     if (pathname !== "/login") {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("error", "deactivated");
-      return withNoCache(NextResponse.redirect(loginUrl));
+      return withNoCache(NextResponse.redirect(loginUrl), request);
     }
     return response;
   }
@@ -127,7 +135,7 @@ export async function middleware(request: NextRequest) {
     const dest = request.nextUrl.clone();
     dest.pathname = memberRow.role === "superior" ? "/dashboard" : "/events";
     dest.search = "";
-    return withNoCache(NextResponse.redirect(dest));
+    return withNoCache(NextResponse.redirect(dest), request);
   }
 
   return response;

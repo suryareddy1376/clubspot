@@ -357,13 +357,17 @@ export function MembersAdminClient({
       {/* Add Member Modal */}
       {createOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-member-title"
         >
-          <Card surface={3} className="av-enter w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="flex min-h-full items-start justify-center sm:items-center">
+            <Card
+              surface={3}
+              className="av-enter my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto space-y-5"
+            >
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-[var(--border-subtle)] bg-inherit px-4 pb-3 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={20} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
                 <h2 id="add-member-title" className="heading-6 text-[var(--text-primary)]">
@@ -466,7 +470,8 @@ export function MembersAdminClient({
                 </Button>
               </div>
             </form>
-          </Card>
+            </Card>
+          </div>
         </div>
       ) : null}
 

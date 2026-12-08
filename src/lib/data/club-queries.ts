@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeRegNo } from "@/lib/validation/schemas";
-import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
   computeOverallDashboard,
   type OverallDashboardSummary,
@@ -466,24 +466,23 @@ export async function listConfidentialFiles(
   }));
 }
 
-/** Lists visible club accounts, excluding the viewer's own Super Admin record. */
+/** Lists visible club accounts, excluding Super Admin records. */
 export async function listClubMembers(
   supabase: SupabaseClient,
   includeInactive: boolean,
   viewerRole: MemberRole = "member",
   viewerId?: string
 ): Promise<MemberRecord[]> {
+  void viewerRole;
+  void viewerId;
+
   let query = supabase
     .from("members")
     .select("*")
     .order("role", { ascending: false })
     .order("full_name", { ascending: true });
 
-  if (isSuperAdmin(viewerRole)) {
-    if (viewerId) query = query.neq("id", viewerId);
-  } else {
-    query = query.neq("role", "super_admin");
-  }
+  query = query.neq("role", "super_admin");
 
   if (!includeInactive) {
     query = query.eq("is_active", true);

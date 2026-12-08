@@ -19,6 +19,7 @@ import type { MemberRole } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
 
 interface MainLandingClientProps {
   signedInRole: MemberRole | null;
@@ -89,15 +90,10 @@ export function MainLandingClient({
   );
   const activePreview = PREVIEW_DATA[previewRole];
 
-  const portalHref =
-    signedInRole === "superior"
-      ? "/dashboard"
-      : signedInRole === "member"
-      ? "/events"
-      : "/login";
+  const portalHref = signedInRole ? getRoleHome(signedInRole) : "/login";
 
   const primaryCtaLabel = signedInRole
-    ? signedInRole === "superior"
+    ? isSuperiorOrAbove(signedInRole)
       ? "Open Superior Dashboard"
       : "Open Club Events"
     : "Sign in to ClubSpot";

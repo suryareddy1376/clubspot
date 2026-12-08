@@ -42,4 +42,18 @@ describe("Main page (/) and /login route linkage", () => {
       "/login"
     );
   });
+
+  it("routes a super admin to the dashboard and labels the elevated CTA", () => {
+    render(
+      <MainLandingClient
+        signedInRole="super_admin"
+        signedInName="Surya Reddy"
+      />
+    );
+
+    const dashboardLink = screen.getByRole("link", {
+      name: /Open Superior Dashboard/i,
+    });
+    expect(dashboardLink).toHaveAttribute("href", "/dashboard");
+  });
 });

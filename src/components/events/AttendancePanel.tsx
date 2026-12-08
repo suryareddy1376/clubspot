@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   CheckCircle,
@@ -633,14 +634,15 @@ export function AttendancePanel({
         onCancel={() => setBulkOpen(false)}
       />
 
-      {participantModal ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="participant-dialog-title"
-        >
-          <Card surface={3} className="av-enter w-full max-w-xl space-y-5">
+      {typeof document !== "undefined" && participantModal
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="participant-dialog-title"
+            >
+              <Card surface={3} className="av-enter w-full max-w-xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -813,8 +815,10 @@ export function AttendancePanel({
               </div>
             )}
           </Card>
-        </div>
-      ) : null}
+          </div>,
+          document.body
+        )
+        : null}
     </div>
   );
 }

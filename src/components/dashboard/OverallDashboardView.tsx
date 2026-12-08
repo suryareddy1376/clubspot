@@ -39,7 +39,7 @@ export function OverallDashboardView({
         </div>
         <a
           href="/api/reports/overall"
-          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
         >
           <DownloadSimple size={17} weight="bold" aria-hidden="true" />
           <span>Export overall report</span>
@@ -89,7 +89,7 @@ export function OverallDashboardView({
             {summary.repeatParticipants}
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5 tabular-nums">
-            {summary.repeatParticipantRate}% attended two or more events
+            {summary.repeatParticipantRate}% across 2+ events · {summary.repeatAttendedParticipants} attended 2+
           </p>
         </Card>
 
@@ -126,7 +126,7 @@ export function OverallDashboardView({
             action={
               <Link
                 href="/events"
-                className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition"
+                className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition"
               >
                 Go to Events
               </Link>

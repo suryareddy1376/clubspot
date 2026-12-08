@@ -522,7 +522,7 @@ export function ConfidentialFilesClient({
 
                   <a
                     href={`/api/files/${file.id}/download`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975]"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975]"
                   >
                     <DownloadSimple size={15} weight="bold" aria-hidden="true" />
                     <span>Download</span>

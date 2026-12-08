@@ -11,7 +11,7 @@ describe("Main page (/) and /login route linkage", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /One home for every club event, participant, and record/i,
+        name: /Build events, track builders, run the club in one place/i,
       })
     ).toBeInTheDocument();
 
@@ -34,7 +34,7 @@ describe("Main page (/) and /login route linkage", () => {
     );
 
     const dashboardLink = screen.getByRole("link", {
-      name: /Open Superior Dashboard/i,
+      name: /Open Dashboard/i,
     });
     expect(dashboardLink).toHaveAttribute("href", "/dashboard");
     expect(screen.getByRole("link", { name: "Switch account" })).toHaveAttribute(
@@ -52,7 +52,7 @@ describe("Main page (/) and /login route linkage", () => {
     );
 
     const dashboardLink = screen.getByRole("link", {
-      name: /Open Superior Dashboard/i,
+      name: /Open Dashboard/i,
     });
     expect(dashboardLink).toHaveAttribute("href", "/dashboard");
   });

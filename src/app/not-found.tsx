@@ -15,7 +15,7 @@ export default function NotFoundPage() {
         <div className="pt-2 flex justify-center">
           <Link
             href="/events"
-            className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition"
+            className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition"
           >
             Return to ClubSpot
           </Link>

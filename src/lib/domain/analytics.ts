@@ -47,6 +47,8 @@ export interface OverallDashboardSummary {
   upcomingEvents: number;
   repeatParticipants: number;
   repeatParticipantRate: number;
+  repeatAttendedParticipants: number;
+  repeatAttendedRate: number;
   totalRegistrations: number;
   totalAttended: number;
   overallAttendanceRate: number;
@@ -185,40 +187,52 @@ export function computeOverallDashboard(params: {
     eventStatsMap.set(ev.id, { registered: 0, attended: 0 });
   }
 
-  const participantAttendanceCount = new Map<string, number>();
+  const participantRegisteredEvents = new Map<string, Set<string>>();
+  const participantAttendedEvents = new Map<string, Set<string>>();
   const deptCounts = new Map<string, { registered: number; attended: number }>();
 
   let totalRegistrations = 0;
   let totalAttended = 0;
 
   for (const reg of params.registrations) {
-    totalRegistrations += 1;
     const evStat = eventStatsMap.get(reg.event_id);
-    if (evStat) {
-      evStat.registered += 1;
-      if (reg.attended) evStat.attended += 1;
-    }
+    if (!evStat) continue;
+
+    totalRegistrations += 1;
+    evStat.registered += 1;
+    const registeredEvents =
+      participantRegisteredEvents.get(reg.participant_id) ?? new Set<string>();
+    registeredEvents.add(reg.event_id);
+    participantRegisteredEvents.set(reg.participant_id, registeredEvents);
 
     const dept = participantDeptMap.get(reg.participant_id) ?? "Unspecified";
     const deptStat = deptCounts.get(dept) ?? { registered: 0, attended: 0 };
     deptStat.registered += 1;
 
     if (reg.attended) {
+      evStat.attended += 1;
       totalAttended += 1;
       deptStat.attended += 1;
-      participantAttendanceCount.set(
-        reg.participant_id,
-        (participantAttendanceCount.get(reg.participant_id) ?? 0) + 1
-      );
+      const attendedEvents =
+        participantAttendedEvents.get(reg.participant_id) ?? new Set<string>();
+      attendedEvents.add(reg.event_id);
+      participantAttendedEvents.set(reg.participant_id, attendedEvents);
     }
 
     deptCounts.set(dept, deptStat);
   }
 
   let repeatParticipants = 0;
-  for (const attendedEvents of participantAttendanceCount.values()) {
-    if (attendedEvents >= 2) {
+  for (const registeredEvents of participantRegisteredEvents.values()) {
+    if (registeredEvents.size >= 2) {
       repeatParticipants += 1;
+    }
+  }
+
+  let repeatAttendedParticipants = 0;
+  for (const attendedEvents of participantAttendedEvents.values()) {
+    if (attendedEvents.size >= 2) {
+      repeatAttendedParticipants += 1;
     }
   }
 
@@ -273,6 +287,11 @@ export function computeOverallDashboard(params: {
     repeatParticipantRate:
       totalParticipants > 0
         ? roundOneDecimal((repeatParticipants / totalParticipants) * 100)
+        : 0,
+    repeatAttendedParticipants,
+    repeatAttendedRate:
+      totalParticipants > 0
+        ? roundOneDecimal((repeatAttendedParticipants / totalParticipants) * 100)
         : 0,
     totalRegistrations,
     totalAttended,

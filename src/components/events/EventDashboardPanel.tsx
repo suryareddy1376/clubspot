@@ -25,7 +25,7 @@ export function EventDashboardPanel({
 
         <a
           href={`/api/reports/event/${eventId}`}
-          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-white border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
         >
           <DownloadSimple size={16} weight="bold" aria-hidden="true" />
           <span>Export event report (.xlsx)</span>

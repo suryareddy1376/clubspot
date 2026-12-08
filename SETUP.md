@@ -39,7 +39,7 @@ In **Supabase Dashboard → Authentication → Providers → Email**, disable **
 Run the bootstrap script after filling `.env.local`:
 
 ```bash
-node scripts/bootstrap-superior.mjs "lead@kareclub.edu" "ChooseAStrongPass123" "Club Coordinator"
+node scripts/bootstrap-superior.mjs "lead@awsclub.edu" "ChooseAStrongPass123" "Club Coordinator"
 ```
 
 You can now sign in at `/login` and create member and superior accounts from **Accounts**.

@@ -5,7 +5,7 @@ describe("Excel column mapping and validation", () => {
   it("rejects files missing required columns and names them", () => {
     const result = parseParticipantMatrix([
       ["Registration Number", "Email"],
-      ["99220041001", "student@kare.ac.in"],
+      ["99220041001", "student@example.com"],
     ]);
 
     expect(result.ok).toBe(false);
@@ -20,7 +20,7 @@ describe("Excel column mapping and validation", () => {
   it("parses valid rows, deduplicates repeated registration numbers, and flags error rows", () => {
     const result = parseParticipantMatrix([
       ["Reg No", "Full Name", "Dept", "Year", "Email", "Phone"],
-      [" 99220041001 ", "Karthik R", "CSE", "3rd Year", "karthik@kare.ac.in", "9876543210"],
+      [" 99220041001 ", "Karthik R", "CSE", "3rd Year", "karthik@example.com", "9876543210"],
       ["99220041001", "Karthik R Duplicate", "CSE", "3rd Year", "", ""],
       ["99220041002", "", "ECE", "2nd Year", "bad-email", ""],
       ["", "", "", "", "", ""],

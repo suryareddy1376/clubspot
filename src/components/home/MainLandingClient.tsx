@@ -111,9 +111,9 @@ export function MainLandingClient({
     const section = taglineRef.current;
     if (!section) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) {
       setTaglineProgress(1);
       return;
@@ -131,18 +131,21 @@ export function MainLandingClient({
       if (!frame) frame = window.requestAnimationFrame(update);
     };
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) schedule();
-      },
-      { rootMargin: "10% 0px 10% 0px", threshold: 0 }
-    );
-    observer.observe(section);
+    const observer =
+      typeof IntersectionObserver === "function"
+        ? new IntersectionObserver(
+            ([entry]) => {
+              if (entry?.isIntersecting) schedule();
+            },
+            { rootMargin: "10% 0px 10% 0px", threshold: 0 }
+          )
+        : null;
+    observer?.observe(section);
     window.addEventListener("scroll", schedule, { passive: true });
     update();
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener("scroll", schedule);
       if (frame) window.cancelAnimationFrame(frame);
     };

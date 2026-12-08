@@ -518,7 +518,7 @@ export function EventsListClient({
                     id="ev-venue"
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
-                    placeholder="KARE Auditorium"
+                    placeholder="Main Auditorium"
                     required
                   />
                 </FieldWrapper>

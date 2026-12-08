@@ -95,7 +95,7 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
         id: "550e8400-e29b-41d4-a716-446655440000",
         name: "AI Workshop",
         event_date: "2026-12-07",
-        venue: "KARE Hall",
+        venue: "Main Hall",
         description: "Hands on session",
         status: "completed",
         archived_at: null,
@@ -141,6 +141,8 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
       upcomingEvents: 0,
       repeatParticipants: 42,
       repeatParticipantRate: 35,
+      repeatAttendedParticipants: 30,
+      repeatAttendedRate: 25,
       totalRegistrations: 210,
       totalAttended: 185,
       overallAttendanceRate: 88.1,
@@ -148,5 +150,15 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
       departmentSplit: [],
     });
     expect(overallBuf.byteLength).toBeGreaterThan(0);
+
+    const loadedOverallWb = new ExcelJS.Workbook();
+    await loadedOverallWb.xlsx.read(
+      (await import("node:stream")).Readable.from(overallBuf)
+    );
+    const overviewSheet = loadedOverallWb.getWorksheet("Club Overview");
+    expect(overviewSheet?.getCell("A9").value).toBe(
+      "Repeat Attended (2+ Events)"
+    );
+    expect(overviewSheet?.getCell("B9").value).toBe(30);
   });
 });

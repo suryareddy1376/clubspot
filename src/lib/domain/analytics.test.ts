@@ -52,14 +52,49 @@ describe("dashboard analytics", () => {
         { participant_id: "p2", event_id: "e1", attended: true },
         { participant_id: "p2", event_id: "e2", attended: false },
         { participant_id: "p3", event_id: "e2", attended: false },
+        { participant_id: "p1", event_id: "archived-event", attended: true },
       ],
     });
 
     expect(overall.totalParticipants).toBe(3);
     expect(overall.totalEvents).toBe(2);
-    expect(overall.repeatParticipants).toBe(1);
-    expect(overall.repeatParticipantRate).toBe(33.3);
+    expect(overall.totalRegistrations).toBe(5);
+    expect(overall.totalAttended).toBe(3);
+    expect(overall.repeatParticipants).toBe(2);
+    expect(overall.repeatParticipantRate).toBe(66.7);
+    expect(overall.repeatAttendedParticipants).toBe(1);
+    expect(overall.repeatAttendedRate).toBe(33.3);
     expect(overall.overallAttendanceRate).toBe(60);
     expect(overall.eventTrend.map((e) => e.eventId)).toEqual(["e1", "e2"]);
+  });
+
+  it("counts distinct active registrations even when attendance is not yet marked", () => {
+    const overall = computeOverallDashboard({
+      participants: [{ id: "p1", department: "CSE" }],
+      events: [
+        {
+          id: "e1",
+          name: "Workshop A",
+          event_date: "2026-10-01",
+          status: "completed",
+        },
+        {
+          id: "e2",
+          name: "Workshop B",
+          event_date: "2026-11-15",
+          status: "upcoming",
+        },
+      ],
+      registrations: [
+        { participant_id: "p1", event_id: "e1", attended: false },
+        { participant_id: "p1", event_id: "e2", attended: false },
+        { participant_id: "p1", event_id: "e1", attended: true },
+      ],
+    });
+
+    expect(overall.repeatParticipants).toBe(1);
+    expect(overall.repeatParticipantRate).toBe(100);
+    expect(overall.repeatAttendedParticipants).toBe(0);
+    expect(overall.repeatAttendedRate).toBe(0);
   });
 });

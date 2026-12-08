@@ -235,6 +235,7 @@ export async function buildOverallClubReportWorkbook(
     { metric: "Upcoming Events", value: summary.upcomingEvents },
     { metric: "Repeat Participants (2+ Events)", value: summary.repeatParticipants },
     { metric: "Repeat Participant Rate (%)", value: `${summary.repeatParticipantRate}%` },
+    { metric: "Repeat Attended (2+ Events)", value: summary.repeatAttendedParticipants },
     { metric: "Total Registrations", value: summary.totalRegistrations },
     { metric: "Total Attended", value: summary.totalAttended },
     { metric: "Overall Attendance Rate (%)", value: `${summary.overallAttendanceRate}%` },

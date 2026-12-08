@@ -14,7 +14,6 @@ import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getRoleHome } from "@/lib/auth/roles";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
-import { BrandLockup } from "@/components/shared/BrandLockup";
 import { BrandMark } from "@/components/shared/BrandMark";
 import { loginSchema } from "@/lib/validation/schemas";
 
@@ -123,7 +122,6 @@ export function LoginForm({
               </h1>
             </div>
           </div>
-          <BrandLockup compact href="/login" />
           <p className="body-6 text-[var(--text-secondary)]">
             Private workspace for AWS Student Builder Group attendance, participants, marks, and files.
           </p>

@@ -15,6 +15,7 @@ import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getRoleHome } from "@/lib/auth/roles";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { BrandLockup } from "@/components/shared/BrandLockup";
 import { loginSchema } from "@/lib/validation/schemas";
 
 interface LoginFormProps {
@@ -116,14 +117,15 @@ export function LoginForm({
               <LockKey size={19} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
             </div>
             <div>
-              <p className="kicker-index">KARE Club Portal</p>
+              <p className="kicker-index">AWS Club Portal</p>
               <h1 className="heading-5 text-[var(--text-primary)]">
                 Sign in to ClubSpot
               </h1>
             </div>
           </div>
+          <BrandLockup compact href="/login" />
           <p className="body-6 text-[var(--text-secondary)]">
-            Members only workspace for attendance, participants, marks, and confidential files.
+            Private workspace for AWS Student Builder Group attendance, participants, marks, and files.
           </p>
         </div>
 

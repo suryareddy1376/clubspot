@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ClubSpot | KARE Club Management System",
+  title: "ClubSpot by AWS Group | AWS Club Portal",
   description:
-    "Members portal for KARE club events, participant records, attendance tracking, marks, and confidential files.",
+    "AWS Club Portal for the AWS Student Builder Group. Manage club events, participant records, mobile attendance, marks, and private files.",
   icons: {
     icon: "/icon.svg",
   },

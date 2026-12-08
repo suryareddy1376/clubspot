@@ -21,6 +21,7 @@ import type { MemberRecord } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { BrandLockup } from "@/components/shared/BrandLockup";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { CommandPalette } from "./CommandPalette";
 import { getRoleHome, isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
@@ -173,17 +174,7 @@ export function AppShell({
               )}
             </button>
 
-            <Link
-              href={getRoleHome(member.role)}
-              className="flex items-center gap-2.5 min-w-0 group"
-            >
-              <span className="w-8 h-8 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] caption-3 font-mono group-hover:border-[var(--accent-primary)] club-transition shrink-0">
-                CS
-              </span>
-              <span className="title-3 font-semibold text-[var(--text-primary)] tracking-tight truncate">
-                ClubSpot
-              </span>
-            </Link>
+            <BrandLockup href={getRoleHome(member.role)} />
 
             <Badge
               tone={member.role !== "member" ? "accent" : "neutral"}
@@ -239,19 +230,7 @@ export function AppShell({
         ].join(" ")}
       >
         <div className="p-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
-          <Link
-            href={getRoleHome(member.role)}
-            className="flex items-center gap-2.5 min-w-0"
-          >
-            <span className="w-8 h-8 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] caption-3 font-mono shrink-0">
-              CS
-            </span>
-            <div className="min-w-0">
-              <span className="title-3 font-semibold text-[var(--text-primary)] tracking-tight block truncate">
-                ClubSpot
-              </span>
-            </div>
-          </Link>
+          <BrandLockup compact href={getRoleHome(member.role)} />
 
           <div className="flex items-center gap-2 shrink-0">
             <Badge tone={member.role !== "member" ? "accent" : "neutral"}>

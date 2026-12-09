@@ -3,8 +3,18 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
+import type { AttendanceLogRecord } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
+
+interface AttendanceRpcResult {
+  changed: boolean;
+  id: string;
+  attended: boolean;
+  marked_at: string | null;
+  marked_by: string | null;
+  action_type?: string;
+}
 
 const attendanceBodySchema = z.discriminatedUnion("action", [
   z.object({
@@ -62,6 +72,7 @@ export async function POST(
       return apiError(error.message, 400);
     }
 
+    const result = data as AttendanceRpcResult;
     await logActivity({
       supabase: auth.supabase,
       actor: auth.member,
@@ -75,7 +86,43 @@ export async function POST(
       },
     });
 
-    return apiOk({ result: data });
+    let log: AttendanceLogRecord | null = null;
+    let warning: string | undefined;
+    if (result.changed) {
+      const { data: logEntry, error: logError } = await auth.supabase
+        .from("attendance_log")
+        .select("*")
+        .eq("registration_id", parsed.data.registrationId)
+        .eq("changed_by", auth.member.id)
+        .eq("new_attended", result.attended)
+        .order("changed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<AttendanceLogRecord>();
+
+      if (logError) {
+        warning =
+          "Attendance was updated, but its audit log could not be retrieved.";
+      } else if (!logEntry) {
+        warning =
+          "Attendance was updated, but its audit log entry was not found.";
+      } else {
+        log = logEntry;
+      }
+    }
+
+    return apiOk({
+      result,
+      registration: {
+        registration_id: result.id,
+        attended: result.attended,
+        marked_at: result.marked_at,
+        marked_by: result.marked_by,
+        marked_by_name:
+          result.marked_by === auth.member.id ? auth.member.full_name : null,
+      },
+      log,
+      warning,
+    });
   }
 
   const { data, error } = await auth.supabase.rpc(

@@ -11,7 +11,11 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { AttendanceLogViewItem } from "@/lib/data/club-queries";
-import type { EventMarkRow, MemberRecord } from "@/lib/types/database";
+import type {
+  AttendanceLogRecord,
+  EventMarkRow,
+  MemberRecord,
+} from "@/lib/types/database";
 import { canUserUnmarkAttendance } from "@/lib/utils/timezone";
 import { formatDateTime, formatPercent } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
@@ -29,6 +33,14 @@ interface AttendancePanelProps {
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
   onRefresh: () => Promise<void>;
+  onAttendancePatch: (
+    registrationId: string,
+    attendance: Pick<
+      EventMarkRow,
+      "attended" | "marked_at" | "marked_by" | "marked_by_name"
+    >,
+    log?: AttendanceLogViewItem
+  ) => void;
 }
 
 interface ParticipantSearchResult {
@@ -56,6 +68,7 @@ export function AttendancePanel({
   roster,
   logs,
   onRefresh,
+  onAttendancePatch,
 }: AttendancePanelProps) {
   const searchRef = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState("");
@@ -182,6 +195,20 @@ export function AttendancePanel({
     }
 
     setBusyRegId(row.registration_id);
+    const previousAttendance = {
+      attended: row.attended,
+      marked_at: row.marked_at,
+      marked_by: row.marked_by,
+      marked_by_name: row.marked_by_name,
+    };
+    const optimisticAttendance = {
+      attended: targetAttended,
+      marked_at: targetAttended ? new Date().toISOString() : null,
+      marked_by: targetAttended ? currentMember.id : null,
+      marked_by_name: targetAttended ? currentMember.full_name : null,
+    };
+    onAttendancePatch(row.registration_id, optimisticAttendance);
+
     try {
       const response = await fetch(`/api/events/${eventId}/attendance`, {
         method: "POST",
@@ -193,12 +220,53 @@ export function AttendancePanel({
         }),
       });
 
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as {
+        error?: string;
+        warning?: string;
+        registration?: typeof optimisticAttendance & {
+          registration_id: string;
+        };
+        log?: AttendanceLogRecord | null;
+      };
       if (!response.ok) {
+        onAttendancePatch(row.registration_id, previousAttendance);
         setFeedback({
           tone: "danger",
           message: payload.error ?? "Failed to update attendance.",
         });
+        return;
+      }
+
+      if (!payload.registration) {
+        onAttendancePatch(row.registration_id, previousAttendance);
+        setFeedback({
+          tone: "danger",
+          message: "Attendance was saved, but the updated registration was not returned.",
+        });
+        return;
+      }
+
+      const updatedAttendance = {
+        attended: payload.registration.attended,
+        marked_at: payload.registration.marked_at,
+        marked_by: payload.registration.marked_by,
+        marked_by_name:
+          payload.registration.marked_by === null
+            ? null
+            : payload.registration.marked_by_name ?? row.marked_by_name,
+      };
+      const log = payload.log
+        ? {
+            ...payload.log,
+            participantName: row.full_name,
+            participantRegNo: row.reg_no,
+            changedByName: currentMember.full_name,
+          }
+        : undefined;
+      onAttendancePatch(row.registration_id, updatedAttendance, log);
+
+      if (payload.warning) {
+        setFeedback({ tone: "danger", message: payload.warning });
         return;
       }
 
@@ -208,8 +276,8 @@ export function AttendancePanel({
           targetAttended ? "present" : "not present"
         }.`,
       });
-      await onRefresh();
     } catch {
+      onAttendancePatch(row.registration_id, previousAttendance);
       setFeedback({
         tone: "danger",
         message: "Network error while saving attendance. Please retry.",

@@ -133,6 +133,31 @@ export function EventWorkspaceClient({
     );
   }, [event.id, isSuperior]);
 
+  const patchAttendance = React.useCallback(
+    (
+      registrationId: string,
+      attendance: Pick<
+        EventMarkRow,
+        "attended" | "marked_at" | "marked_by" | "marked_by_name"
+      >,
+      log?: AttendanceLogViewItem
+    ) => {
+      setRoster((current) =>
+        current.map((row) =>
+          row.registration_id === registrationId
+            ? { ...row, ...attendance }
+            : row
+        )
+      );
+      if (log) {
+        setLogs((current) =>
+          [log, ...current.filter((entry) => entry.id !== log.id)].slice(0, 100)
+        );
+      }
+    },
+    []
+  );
+
   async function handleSaveDetails(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setDetailsMsg(null);
@@ -366,6 +391,7 @@ export function EventWorkspaceClient({
           roster={roster}
           logs={logs}
           onRefresh={refreshEvent}
+          onAttendancePatch={patchAttendance}
         />
       ) : null}
 

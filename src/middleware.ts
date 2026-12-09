@@ -49,6 +49,16 @@ export async function middleware(request: NextRequest) {
     return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(
+      ({ name }) =>
+        name.startsWith("sb-") && /-auth-token(?:\.\d+)?$/.test(name)
+    );
+  if (isPublicPath(pathname) && !hasAuthCookie) {
+    return withNoCache(NextResponse.next(), request);
+  }
+
   let response = withNoCache(
     NextResponse.next({
       request: {
@@ -103,39 +113,6 @@ export async function middleware(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     return withNoCache(NextResponse.redirect(loginUrl), request);
-  }
-
-  const { data: memberRow } = await supabase
-    .from("members")
-    .select("role, is_active")
-    .eq("id", user.id)
-    .maybeSingle<{ role: string; is_active: boolean }>();
-
-  if (!memberRow || !memberRow.is_active) {
-    await supabase.auth.signOut();
-    if (pathname.startsWith("/api/")) {
-      return withNoCache(
-        NextResponse.json(
-          { error: "Account is inactive or not registered." },
-          { status: 403 }
-        ),
-        request
-      );
-    }
-    if (pathname !== "/login") {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      loginUrl.searchParams.set("error", "deactivated");
-      return withNoCache(NextResponse.redirect(loginUrl), request);
-    }
-    return response;
-  }
-
-  if (pathname === "/login") {
-    const dest = request.nextUrl.clone();
-    dest.pathname = memberRow.role === "member" ? "/events" : "/dashboard";
-    dest.search = "";
-    return withNoCache(NextResponse.redirect(dest), request);
   }
 
   return response;

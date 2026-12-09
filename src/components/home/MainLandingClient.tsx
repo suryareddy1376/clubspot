@@ -98,6 +98,7 @@ export function MainLandingClient({
     "superior"
   );
   const [taglineProgress, setTaglineProgress] = React.useState(0);
+  const [showHeroVideo, setShowHeroVideo] = React.useState(false);
   const taglineRef = React.useRef<HTMLElement>(null);
   const activePreview = PREVIEW_DATA[previewRole];
   const portalHref = signedInRole ? getRoleHome(signedInRole) : "/login";
@@ -106,6 +107,23 @@ export function MainLandingClient({
       ? "Open Dashboard"
       : "Open Club Events"
     : "Sign in";
+
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mediaQuery = window.matchMedia("(min-width: 768px)");
+    const updateVideoVisibility = () => {
+      const saveData = (
+        navigator as { connection?: { saveData?: boolean } }
+      ).connection?.saveData;
+      setShowHeroVideo(mediaQuery.matches && !saveData);
+    };
+
+    updateVideoVisibility();
+    mediaQuery.addEventListener("change", updateVideoVisibility);
+    return () => {
+      mediaQuery.removeEventListener("change", updateVideoVisibility);
+    };
+  }, []);
 
   React.useEffect(() => {
     const section = taglineRef.current;
@@ -186,16 +204,18 @@ export function MainLandingClient({
 
       <main id="main-content" className="flex-1">
         <section className="relative min-h-[86svh] overflow-hidden flex items-start justify-center border-b border-[var(--border-subtle)]">
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            aria-hidden="true"
-            className="hero-video absolute inset-0 w-full h-full object-cover object-bottom opacity-75 pointer-events-none"
-            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_005636_b3cfb8b5-d8a7-4627-b543-4194e24ab5b7.mp4"
-          />
+          {showHeroVideo ? (
+            <video
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-hidden="true"
+              className="hero-video absolute inset-0 w-full h-full object-cover object-bottom opacity-75 pointer-events-none"
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_005636_b3cfb8b5-d8a7-4627-b543-4194e24ab5b7.mp4"
+            />
+          ) : null}
           <div className="hero-scrim absolute inset-0 pointer-events-none" />
           <div className="hero-grain absolute inset-0 pointer-events-none" />
 

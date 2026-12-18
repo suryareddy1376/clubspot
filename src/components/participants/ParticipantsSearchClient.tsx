@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import type { MemberRole, ParticipantRecord } from "@/lib/types/database";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
+import { formatYearOfStudy } from "@/lib/domain/departments";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -327,13 +328,14 @@ export function ParticipantsSearchClient({
                     Department
                   </th>
                   <th className="py-3 px-4 caption-3 text-[var(--text-secondary)]">
+                    Year
+                  </th>
+                  <th className="py-3 px-4 caption-3 text-[var(--text-secondary)]">
                     Events Attended
                   </th>
-                  {canDelete ? (
-                    <th className="py-3 px-4 text-right caption-3 text-[var(--text-secondary)]">
-                      Actions
-                    </th>
-                  ) : null}
+                  <th className="py-3 px-4 text-right caption-3 text-[var(--text-secondary)]">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -354,7 +356,12 @@ export function ParticipantsSearchClient({
                       </td>
                     ) : null}
                     <td className="py-3.5 px-4 font-mono caption-3 text-[var(--text-primary)]">
-                      {p.reg_no}
+                      <Link
+                        href={`/participants/${p.id}`}
+                        className="hover:text-[var(--accent-text)] hover:underline underline-offset-4"
+                      >
+                        {p.reg_no}
+                      </Link>
                     </td>
                     <td className="py-3.5 px-4 body-4 text-[var(--text-primary)]">
                       <Link
@@ -367,25 +374,37 @@ export function ParticipantsSearchClient({
                     <td className="py-3.5 px-4">
                       <Badge tone="neutral">{p.department}</Badge>
                     </td>
+                    <td className="py-3.5 px-4 caption-3 text-[var(--text-secondary)] whitespace-nowrap">
+                      {formatYearOfStudy(p.year_of_study) || "—"}
+                    </td>
                     <td className="py-3.5 px-4 font-mono caption-3 tabular-nums text-[var(--text-secondary)]">
                       {p.eventsAttended} / {p.eventsRegistered}
                     </td>
-                    {canDelete ? (
-                      <td className="py-3.5 px-4 text-right">
-                        <Button
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          aria-label={`Delete ${p.full_name}`}
-                          onClick={() =>
-                            setPendingDelete({ mode: "single", participant: p })
-                          }
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-3">
+                        <Link
+                          href={`/participants/${p.id}`}
+                          className="inline-flex items-center gap-1 caption-3 text-[var(--accent-text)] hover:underline underline-offset-4"
                         >
-                          <Trash size={14} weight="bold" aria-hidden="true" />
-                          <span>Delete</span>
-                        </Button>
-                      </td>
-                    ) : null}
+                          <span>View history</span>
+                          <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                        </Link>
+                        {canDelete ? (
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            aria-label={`Delete ${p.full_name}`}
+                            onClick={() =>
+                              setPendingDelete({ mode: "single", participant: p })
+                            }
+                          >
+                            <Trash size={14} weight="bold" aria-hidden="true" />
+                            <span>Delete</span>
+                          </Button>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -421,7 +440,7 @@ export function ParticipantsSearchClient({
                     <Badge tone="neutral">{p.department}</Badge>
                     {p.year_of_study ? (
                       <span className="caption-5 text-[var(--text-muted)]">
-                        {p.year_of_study}
+                        {formatYearOfStudy(p.year_of_study)}
                       </span>
                     ) : null}
                   </div>

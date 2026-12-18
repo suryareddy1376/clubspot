@@ -15,8 +15,18 @@ describe("dashboard analytics", () => {
     expect(summary.absentCount).toBe(1);
     expect(summary.attendanceRate).toBe(75);
     expect(summary.departmentSplit).toEqual([
-      { department: "CSE", registered: 2, attended: 2, attendanceRate: 100 },
-      { department: "ECE", registered: 2, attended: 1, attendanceRate: 50 },
+      {
+        department: "Computer Science and Engineering",
+        registered: 2,
+        attended: 2,
+        attendanceRate: 100,
+      },
+      {
+        department: "Electronics and Communication Engineering",
+        registered: 2,
+        attended: 1,
+        attendanceRate: 50,
+      },
     ]);
     expect(summary.marksSummary.gradedCount).toBe(2);
     expect(summary.marksSummary.pendingGradeCount).toBe(1);
@@ -60,10 +70,11 @@ describe("dashboard analytics", () => {
     expect(overall.totalEvents).toBe(2);
     expect(overall.totalRegistrations).toBe(5);
     expect(overall.totalAttended).toBe(3);
-    expect(overall.repeatParticipants).toBe(2);
-    expect(overall.repeatParticipantRate).toBe(66.7);
+    expect(overall.repeatParticipants).toBe(1);
+    expect(overall.repeatParticipantRate).toBe(33.3);
     expect(overall.repeatAttendedParticipants).toBe(1);
     expect(overall.repeatAttendedRate).toBe(33.3);
+    expect(overall.repeatRegisteredParticipants).toBe(2);
     expect(overall.overallAttendanceRate).toBe(60);
     expect(overall.eventTrend.map((e) => e.eventId)).toEqual(["e1", "e2"]);
   });
@@ -92,9 +103,10 @@ describe("dashboard analytics", () => {
       ],
     });
 
-    expect(overall.repeatParticipants).toBe(1);
-    expect(overall.repeatParticipantRate).toBe(100);
+    expect(overall.repeatParticipants).toBe(0);
+    expect(overall.repeatParticipantRate).toBe(0);
     expect(overall.repeatAttendedParticipants).toBe(0);
     expect(overall.repeatAttendedRate).toBe(0);
+    expect(overall.repeatRegisteredParticipants).toBe(1);
   });
 });

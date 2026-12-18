@@ -12,6 +12,10 @@ import {
 import type { MemberRecord } from "@/lib/types/database";
 import type { MemberVolunteeringStats } from "@/lib/data/club-queries";
 import {
+  CANONICAL_DEPARTMENTS,
+  normalizeDepartment,
+} from "@/lib/domain/departments";
+import {
   MAX_PROFILE_PHOTO_BYTES,
   memberProfileUpdateSchema,
 } from "@/lib/validation/schemas";
@@ -21,6 +25,7 @@ import { Card } from "@/components/ui/Card";
 import {
   FieldWrapper,
   Input,
+  Select,
   Textarea,
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
@@ -311,13 +316,25 @@ export function ProfileEditorClient({
               label="Department"
               error={fieldErrors.department}
             >
-              <Input
+              <Select
                 id="prof-dept"
-                value={department}
+                value={normalizeDepartment(department)}
                 onChange={(e) => setDepartment(e.target.value)}
-                placeholder="Computer Science and Engineering"
                 hasError={Boolean(fieldErrors.department)}
-              />
+              >
+                <option value="">Select department…</option>
+                {CANONICAL_DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+                {department &&
+                !CANONICAL_DEPARTMENTS.includes(
+                  normalizeDepartment(department) as (typeof CANONICAL_DEPARTMENTS)[number]
+                ) ? (
+                  <option value={department}>{department}</option>
+                ) : null}
+              </Select>
             </FieldWrapper>
 
             <FieldWrapper

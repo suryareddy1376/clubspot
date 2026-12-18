@@ -4,6 +4,7 @@ import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
+import { applyAggregatedRoundTotalsToRoster } from "@/lib/domain/marks";
 import type {
   EventRecord,
   EventRoundRecord,
@@ -155,6 +156,24 @@ export default async function EventDetailPage({
     initialSessions = sessionsRes.data as EventSessionRecord[];
   }
 
+  const aggregatedRosterForAnalytics = applyAggregatedRoundTotalsToRoster({
+    roster,
+    rounds: initialRounds,
+    roundMarks: initialRoundMarks,
+    defaultMaxMarks: Number(event.default_max_marks),
+  });
+
+  const computedAnalytics = isSuperiorOrAbove(member.role)
+    ? computeEventAnalytics(
+        aggregatedRosterForAnalytics.map((r) => ({
+          department: r.department,
+          attended: r.attended,
+          marks: r.marks,
+          maxMarks: r.max_marks,
+        }))
+      )
+    : null;
+
   const canMarkAttendance =
     isSuperiorOrAbove(member.role) ||
     volunteers.some(
@@ -166,7 +185,7 @@ export default async function EventDetailPage({
       initialEvent={event}
       initialRoster={roster}
       initialLogs={logs}
-      initialAnalytics={analytics}
+      initialAnalytics={computedAnalytics ?? analytics}
       currentMember={member}
       linkedFiles={linkedFiles}
       vaultParticipantSheets={vaultParticipantSheets}

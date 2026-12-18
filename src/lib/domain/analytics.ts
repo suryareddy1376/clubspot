@@ -1,4 +1,5 @@
 import type { EventStatus } from "@/lib/types/database";
+import { normalizeDepartment } from "@/lib/domain/departments";
 
 export interface DepartmentBreakdownItem {
   department: string;
@@ -49,6 +50,8 @@ export interface OverallDashboardSummary {
   repeatParticipantRate: number;
   repeatAttendedParticipants: number;
   repeatAttendedRate: number;
+  repeatRegisteredParticipants?: number;
+  repeatRegisteredRate?: number;
   totalRegistrations: number;
   totalAttended: number;
   overallAttendanceRate: number;
@@ -84,7 +87,7 @@ export function computeEventAnalytics(
   let bandNeedsSupport = 0; // < 40%
 
   for (const row of rows) {
-    const dept = row.department.trim() || "Unspecified";
+    const dept = normalizeDepartment(row.department) || "Unspecified";
     const current = deptMap.get(dept) ?? { registered: 0, attended: 0 };
     current.registered += 1;
 
@@ -95,7 +98,7 @@ export function computeEventAnalytics(
 
     deptMap.set(dept, current);
 
-    if (row.attended && row.marks !== null && row.maxMarks !== null && row.maxMarks > 0) {
+    if (row.marks !== null && row.maxMarks !== null && row.maxMarks > 0) {
       gradedMarks.push(row.marks);
       const pct = (row.marks / row.maxMarks) * 100;
       gradedPercentages.push(pct);
@@ -176,7 +179,10 @@ export function computeOverallDashboard(params: {
 }): OverallDashboardSummary {
   const participantDeptMap = new Map<string, string>();
   for (const p of params.participants) {
-    participantDeptMap.set(p.id, p.department.trim() || "Unspecified");
+    participantDeptMap.set(
+      p.id,
+      normalizeDepartment(p.department) || "Unspecified"
+    );
   }
 
   const eventStatsMap = new Map<
@@ -222,10 +228,10 @@ export function computeOverallDashboard(params: {
     deptCounts.set(dept, deptStat);
   }
 
-  let repeatParticipants = 0;
+  let repeatRegisteredParticipants = 0;
   for (const registeredEvents of participantRegisteredEvents.values()) {
     if (registeredEvents.size >= 2) {
-      repeatParticipants += 1;
+      repeatRegisteredParticipants += 1;
     }
   }
 
@@ -283,15 +289,21 @@ export function computeOverallDashboard(params: {
     completedEvents,
     ongoingEvents,
     upcomingEvents,
-    repeatParticipants,
+    // Headline Repeat participants metric strictly counts actual attendance (>= 2 events)
+    repeatParticipants: repeatAttendedParticipants,
     repeatParticipantRate:
       totalParticipants > 0
-        ? roundOneDecimal((repeatParticipants / totalParticipants) * 100)
+        ? roundOneDecimal((repeatAttendedParticipants / totalParticipants) * 100)
         : 0,
     repeatAttendedParticipants,
     repeatAttendedRate:
       totalParticipants > 0
         ? roundOneDecimal((repeatAttendedParticipants / totalParticipants) * 100)
+        : 0,
+    repeatRegisteredParticipants,
+    repeatRegisteredRate:
+      totalParticipants > 0
+        ? roundOneDecimal((repeatRegisteredParticipants / totalParticipants) * 100)
         : 0,
     totalRegistrations,
     totalAttended,

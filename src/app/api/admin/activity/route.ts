@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperAdmin } from "@/lib/auth/roles";
+import { isUuidString } from "@/lib/audit/format-activity";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 
 const uuidSchema = z.string().uuid();
@@ -13,8 +14,17 @@ const actionGroups: Record<string, string[]> = {
     "event.deleted",
     "participant.enrolled",
     "participants.imported",
+    "participant.updated",
+    "participant.deleted",
+    "participant.bulk_deleted",
     "attendance.marked",
     "marks.updated",
+    "volunteer.added",
+    "volunteer.updated",
+    "volunteer.removed",
+    "round.created",
+    "round.deleted",
+    "round_marks.updated",
   ],
   files: ["file.uploaded", "file.updated", "file.downloaded", "file.deleted"],
   members: ["member.created", "member.updated", "member.deactivated"],
@@ -85,5 +95,135 @@ export async function GET(request: Request) {
   if (error) return apiError(error.message, 500);
   if (metricsError) return apiError(metricsError.message, 500);
 
-  return apiOk({ logs: data ?? [], total: count ?? 0, metrics });
+  type RawLogRow = {
+    id: string;
+    action: string;
+    actor_id: string;
+    actor_role: string;
+    target_type: string | null;
+    target_id: string | null;
+    target_label: string | null;
+    metadata: Record<string, unknown> | null;
+    ip_address: string | null;
+    created_at: string;
+    actor: unknown;
+  };
+
+  const rows = (data ?? []) as RawLogRow[];
+
+  // Resolve any missing or raw-UUID target_labels for readability
+  const eventIdsToResolve = new Set<string>();
+  const memberIdsToResolve = new Set<string>();
+  const roundIdsToResolve = new Set<string>();
+  const sessionIdsToResolve = new Set<string>();
+
+  for (const row of rows) {
+    const label = (row.target_label ?? "").trim();
+    const needsResolve = !label || isUuidString(label);
+    if (!needsResolve) continue;
+    if (row.target_type === "event" && row.target_id && isUuidString(row.target_id)) {
+      eventIdsToResolve.add(row.target_id);
+    }
+    if (row.target_type === "member" && row.target_id && isUuidString(row.target_id)) {
+      memberIdsToResolve.add(row.target_id);
+    }
+    if (isUuidString(label)) {
+      roundIdsToResolve.add(label);
+      sessionIdsToResolve.add(label);
+      if (row.target_type === "member") memberIdsToResolve.add(label);
+      if (row.target_type === "event") eventIdsToResolve.add(label);
+    }
+  }
+
+  const [evRes, memRes, roundRes, sessRes] = await Promise.all([
+    eventIdsToResolve.size > 0
+      ? auth.supabase
+          .from("events")
+          .select("id, name")
+          .in("id", Array.from(eventIdsToResolve))
+      : Promise.resolve({ data: [] }),
+    memberIdsToResolve.size > 0
+      ? auth.supabase
+          .from("members")
+          .select("id, full_name, email")
+          .in("id", Array.from(memberIdsToResolve))
+      : Promise.resolve({ data: [] }),
+    roundIdsToResolve.size > 0
+      ? auth.supabase
+          .from("event_rounds")
+          .select("id, name")
+          .in("id", Array.from(roundIdsToResolve))
+      : Promise.resolve({ data: [] }),
+    sessionIdsToResolve.size > 0
+      ? auth.supabase
+          .from("event_sessions")
+          .select("id, name")
+          .in("id", Array.from(sessionIdsToResolve))
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const eventNameMap = new Map<string, string>();
+  for (const e of (evRes.data ?? []) as { id: string; name: string }[]) {
+    eventNameMap.set(e.id, e.name);
+  }
+  const memberNameMap = new Map<string, string>();
+  for (const m of (memRes.data ?? []) as {
+    id: string;
+    full_name: string;
+    email: string;
+  }[]) {
+    memberNameMap.set(m.id, m.full_name || m.email);
+  }
+  const roundNameMap = new Map<string, string>();
+  for (const r of (roundRes.data ?? []) as { id: string; name: string }[]) {
+    roundNameMap.set(r.id, r.name);
+  }
+  const sessionNameMap = new Map<string, string>();
+  for (const s of (sessRes.data ?? []) as { id: string; name: string }[]) {
+    sessionNameMap.set(s.id, s.name);
+  }
+
+  const resolvedLogs = rows.map((row) => {
+    const rawLabel = (row.target_label ?? "").trim();
+    if (rawLabel && !isUuidString(rawLabel)) {
+      return row;
+    }
+    const eventName =
+      row.target_type === "event" && row.target_id
+        ? eventNameMap.get(row.target_id)
+        : undefined;
+    const roundName = rawLabel ? roundNameMap.get(rawLabel) : undefined;
+    const sessionName = rawLabel ? sessionNameMap.get(rawLabel) : undefined;
+    const memberName =
+      row.target_type === "member"
+        ? memberNameMap.get(rawLabel || row.target_id || "")
+        : undefined;
+
+    let resolvedLabel = "—";
+    if (eventName && roundName) {
+      resolvedLabel = `${eventName} · ${roundName}`;
+    } else if (eventName && sessionName) {
+      resolvedLabel = `${eventName} · ${sessionName}`;
+    } else if (eventName) {
+      resolvedLabel = eventName;
+    } else if (roundName) {
+      resolvedLabel = roundName;
+    } else if (sessionName) {
+      resolvedLabel = sessionName;
+    } else if (memberName) {
+      resolvedLabel = memberName;
+    } else if (rawLabel && !isUuidString(rawLabel)) {
+      resolvedLabel = rawLabel;
+    } else if (row.target_type) {
+      resolvedLabel =
+        row.target_type.charAt(0).toUpperCase() + row.target_type.slice(1);
+    }
+
+    return {
+      ...row,
+      target_label: resolvedLabel,
+    };
+  });
+
+  return apiOk({ logs: resolvedLogs, total: count ?? 0, metrics });
 }

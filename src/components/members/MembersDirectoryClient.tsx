@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import type { MemberRecord, MemberRole } from "@/lib/types/database";
 import type { MemberVolunteeringStats } from "@/lib/data/club-queries";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -35,7 +36,7 @@ export function MembersDirectoryClient({
   const departments = React.useMemo(() => {
     const set = new Set<string>();
     for (const e of entries) {
-      const d = e.member.department.trim();
+      const d = normalizeDepartment(e.member.department);
       if (d) set.add(d);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -45,7 +46,10 @@ export function MembersDirectoryClient({
     const q = query.trim().toLowerCase();
     return entries.filter(({ member }) => {
       if (roleFilter !== "all" && member.role !== roleFilter) return false;
-      if (deptFilter !== "all" && member.department.trim() !== deptFilter) {
+      if (
+        deptFilter !== "all" &&
+        normalizeDepartment(member.department) !== deptFilter
+      ) {
         return false;
       }
       if (!q) return true;

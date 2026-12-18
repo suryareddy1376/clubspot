@@ -5,16 +5,22 @@ import {
   computeOverallDashboard,
   type OverallDashboardSummary,
 } from "@/lib/domain/analytics";
+import {
+  aggregateParticipantEventScore,
+  type RoundScoreBreakdownItem,
+} from "@/lib/domain/marks";
 import type {
   AttendanceLogRecord,
   ConfidentialFileRecord,
   EventMarkRow,
   EventRecord,
   EventRosterRow,
+  EventRoundRecord,
   EventStatus,
   MemberRecord,
   MemberRole,
   ParticipantRecord,
+  RoundMarkRecord,
 } from "@/lib/types/database";
 
 export interface EventWithCounts extends EventRecord {
@@ -34,6 +40,7 @@ export interface ParticipantHistoryItem {
   marks: number | null;
   maxMarks: number | null;
   remarks: string | null;
+  roundBreakdown: RoundScoreBreakdownItem[];
 }
 
 export interface AttendanceLogViewItem extends AttendanceLogRecord {
@@ -363,13 +370,28 @@ export async function getParticipantDetail(
     string,
     { marks: number; max_marks: number; remarks: string }
   >();
+  const roundsByEvent = new Map<string, EventRoundRecord[]>();
+  const roundMarksByReg = new Map<string, RoundMarkRecord[]>();
 
   if (isSuperiorOrAbove(role) && typedRegs.length > 0) {
     const regIds = typedRegs.map((r) => r.id);
-    const { data: marks } = await supabase
-      .from("event_marks")
-      .select("registration_id, marks, max_marks, remarks")
-      .in("registration_id", regIds);
+    const eventIds = Array.from(new Set(typedRegs.map((r) => r.event_id)));
+    const [{ data: marks }, roundsRes, roundMarksRes] = await Promise.all([
+      supabase
+        .from("event_marks")
+        .select("registration_id, marks, max_marks, remarks")
+        .in("registration_id", regIds),
+      supabase
+        .from("event_rounds")
+        .select("*")
+        .in("event_id", eventIds)
+        .order("round_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("round_marks")
+        .select("*")
+        .in("registration_id", regIds),
+    ]);
 
     for (const m of (marks ?? []) as {
       registration_id: string;
@@ -383,13 +405,47 @@ export async function getParticipantDetail(
         remarks: m.remarks,
       });
     }
+
+    if (!roundsRes.error && roundsRes.data) {
+      for (const r of roundsRes.data as EventRoundRecord[]) {
+        const list = roundsByEvent.get(r.event_id) ?? [];
+        list.push(r);
+        roundsByEvent.set(r.event_id, list);
+      }
+    }
+
+    if (!roundMarksRes.error && roundMarksRes.data) {
+      for (const rm of roundMarksRes.data as RoundMarkRecord[]) {
+        const list = roundMarksByReg.get(rm.registration_id) ?? [];
+        list.push(rm);
+        roundMarksByReg.set(rm.registration_id, list);
+      }
+    }
   }
 
   const history: ParticipantHistoryItem[] = typedRegs
     .map((reg) => {
       const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
       if (!ev) return null;
-      const mark = isSuperiorOrAbove(role) ? marksMap.get(reg.id) : undefined;
+      const legacyMark = isSuperiorOrAbove(role) ? marksMap.get(reg.id) ?? null : null;
+      const eventRounds = isSuperiorOrAbove(role)
+        ? roundsByEvent.get(reg.event_id) ?? []
+        : [];
+      const regRoundMarks = isSuperiorOrAbove(role)
+        ? roundMarksByReg.get(reg.id) ?? []
+        : [];
+
+      const aggregated = isSuperiorOrAbove(role)
+        ? aggregateParticipantEventScore({
+            rounds: eventRounds,
+            roundMarksForRegistration: regRoundMarks,
+            legacyMark: legacyMark
+              ? { marks: legacyMark.marks, max_marks: legacyMark.max_marks }
+              : null,
+            defaultMaxMarks: 100,
+          })
+        : null;
+
       return {
         registrationId: reg.id,
         eventId: ev.id,
@@ -399,9 +455,10 @@ export async function getParticipantDetail(
         status: ev.status,
         attended: reg.attended,
         markedAt: reg.marked_at,
-        marks: mark ? mark.marks : null,
-        maxMarks: mark ? mark.max_marks : null,
-        remarks: mark ? mark.remarks : null,
+        marks: aggregated ? aggregated.marks : null,
+        maxMarks: aggregated ? aggregated.maxMarks : null,
+        remarks: legacyMark ? legacyMark.remarks : null,
+        roundBreakdown: aggregated ? aggregated.roundBreakdown : [],
       };
     })
     .filter((item): item is ParticipantHistoryItem => item !== null)

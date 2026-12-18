@@ -86,10 +86,11 @@ export function OverallDashboardView({
             <Repeat size={18} weight="bold" className="text-[var(--success-text)]" aria-hidden="true" />
           </div>
           <p className="heading-3 text-[var(--text-primary)] mt-3 font-mono tabular-nums">
-            {summary.repeatParticipants}
+            {summary.repeatAttendedParticipants}
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5 tabular-nums">
-            {summary.repeatParticipantRate}% across 2+ events · {summary.repeatAttendedParticipants} attended 2+
+            {summary.repeatAttendedRate}% attended 2+ events ·{" "}
+            {summary.repeatRegisteredParticipants ?? summary.repeatParticipants} enrolled in 2+
           </p>
         </Card>
 

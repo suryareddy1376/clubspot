@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import {
+  formatActivityActionLabel,
+  isUuidString,
+} from "@/lib/audit/format-activity";
 
 interface ActivityLogEntry {
   id: string;
@@ -42,28 +46,6 @@ interface ActivityMetrics {
 }
 
 const PAGE_SIZE = 50;
-
-const ACTION_LABELS: Record<string, string> = {
-  "profile.viewed": "Viewed profile",
-  "profile.updated": "Updated profile",
-  "event.viewed": "Viewed event",
-  "event.created": "Created event",
-  "event.updated": "Updated event",
-  "event.deleted": "Deleted event",
-  "participant.enrolled": "Enrolled participant",
-  "participants.imported": "Imported participants",
-  "attendance.marked": "Marked attendance",
-  "marks.updated": "Updated marks",
-  "file.uploaded": "Uploaded file",
-  "file.updated": "Renamed file",
-  "file.downloaded": "Downloaded file",
-  "file.deleted": "Deleted file",
-  "participant.updated": "Updated participant",
-  "member.created": "Created member",
-  "member.updated": "Updated member",
-  "member.deactivated": "Deactivated member",
-  "search.executed": "Searched",
-};
 
 function formatTime(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -339,16 +321,23 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
                       </td>
                       <td className="px-3 py-3">
                         <Badge tone={entry.action.includes("deleted") ? "danger" : "neutral"}>
-                          {ACTION_LABELS[entry.action] ?? entry.action}
+                          {formatActivityActionLabel(entry.action)}
                         </Badge>
                       </td>
                       <td className="px-3 py-3 body-6 text-[var(--text-secondary)]">
                         {href ? (
                           <Link href={href} className="text-[var(--accent-text)] hover:underline">
-                            {entry.target_label || entry.target_type}
+                            {entry.target_label && !isUuidString(entry.target_label)
+                              ? entry.target_label
+                              : entry.target_type
+                                ? entry.target_type.charAt(0).toUpperCase() +
+                                  entry.target_type.slice(1)
+                                : "View item"}
                           </Link>
+                        ) : entry.target_label && !isUuidString(entry.target_label) ? (
+                          entry.target_label
                         ) : (
-                          entry.target_label || entry.target_type || "—"
+                          entry.target_type || "—"
                         )}
                       </td>
                       <td className="max-w-72 px-3 py-3 caption-4 text-[var(--text-muted)]">

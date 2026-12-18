@@ -2,9 +2,14 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getEventRoster } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
+import { applyAggregatedRoundTotalsToRoster } from "@/lib/domain/marks";
 import { eventSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
-import type { EventRecord } from "@/lib/types/database";
+import type {
+  EventRecord,
+  EventRoundRecord,
+  RoundMarkRecord,
+} from "@/lib/types/database";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -35,24 +40,46 @@ export async function GET(
   if (!event) return apiError("Event not found.", 404);
 
   try {
-    const { roster, logs } = await getEventRoster(
-      auth.supabase,
-      id,
-      auth.member.role,
-      Number(event.default_max_marks)
-    );
+    const isElevated = isSuperiorOrAbove(auth.member.role);
+    const [{ roster, logs }, roundsRes, roundMarksRes] = await Promise.all([
+      getEventRoster(
+        auth.supabase,
+        id,
+        auth.member.role,
+        Number(event.default_max_marks)
+      ),
+      isElevated
+        ? auth.supabase
+            .from("event_rounds")
+            .select("*")
+            .eq("event_id", id)
+            .order("round_order", { ascending: true })
+            .order("created_at", { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+      isElevated
+        ? auth.supabase.from("round_marks").select("*").eq("event_id", id)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
 
-    const analytics =
-      isSuperiorOrAbove(auth.member.role)
-        ? computeEventAnalytics(
-            roster.map((r) => ({
-              department: r.department,
-              attended: r.attended,
-              marks: r.marks,
-              maxMarks: r.max_marks,
-            }))
-          )
-        : null;
+    const rounds = (roundsRes.data ?? []) as EventRoundRecord[];
+    const roundMarks = (roundMarksRes.data ?? []) as RoundMarkRecord[];
+    const aggregatedRoster = applyAggregatedRoundTotalsToRoster({
+      roster,
+      rounds,
+      roundMarks,
+      defaultMaxMarks: Number(event.default_max_marks),
+    });
+
+    const analytics = isElevated
+      ? computeEventAnalytics(
+          aggregatedRoster.map((r) => ({
+            department: r.department,
+            attended: r.attended,
+            marks: r.marks,
+            maxMarks: r.max_marks,
+          }))
+        )
+      : null;
 
     return apiOk({ event, roster, logs, analytics });
   } catch (err) {

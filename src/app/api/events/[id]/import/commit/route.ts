@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { parseParticipantMatrix } from "@/lib/excel/column-mapping";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { extractSpreadsheetFromFormData } from "@/lib/excel/import-service";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -66,7 +67,7 @@ export async function POST(
   const payload = parsed.validRows.map((row) => ({
     reg_no: row.reg_no,
     full_name: row.full_name,
-    department: row.department,
+    department: normalizeDepartment(row.department),
     year_of_study: row.year_of_study,
     email: row.email,
     phone: row.phone,

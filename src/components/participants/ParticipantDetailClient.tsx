@@ -7,6 +7,7 @@ import { ArrowLeft, CalendarCheck, Trash } from "@phosphor-icons/react";
 import type { ParticipantHistoryItem } from "@/lib/data/club-queries";
 import type { MemberRole, ParticipantRecord } from "@/lib/types/database";
 import { formatDateTime, formatDisplayDate } from "@/lib/utils/format";
+import { formatYearOfStudy } from "@/lib/domain/departments";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -125,7 +126,9 @@ export function ParticipantDetailClient({
               </span>
               <Badge tone="accent">{participant.department}</Badge>
               {participant.year_of_study ? (
-                <Badge tone="neutral">{participant.year_of_study}</Badge>
+                <Badge tone="neutral">
+                  {formatYearOfStudy(participant.year_of_study)}
+                </Badge>
               ) : null}
             </div>
             <h1 className="heading-3 text-[var(--text-primary)] pt-1">
@@ -269,10 +272,22 @@ export function ParticipantDetailClient({
                 </div>
 
                 {isSuperiorOrAbove(role) && item.marks !== null ? (
-                  <div className="sm:text-right shrink-0">
+                  <div className="sm:text-right shrink-0 space-y-1">
                     <p className="body-4 font-mono tabular-nums text-[var(--text-primary)]">
                       {item.marks} / {item.maxMarks}
                     </p>
+                    {item.roundBreakdown && item.roundBreakdown.length > 0 ? (
+                      <div className="flex flex-wrap sm:justify-end gap-1">
+                        {item.roundBreakdown.map((rb) => (
+                          <span
+                            key={rb.roundId}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] caption-5 font-mono text-[var(--text-secondary)]"
+                          >
+                            {rb.roundName}: {rb.marks ?? "—"} / {rb.maxMarks}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                     {item.remarks ? (
                       <p className="caption-5 text-[var(--text-secondary)]">
                         {item.remarks}

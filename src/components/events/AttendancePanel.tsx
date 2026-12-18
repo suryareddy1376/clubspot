@@ -18,6 +18,7 @@ import type {
 } from "@/lib/types/database";
 import { canUserUnmarkAttendance } from "@/lib/utils/timezone";
 import { formatDateTime, formatPercent } from "@/lib/utils/format";
+import { formatYearOfStudy } from "@/lib/domain/departments";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -605,7 +606,7 @@ export function AttendancePanel({
                   ) : (
                     <p className="caption-5 text-[var(--text-muted)]">
                       Not marked present yet
-                      {row.year_of_study ? ` · ${row.year_of_study}` : ""}
+                      {row.year_of_study ? ` · ${formatYearOfStudy(row.year_of_study)}` : ""}
                     </p>
                   )}
                 </div>
@@ -671,9 +672,10 @@ export function AttendancePanel({
                   className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 hover:bg-[var(--bg-surface-2)] club-transition"
                 >
                   <div className="body-6 text-[var(--text-primary)]">
-                    <span className="font-mono caption-3 mr-2 text-[var(--text-secondary)]">
+                    <span className="font-mono caption-3 text-[var(--text-secondary)]">
                       {entry.participantRegNo}
                     </span>
+                    <span className="text-[var(--text-secondary)]"> · </span>
                     <span className="font-medium">{entry.participantName}</span>
                     <span className="text-[var(--text-secondary)]">
                       {" "}

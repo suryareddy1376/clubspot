@@ -70,7 +70,13 @@ export async function GET(
       }))
     );
 
-    const buffer = await buildEventReportWorkbook({ event, roster, analytics });
+    const buffer = await buildEventReportWorkbook({
+      event,
+      roster,
+      analytics,
+      rounds,
+      roundMarks,
+    });
     const safeSlug = event.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")

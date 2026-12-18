@@ -164,4 +164,127 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     );
     expect(overviewSheet?.getCell("B9").value).toBe(30);
   });
+
+  it("includes Team and per-round columns in team event reports", async () => {
+    const teamEventBuf = await buildEventReportWorkbook({
+      event: {
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        name: "CIC 2027",
+        event_date: "2027-01-15",
+        venue: "Main Hall",
+        description: "Team hackathon",
+        status: "ongoing",
+        archived_at: null,
+        default_max_marks: 100,
+        event_mode: "team",
+        team_size_min: 2,
+        team_size_max: 4,
+        created_by: null,
+        created_at: "2027-01-01T00:00:00Z",
+        updated_at: "2027-01-01T00:00:00Z",
+      },
+      roster: [
+        {
+          registration_id: "reg-1",
+          participant_id: "p-1",
+          event_id: "550e8400-e29b-41d4-a716-446655440000",
+          reg_no: "KARE2026001",
+          full_name: "Aarav Kumar",
+          department: "Computer Science and Engineering",
+          year_of_study: "2",
+          email: "aarav@klu.ac.in",
+          phone: "",
+          attended: false,
+          team_name: "Team Alpha",
+          marked_at: null,
+          marked_by: null,
+          marked_by_name: null,
+          mark_id: null,
+          marks: 154,
+          max_marks: 200,
+          remarks: "",
+          mark_updated_at: null,
+        },
+      ],
+      rounds: [
+        {
+          id: "round-1",
+          event_id: "550e8400-e29b-41d4-a716-446655440000",
+          name: "Round 1",
+          round_order: 1,
+          max_marks: 100,
+          created_by: null,
+          created_at: "2027-01-01T00:00:00Z",
+        },
+        {
+          id: "round-2",
+          event_id: "550e8400-e29b-41d4-a716-446655440000",
+          name: "Round 2",
+          round_order: 2,
+          max_marks: 100,
+          created_by: null,
+          created_at: "2027-01-01T00:00:00Z",
+        },
+      ],
+      roundMarks: [
+        {
+          id: "rm-1",
+          round_id: "round-1",
+          event_id: "550e8400-e29b-41d4-a716-446655440000",
+          registration_id: "reg-1",
+          marks: 98,
+          max_marks: 100,
+          remarks: "",
+          entered_by: null,
+          created_at: "2027-01-01T00:00:00Z",
+          updated_at: "2027-01-01T00:00:00Z",
+        },
+        {
+          id: "rm-2",
+          round_id: "round-2",
+          event_id: "550e8400-e29b-41d4-a716-446655440000",
+          registration_id: "reg-1",
+          marks: 56,
+          max_marks: 100,
+          remarks: "",
+          entered_by: null,
+          created_at: "2027-01-01T00:00:00Z",
+          updated_at: "2027-01-01T00:00:00Z",
+        },
+      ],
+      analytics: {
+        registeredCount: 1,
+        attendedCount: 0,
+        absentCount: 1,
+        attendanceRate: 0,
+        departmentSplit: [],
+        marksSummary: {
+          gradedCount: 1,
+          pendingGradeCount: 0,
+          averageMarks: 154,
+          averagePercent: 77,
+          highestMarks: 154,
+          lowestMarks: 154,
+          bands: [],
+        },
+      },
+    });
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.read(
+      (await import("node:stream")).Readable.from(teamEventBuf)
+    );
+    const sheet = wb.getWorksheet("Attendance and Marks");
+    const headers = sheet?.getRow(1).values as unknown[];
+    expect(headers).toContain("Team");
+    expect(headers).toContain("Round 1 (/100)");
+    expect(headers).toContain("Round 2 (/100)");
+    expect(headers).toContain("Total Marks");
+    expect(headers).toContain("Max Marks");
+    const row2 = sheet?.getRow(2).values as unknown[];
+    expect(row2).toContain("Team Alpha");
+    expect(row2).toContain(98);
+    expect(row2).toContain(56);
+    expect(row2).toContain(154);
+  });
 });

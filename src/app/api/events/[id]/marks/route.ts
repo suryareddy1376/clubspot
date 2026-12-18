@@ -152,18 +152,6 @@ export async function PUT(
     );
   }
 
-  // Ensure Postgres guard_event_marks_present trigger passes if eligible via session or teammate
-  if (!regRow.attended) {
-    await auth.supabase.rpc("bulk_mark_event_attendance", {
-      p_event_id: eventId,
-      p_registration_ids: [parsed.data.registration_id],
-      p_note:
-        eligibility.sourceByRegId.get(parsed.data.registration_id) === "team"
-          ? "Eligible via team attendance"
-          : "Eligible via session attendance",
-    });
-  }
-
   const { data: savedMark, error } = await auth.supabase
     .from("event_marks")
     .upsert(

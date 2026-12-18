@@ -100,18 +100,17 @@ export default async function EventDetailPage({
       .order("created_at", { ascending: true }),
     supabase
       .from("session_attendance")
-      .select("registration_id, attended")
-      .eq("event_id", id)
-      .eq("attended", true),
+      .select("*")
+      .eq("event_id", id),
   ]);
+
+  const initialSessionAttendance = (sessAttRes.data ??
+    []) as SessionAttendanceRecord[];
 
   const eligibility = computeMarksEligibility({
     eventMode: event.event_mode ?? "individual",
     roster: rawRoster,
-    sessionAttendance: (sessAttRes.data ?? []) as {
-      registration_id: string;
-      attended: boolean;
-    }[],
+    sessionAttendance: initialSessionAttendance,
   });
 
   const roster = rawRoster.map((row) => ({
@@ -146,7 +145,6 @@ export default async function EventDetailPage({
   let initialRounds: EventRoundRecord[] = [];
   let initialRoundMarks: RoundMarkRecord[] = [];
   let initialSessions: EventSessionRecord[] = [];
-  const initialSessionAttendance: SessionAttendanceRecord[] = [];
 
   if (!membersRes.error && membersRes.data) {
     availableMembers = membersRes.data as typeof availableMembers;

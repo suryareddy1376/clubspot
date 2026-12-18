@@ -530,10 +530,12 @@ export function EventWorkspaceClient({
       {activeTab === "marks" && isSuperior ? (
         <EventMarksPanel
           eventId={event.id}
+          eventMode={event.event_mode}
           defaultMaxMarks={Number(event.default_max_marks)}
           roster={roster}
           initialRounds={initialRounds}
           initialRoundMarks={initialRoundMarks}
+          initialSessionAttendance={initialSessionAttendance}
           onSaved={refreshEvent}
         />
       ) : null}

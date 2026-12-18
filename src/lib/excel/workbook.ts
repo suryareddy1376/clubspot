@@ -2,7 +2,12 @@ import { Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import type { ExcelRowError } from "@/lib/excel/column-mapping";
 import type { EventAnalyticsSummary, OverallDashboardSummary } from "@/lib/domain/analytics";
-import type { EventMarkRow, EventRecord } from "@/lib/types/database";
+import type {
+  EventMarkRow,
+  EventRecord,
+  EventRoundRecord,
+  RoundMarkRecord,
+} from "@/lib/types/database";
 
 function normalizeWorksheetMatrix(worksheet: ExcelJS.Worksheet): unknown[][] {
   const matrix: unknown[][] = [];
@@ -138,8 +143,23 @@ export async function buildEventReportWorkbook(params: {
   event: EventRecord;
   roster: readonly EventMarkRow[];
   analytics: EventAnalyticsSummary;
+  rounds?: readonly EventRoundRecord[];
+  roundMarks?: readonly RoundMarkRecord[];
 }): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
+  const rounds = params.rounds ?? [];
+  const roundMarks = params.roundMarks ?? [];
+  const isTeamEvent = params.event.event_mode === "team";
+
+  const roundMarksByReg = new Map<string, Map<string, RoundMarkRecord>>();
+  for (const rm of roundMarks) {
+    let byRound = roundMarksByReg.get(rm.registration_id);
+    if (!byRound) {
+      byRound = new Map();
+      roundMarksByReg.set(rm.registration_id, byRound);
+    }
+    byRound.set(rm.round_id, rm);
+  }
 
   const summarySheet = workbook.addWorksheet("Event Summary");
   summarySheet.columns = [
@@ -186,25 +206,47 @@ export async function buildEventReportWorkbook(params: {
   rosterSheet.columns = [
     { header: "reg_no", key: "reg_no", width: 18 },
     { header: "full_name", key: "full_name", width: 26 },
-    { header: "department", key: "department", width: 16 },
+    ...(isTeamEvent ? [{ header: "Team", key: "team_name", width: 20 }] : []),
+    { header: "department", key: "department", width: 22 },
     { header: "year_of_study", key: "year_of_study", width: 14 },
     { header: "attended", key: "attended", width: 12 },
     { header: "marked_at", key: "marked_at", width: 24 },
     { header: "marked_by", key: "marked_by_name", width: 22 },
-    { header: "marks", key: "marks", width: 12 },
-    { header: "max_marks", key: "max_marks", width: 12 },
+    ...rounds.map((r) => ({
+      header: `${r.name} (/${r.max_marks})`,
+      key: `round_${r.id}`,
+      width: 16,
+    })),
+    {
+      header: rounds.length > 0 ? "Total Marks" : "marks",
+      key: "marks",
+      width: 14,
+    },
+    {
+      header: rounds.length > 0 ? "Max Marks" : "max_marks",
+      key: "max_marks",
+      width: 14,
+    },
     { header: "remarks", key: "remarks", width: 32 },
   ];
   styleHeaderRow(rosterSheet.getRow(1));
   for (const row of params.roster) {
+    const regRoundMap = roundMarksByReg.get(row.registration_id);
+    const roundValues: Record<string, number | string> = {};
+    for (const r of rounds) {
+      const rm = regRoundMap?.get(r.id);
+      roundValues[`round_${r.id}`] = rm ? Number(rm.marks) : "";
+    }
     rosterSheet.addRow({
       reg_no: row.reg_no,
       full_name: row.full_name,
+      ...(isTeamEvent ? { team_name: row.team_name ?? "" } : {}),
       department: row.department,
       year_of_study: row.year_of_study,
       attended: row.attended ? "Present" : "Absent",
       marked_at: row.marked_at ?? "",
       marked_by_name: row.marked_by_name ?? "",
+      ...roundValues,
       marks: row.marks ?? "",
       max_marks: row.marks !== null ? row.max_marks : "",
       remarks: row.remarks,

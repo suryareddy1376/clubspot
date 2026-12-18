@@ -78,7 +78,6 @@ export async function POST(
 
   const rosterByRegNo = new Map(roster.map((row) => [row.reg_no, row]));
   const eligibleRows = [];
-  const toSyncOverallIds: string[] = [];
   const allErrors: ExcelRowError[] = [...parsed.errorRows];
 
   for (const row of parsed.validRows) {
@@ -102,22 +101,11 @@ export async function POST(
       });
       continue;
     }
-    if (!match.attended) {
-      toSyncOverallIds.push(match.registration_id);
-    }
     eligibleRows.push({
       reg_no: row.reg_no,
       marks: row.marks,
       max_marks: row.max_marks,
       remarks: row.remarks,
-    });
-  }
-
-  if (toSyncOverallIds.length > 0 && formData.get("preview") !== "true") {
-    await auth.supabase.rpc("bulk_mark_event_attendance", {
-      p_event_id: eventId,
-      p_registration_ids: Array.from(new Set(toSyncOverallIds)),
-      p_note: "Synced for marks import eligibility",
     });
   }
 

@@ -52,6 +52,7 @@ export function EventMarksPanel({
   roster,
   initialRounds = [],
   initialRoundMarks = [],
+  initialSessionAttendance = [],
   onSaved,
 }: {
   eventId: string;
@@ -60,17 +61,33 @@ export function EventMarksPanel({
   roster: EventMarkRow[];
   initialRounds?: EventRoundRecord[];
   initialRoundMarks?: RoundMarkRecord[];
+  initialSessionAttendance?: SessionAttendanceRecord[];
   onSaved: () => Promise<void>;
 }) {
   const [rounds, setRounds] = React.useState<EventRoundRecord[]>(initialRounds);
   const [roundMarks, setRoundMarks] =
     React.useState<RoundMarkRecord[]>(initialRoundMarks);
   const [sessionPresentIds, setSessionPresentIds] = React.useState<Set<string>>(
-    () => new Set()
+    () => {
+      const set = new Set<string>();
+      for (const r of initialSessionAttendance) {
+        if (r.attended) set.add(r.registration_id);
+      }
+      return set;
+    }
   );
 
-  // Lazily fetch session attendance only when Marks tab is open
+  // Keep sessionPresentIds refreshed when Marks tab opens (seeded from SSR props to prevent flash)
   React.useEffect(() => {
+    const initialSet = new Set<string>();
+    for (const r of initialSessionAttendance) {
+      if (r.attended) initialSet.add(r.registration_id);
+    }
+    setSessionPresentIds(initialSet);
+  }, [initialSessionAttendance]);
+
+  React.useEffect(() => {
+    if (initialSessionAttendance.length > 0) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -94,7 +111,7 @@ export function EventMarksPanel({
     return () => {
       cancelled = true;
     };
-  }, [eventId]);
+  }, [eventId, initialSessionAttendance.length]);
 
   // Sync if parent server props update
   React.useEffect(() => {

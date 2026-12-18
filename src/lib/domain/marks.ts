@@ -17,6 +17,81 @@ export interface AggregatedParticipantScore {
   roundBreakdown: RoundScoreBreakdownItem[];
 }
 
+export type MarksEligibilitySource = "present" | "session" | "team" | null;
+
+export interface MarksEligibilityResult {
+  eligibleIds: Set<string>;
+  sourceByRegId: Map<string, Exclude<MarksEligibilitySource, null>>;
+}
+
+/**
+ * Computes which registrations are eligible for marks (Base marks, Round marks,
+ * and Excel marks import):
+ * - Directly present in Overall attendance (`attended = true`) -> `"present"`
+ * - Present in any session (`sessionAttendance.attended = true`) -> `"session"`
+ * - For `eventMode = "team"` with non-empty `team_name`, any teammate present
+ *   in Overall attendance or any session -> `"team"`
+ */
+export function computeMarksEligibility(params: {
+  eventMode: "individual" | "team";
+  roster: readonly {
+    registration_id: string;
+    attended: boolean;
+    team_name?: string | null;
+  }[];
+  sessionAttendance: readonly {
+    registration_id: string;
+    attended: boolean;
+  }[];
+}): MarksEligibilityResult {
+  const { eventMode, roster, sessionAttendance } = params;
+
+  const sessionPresentIds = new Set<string>();
+  for (const rec of sessionAttendance) {
+    if (rec.attended) {
+      sessionPresentIds.add(rec.registration_id);
+    }
+  }
+
+  const eligibleIds = new Set<string>();
+  const sourceByRegId = new Map<
+    string,
+    Exclude<MarksEligibilitySource, null>
+  >();
+  const eligibleTeams = new Set<string>();
+
+  for (const row of roster) {
+    if (row.attended) {
+      eligibleIds.add(row.registration_id);
+      sourceByRegId.set(row.registration_id, "present");
+      const team = (row.team_name ?? "").trim().toLowerCase();
+      if (eventMode === "team" && team) {
+        eligibleTeams.add(team);
+      }
+    } else if (sessionPresentIds.has(row.registration_id)) {
+      eligibleIds.add(row.registration_id);
+      sourceByRegId.set(row.registration_id, "session");
+      const team = (row.team_name ?? "").trim().toLowerCase();
+      if (eventMode === "team" && team) {
+        eligibleTeams.add(team);
+      }
+    }
+  }
+
+  if (eventMode === "team" && eligibleTeams.size > 0) {
+    for (const row of roster) {
+      if (eligibleIds.has(row.registration_id)) continue;
+      const team = (row.team_name ?? "").trim().toLowerCase();
+      if (team && eligibleTeams.has(team)) {
+        eligibleIds.add(row.registration_id);
+        sourceByRegId.set(row.registration_id, "team");
+      }
+    }
+  }
+
+  return { eligibleIds, sourceByRegId };
+}
+
 /**
  * Single shared rule for event marks across Event Dashboard, Participant History,
  * and Excel report exports:

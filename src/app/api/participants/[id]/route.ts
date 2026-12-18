@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getParticipantDetail } from "@/lib/data/club-queries";
 import { participantUpdateSchema } from "@/lib/validation/schemas";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ParticipantRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -65,9 +66,16 @@ export async function PATCH(
     );
   }
 
+  const updateData = {
+    ...parsed.data,
+    ...(parsed.data.department !== undefined
+      ? { department: normalizeDepartment(parsed.data.department) }
+      : {}),
+  };
+
   const { data, error } = await auth.supabase
     .from("participants")
-    .update(parsed.data)
+    .update(updateData)
     .eq("id", id)
     .select("*")
     .maybeSingle<ParticipantRecord>();

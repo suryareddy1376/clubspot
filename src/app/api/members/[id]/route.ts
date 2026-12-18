@@ -6,6 +6,7 @@ import {
   memberAdminUpdateSchema,
   memberProfileUpdateSchema,
 } from "@/lib/validation/schemas";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
 import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
@@ -172,7 +173,7 @@ export async function PATCH(
     .from("members")
     .update({
       full_name: parsedProfile.data.full_name,
-      department: parsedProfile.data.department,
+      department: normalizeDepartment(parsedProfile.data.department),
       year_of_study: parsedProfile.data.year_of_study,
       about: parsedProfile.data.about,
       skills: parsedProfile.data.skills,

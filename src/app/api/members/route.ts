@@ -3,6 +3,7 @@ import { listClubMembers } from "@/lib/data/club-queries";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { memberCreateSchema } from "@/lib/validation/schemas";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       email: parsed.data.email,
       full_name: parsed.data.full_name,
       role: parsed.data.role,
-      department: parsed.data.department,
+      department: normalizeDepartment(parsed.data.department),
       year_of_study: parsed.data.year_of_study,
       is_active: true,
     })

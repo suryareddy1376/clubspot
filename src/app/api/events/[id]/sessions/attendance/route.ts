@@ -84,6 +84,23 @@ export async function POST(
     }
   }
 
+  const [eventRes, sessionRes] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("name")
+      .eq("id", eventId)
+      .maybeSingle<{ name: string }>(),
+    auth.supabase
+      .from("event_sessions")
+      .select("name")
+      .eq("id", parsed.data.session_id)
+      .maybeSingle<{ name: string }>(),
+  ]);
+
+  const eventName = eventRes.data?.name ?? "Event";
+  const sessionName = sessionRes.data?.name ?? "Session";
+  const targetLabel = `${eventName} · ${sessionName}`;
+
   const uniqueRegIds = Array.from(new Set(parsed.data.registration_ids));
   const nowIso = new Date().toISOString();
   const rows = uniqueRegIds.map((regId) => ({
@@ -102,15 +119,51 @@ export async function POST(
 
   if (error) return apiError(error.message, 400);
 
+  // Sync overall event attendance (`registrations.attended`) via audited RPCs
+  // so that attending any session counts toward Overall Attendance and Marks eligibility.
+  if (parsed.data.attended) {
+    await auth.supabase.rpc("bulk_mark_event_attendance", {
+      p_event_id: eventId,
+      p_registration_ids: uniqueRegIds,
+      p_note: `Synced from ${sessionName}`,
+    });
+  } else {
+    const { data: remainingAttended } = await auth.supabase
+      .from("session_attendance")
+      .select("registration_id")
+      .eq("event_id", eventId)
+      .eq("attended", true)
+      .in("registration_id", uniqueRegIds);
+
+    const stillAttendedSet = new Set(
+      ((remainingAttended ?? []) as { registration_id: string }[]).map(
+        (r) => r.registration_id
+      )
+    );
+    const toUnmark = uniqueRegIds.filter((id) => !stillAttendedSet.has(id));
+    if (toUnmark.length > 0) {
+      await Promise.allSettled(
+        toUnmark.map((regId) =>
+          auth.supabase.rpc("set_registration_attendance", {
+            p_registration_id: regId,
+            p_attended: false,
+            p_note: `Unmarked across all sessions (${sessionName})`,
+          })
+        )
+      );
+    }
+  }
+
   await logActivity({
     supabase: auth.supabase,
     actor: auth.member,
     action: "attendance.marked",
     targetType: "event",
     targetId: eventId,
-    targetLabel: parsed.data.session_id,
+    targetLabel,
     metadata: {
       session_id: parsed.data.session_id,
+      session_name: sessionName,
       count: uniqueRegIds.length,
       attended: parsed.data.attended,
     },

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { extractRegNoFromEmail } from "@/lib/data/club-queries";
 import { normalizeRegNo } from "@/lib/validation/schemas";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -293,7 +294,7 @@ export async function POST(
           {
             reg_no: parsed.data.reg_no,
             full_name: parsed.data.full_name,
-            department: parsed.data.department,
+            department: normalizeDepartment(parsed.data.department),
             year_of_study: parsed.data.year_of_study,
             email: parsed.data.email,
             phone: parsed.data.phone,
@@ -342,7 +343,7 @@ export async function POST(
           {
             reg_no: regNo,
             full_name: member.full_name.trim() || member.email,
-            department: member.department.trim() || "Unspecified",
+            department: normalizeDepartment(member.department) || "Unspecified",
             year_of_study: member.year_of_study,
             email: member.email,
             phone: "",

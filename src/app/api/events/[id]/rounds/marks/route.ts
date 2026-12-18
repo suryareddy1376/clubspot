@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { roundMarksSaveSchema } from "@/lib/validation/schemas";
+import { computeMarksEligibility } from "@/lib/domain/marks";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
-import type { RoundMarkRecord } from "@/lib/types/database";
+import type { EventRecord, RoundMarkRecord } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
 
@@ -87,6 +88,63 @@ export async function PUT(
     }
   }
 
+  const uniqueRoundIds = Array.from(
+    new Set(normalizedEntries.map((r) => r.round_id))
+  );
+
+  const [eventRes, regsRes, sessAttRes, roundsRes] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("id, name, event_mode")
+      .eq("id", id)
+      .maybeSingle<Pick<EventRecord, "id" | "name" | "event_mode">>(),
+    auth.supabase
+      .from("registrations")
+      .select("id, attended, team_name")
+      .eq("event_id", id),
+    auth.supabase
+      .from("session_attendance")
+      .select("registration_id, attended")
+      .eq("event_id", id)
+      .eq("attended", true),
+    auth.supabase
+      .from("event_rounds")
+      .select("id, name")
+      .in("id", uniqueRoundIds),
+  ]);
+
+  const eventRow = eventRes.data;
+  if (!eventRow) {
+    return apiError("Event not found.", 404);
+  }
+
+  const eligibility = computeMarksEligibility({
+    eventMode: eventRow.event_mode ?? "individual",
+    roster: ((regsRes.data ?? []) as {
+      id: string;
+      attended: boolean;
+      team_name?: string | null;
+    }[]).map((r) => ({
+      registration_id: r.id,
+      attended: r.attended,
+      team_name: r.team_name ?? "",
+    })),
+    sessionAttendance: (sessAttRes.data ?? []) as {
+      registration_id: string;
+      attended: boolean;
+    }[],
+  });
+
+  const ineligibleEntry = normalizedEntries.find(
+    (entry) => !eligibility.eligibleIds.has(entry.registration_id)
+  );
+  if (ineligibleEntry) {
+    return apiError(
+      "Marks can only be entered for participants present overall, in any session, or with a present teammate.",
+      400
+    );
+  }
+
   const rows = normalizedEntries.map((entry) => ({
     round_id: entry.round_id,
     event_id: id,
@@ -104,19 +162,24 @@ export async function PUT(
 
   if (error) return apiError(error.message, 400);
 
-  const uniqueRoundIds = Array.from(new Set(rows.map((r) => r.round_id)));
+  const roundNames = ((roundsRes.data ?? []) as { id: string; name: string }[]).map(
+    (r) => r.name
+  );
+  const targetLabel =
+    uniqueRoundIds.length === 1 && roundNames[0]
+      ? `${eventRow.name} · ${roundNames[0]}`
+      : `${eventRow.name} · ${uniqueRoundIds.length} rounds`;
+
   await logActivity({
     supabase: auth.supabase,
     actor: auth.member,
     action: "round_marks.updated",
     targetType: "event",
     targetId: id,
-    targetLabel:
-      uniqueRoundIds.length === 1
-        ? uniqueRoundIds[0]
-        : `${uniqueRoundIds.length} rounds`,
+    targetLabel,
     metadata: {
       round_ids: uniqueRoundIds,
+      round_names: roundNames,
       updated_count: rows.length,
     },
   });

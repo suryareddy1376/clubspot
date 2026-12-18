@@ -4,7 +4,10 @@ import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
-import { applyAggregatedRoundTotalsToRoster } from "@/lib/domain/marks";
+import {
+  applyAggregatedRoundTotalsToRoster,
+  computeMarksEligibility,
+} from "@/lib/domain/marks";
 import type {
   EventRecord,
   EventRoundRecord,
@@ -56,13 +59,14 @@ export default async function EventDetailPage({
 
   // Single parallel batch for all independent event queries (session_attendance is lazy-loaded on demand)
   const [
-    { roster, logs },
+    { roster: rawRoster, logs },
     allFiles,
     volRes,
     membersRes,
     roundsRes,
     roundMarksRes,
     sessionsRes,
+    sessAttRes,
   ] = await Promise.all([
     getEventRoster(supabase, id, member.role, Number(event.default_max_marks)),
     isSuperiorOrAbove(member.role)
@@ -94,7 +98,28 @@ export default async function EventDetailPage({
       .eq("event_id", id)
       .order("session_order", { ascending: true })
       .order("created_at", { ascending: true }),
+    supabase
+      .from("session_attendance")
+      .select("registration_id, attended")
+      .eq("event_id", id)
+      .eq("attended", true),
   ]);
+
+  const eligibility = computeMarksEligibility({
+    eventMode: event.event_mode ?? "individual",
+    roster: rawRoster,
+    sessionAttendance: (sessAttRes.data ?? []) as {
+      registration_id: string;
+      attended: boolean;
+    }[],
+  });
+
+  const roster = rawRoster.map((row) => ({
+    ...row,
+    eligibleForMarks: eligibility.eligibleIds.has(row.registration_id),
+    eligibilitySource:
+      eligibility.sourceByRegId.get(row.registration_id) ?? null,
+  }));
 
   const analytics =
     isSuperiorOrAbove(member.role)

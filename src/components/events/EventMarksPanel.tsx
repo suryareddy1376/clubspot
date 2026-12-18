@@ -13,8 +13,10 @@ import {
 import type { ExcelRowError } from "@/lib/excel/column-mapping";
 import type {
   EventMarkRow,
+  EventMode,
   EventRoundRecord,
   RoundMarkRecord,
+  SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -45,6 +47,7 @@ function cellKey(regId: string, roundId: string): string {
 
 export function EventMarksPanel({
   eventId,
+  eventMode = "individual",
   defaultMaxMarks,
   roster,
   initialRounds = [],
@@ -52,6 +55,7 @@ export function EventMarksPanel({
   onSaved,
 }: {
   eventId: string;
+  eventMode?: EventMode;
   defaultMaxMarks: number;
   roster: EventMarkRow[];
   initialRounds?: EventRoundRecord[];
@@ -61,6 +65,36 @@ export function EventMarksPanel({
   const [rounds, setRounds] = React.useState<EventRoundRecord[]>(initialRounds);
   const [roundMarks, setRoundMarks] =
     React.useState<RoundMarkRecord[]>(initialRoundMarks);
+  const [sessionPresentIds, setSessionPresentIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
+
+  // Lazily fetch session attendance only when Marks tab is open
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/events/${eventId}/sessions/attendance`, {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const payload = (await res.json()) as {
+          records?: SessionAttendanceRecord[];
+        };
+        if (cancelled || !payload.records) return;
+        const presentSet = new Set<string>();
+        for (const r of payload.records) {
+          if (r.attended) presentSet.add(r.registration_id);
+        }
+        setSessionPresentIds(presentSet);
+      } catch {
+        // Fallback to overall attendance if session fetch fails
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
 
   // Sync if parent server props update
   React.useEffect(() => {
@@ -122,14 +156,59 @@ export function EventMarksPanel({
     [viewMode, rounds]
   );
 
+  // Eligible for marks if present overall OR in any session OR (team event) any teammate is present
+  const eligibleInfo = React.useMemo(() => {
+    const directlyPresent = new Set<string>();
+    const eligibleTeams = new Set<string>();
+
+    for (const row of roster) {
+      const presentAnywhere =
+        row.attended ||
+        row.eligibleForMarks ||
+        sessionPresentIds.has(row.registration_id);
+      if (presentAnywhere) {
+        directlyPresent.add(row.registration_id);
+        const t = (row.team_name ?? "").trim();
+        if (eventMode === "team" && t) {
+          eligibleTeams.add(t);
+        }
+      }
+    }
+
+    const eligibleIds = new Set<string>(directlyPresent);
+    const teamEligibleOnlyIds = new Set<string>();
+
+    for (const row of roster) {
+      if (row.eligibilitySource === "team" && !row.attended) {
+        teamEligibleOnlyIds.add(row.registration_id);
+      }
+    }
+
+    if (eventMode === "team" && eligibleTeams.size > 0) {
+      for (const row of roster) {
+        const t = (row.team_name ?? "").trim();
+        if (t && eligibleTeams.has(t) && !directlyPresent.has(row.registration_id)) {
+          eligibleIds.add(row.registration_id);
+          teamEligibleOnlyIds.add(row.registration_id);
+        }
+      }
+    }
+
+    return { directlyPresent, eligibleIds, teamEligibleOnlyIds };
+  }, [roster, sessionPresentIds, eventMode]);
+
   const visibleBaseRoster = React.useMemo(() => {
     if (viewMode === "base") {
-      return roster.filter((r) => r.attended);
+      return roster.filter(
+        (r) => r.attended || r.eligibleForMarks || eligibleInfo.eligibleIds.has(r.registration_id)
+      );
     }
     return presenceFilter === "present"
-      ? roster.filter((r) => r.attended)
+      ? roster.filter(
+          (r) => r.attended || r.eligibleForMarks || eligibleInfo.eligibleIds.has(r.registration_id)
+        )
       : roster;
-  }, [roster, viewMode, presenceFilter]);
+  }, [roster, viewMode, presenceFilter, eligibleInfo.eligibleIds]);
 
   const roundMarksLookup = React.useMemo(() => {
     const map = new Map<string, RoundMarkRecord>();
@@ -1042,7 +1121,7 @@ export function EventMarksPanel({
                 setPresenceFilter(e.target.value as "present" | "all")
               }
             >
-              <option value="present">Present only</option>
+              <option value="present">Eligible (any session / team)</option>
               <option value="all">All registered</option>
             </Select>
           </div>
@@ -1182,7 +1261,15 @@ export function EventMarksPanel({
                             <span className="caption-5 text-[var(--text-muted)]">
                               · {row.department}
                             </span>
-                            {!row.attended ? (
+                            {!row.attended &&
+                            eligibleInfo.teamEligibleOnlyIds.has(
+                              row.registration_id
+                            ) ? (
+                              <Badge tone="accent">Team eligible</Badge>
+                            ) : !row.attended &&
+                              sessionPresentIds.has(row.registration_id) ? (
+                              <Badge tone="success">Session present</Badge>
+                            ) : !row.attended ? (
                               <Badge tone="neutral">Absent</Badge>
                             ) : null}
                           </div>

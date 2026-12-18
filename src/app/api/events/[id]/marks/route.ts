@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getEventRoster } from "@/lib/data/club-queries";
+import { computeMarksEligibility } from "@/lib/domain/marks";
 import { markEntrySchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventMarkRecord, EventRecord } from "@/lib/types/database";
@@ -29,14 +30,38 @@ export async function GET(
   if (!event) return apiError("Event not found.", 404);
 
   try {
-    const { roster } = await getEventRoster(
-      auth.supabase,
-      eventId,
-      "superior",
-      Number(event.default_max_marks)
-    );
+    const [{ roster }, sessAttRes] = await Promise.all([
+      getEventRoster(
+        auth.supabase,
+        eventId,
+        "superior",
+        Number(event.default_max_marks)
+      ),
+      auth.supabase
+        .from("session_attendance")
+        .select("registration_id, attended")
+        .eq("event_id", eventId)
+        .eq("attended", true),
+    ]);
+
+    const eligibility = computeMarksEligibility({
+      eventMode: event.event_mode ?? "individual",
+      roster,
+      sessionAttendance: (sessAttRes.data ?? []) as {
+        registration_id: string;
+        attended: boolean;
+      }[],
+    });
+
     return apiOk({
-      presentRoster: roster.filter((row) => row.attended),
+      presentRoster: roster
+        .filter((row) => eligibility.eligibleIds.has(row.registration_id))
+        .map((row) => ({
+          ...row,
+          eligibleForMarks: true,
+          eligibilitySource:
+            eligibility.sourceByRegId.get(row.registration_id) ?? "present",
+        })),
     });
   } catch (err) {
     return apiError(
@@ -73,22 +98,70 @@ export async function PUT(
     );
   }
 
-  const { data: regRow } = await auth.supabase
-    .from("registrations")
-    .select("id, event_id, attended")
-    .eq("id", parsed.data.registration_id)
-    .eq("event_id", eventId)
-    .maybeSingle<{ id: string; event_id: string; attended: boolean }>();
+  const [eventRes, regsRes, sessAttRes] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("id, name, event_mode")
+      .eq("id", eventId)
+      .maybeSingle<Pick<EventRecord, "id" | "name" | "event_mode">>(),
+    auth.supabase
+      .from("registrations")
+      .select("id, event_id, attended, team_name")
+      .eq("event_id", eventId),
+    auth.supabase
+      .from("session_attendance")
+      .select("registration_id, attended")
+      .eq("event_id", eventId)
+      .eq("attended", true),
+  ]);
+
+  const eventRow = eventRes.data;
+  if (!eventRow) {
+    return apiError("Event not found.", 404);
+  }
+
+  const allRegs = (regsRes.data ?? []) as {
+    id: string;
+    event_id: string;
+    attended: boolean;
+    team_name?: string | null;
+  }[];
+  const regRow = allRegs.find((r) => r.id === parsed.data.registration_id);
 
   if (!regRow) {
     return apiError("Registration does not belong to this event.", 404);
   }
 
-  if (!regRow.attended) {
+  const eligibility = computeMarksEligibility({
+    eventMode: eventRow.event_mode ?? "individual",
+    roster: allRegs.map((r) => ({
+      registration_id: r.id,
+      attended: r.attended,
+      team_name: r.team_name ?? "",
+    })),
+    sessionAttendance: (sessAttRes.data ?? []) as {
+      registration_id: string;
+      attended: boolean;
+    }[],
+  });
+
+  if (!eligibility.eligibleIds.has(parsed.data.registration_id)) {
     return apiError(
-      "Marks can only be entered for participants marked present.",
+      "Marks can only be entered for participants present in Overall attendance, any session, or with a present teammate.",
       400
     );
+  }
+
+  // Ensure Postgres guard_event_marks_present trigger passes if eligible via session or teammate
+  if (!regRow.attended) {
+    await auth.supabase.rpc("bulk_mark_event_attendance", {
+      p_event_id: eventId,
+      p_registration_ids: [parsed.data.registration_id],
+      p_note:
+        eligibility.sourceByRegId.get(parsed.data.registration_id) === "team"
+          ? "Eligible via team attendance"
+          : "Eligible via session attendance",
+    });
   }
 
   const { data: savedMark, error } = await auth.supabase

@@ -185,6 +185,8 @@ export interface EventRosterRow {
   phone: string;
   attended: boolean;
   team_name?: string;
+  eligibleForMarks?: boolean;
+  eligibilitySource?: "present" | "session" | "team" | null;
   marked_at: string | null;
   marked_by: string | null;
   marked_by_name: string | null;

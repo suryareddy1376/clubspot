@@ -2,7 +2,10 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getEventRoster } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
-import { applyAggregatedRoundTotalsToRoster } from "@/lib/domain/marks";
+import {
+  applyAggregatedRoundTotalsToRoster,
+  computeMarksEligibility,
+} from "@/lib/domain/marks";
 import { eventSchema } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type {
@@ -41,7 +44,8 @@ export async function GET(
 
   try {
     const isElevated = isSuperiorOrAbove(auth.member.role);
-    const [{ roster, logs }, roundsRes, roundMarksRes] = await Promise.all([
+    const [{ roster: rawRoster, logs }, roundsRes, roundMarksRes, sessAttRes] =
+      await Promise.all([
       getEventRoster(
         auth.supabase,
         id,
@@ -59,7 +63,27 @@ export async function GET(
       isElevated
         ? auth.supabase.from("round_marks").select("*").eq("event_id", id)
         : Promise.resolve({ data: [], error: null }),
+      auth.supabase
+        .from("session_attendance")
+        .select("registration_id, attended")
+        .eq("event_id", id)
+        .eq("attended", true),
     ]);
+
+    const eligibility = computeMarksEligibility({
+      eventMode: event.event_mode ?? "individual",
+      roster: rawRoster,
+      sessionAttendance: (sessAttRes.data ?? []) as {
+        registration_id: string;
+        attended: boolean;
+      }[],
+    });
+    const roster = rawRoster.map((row) => ({
+      ...row,
+      eligibleForMarks: eligibility.eligibleIds.has(row.registration_id),
+      eligibilitySource:
+        eligibility.sourceByRegId.get(row.registration_id) ?? null,
+    }));
 
     const rounds = (roundsRes.data ?? []) as EventRoundRecord[];
     const roundMarks = (roundMarksRes.data ?? []) as RoundMarkRecord[];

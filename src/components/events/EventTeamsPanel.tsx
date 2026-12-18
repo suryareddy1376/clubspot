@@ -491,8 +491,20 @@ export function EventTeamsPanel({
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
-                              <Badge tone={m.attended ? "success" : "neutral"}>
-                                {m.attended ? "Present" : "Absent"}
+                              <Badge
+                                tone={
+                                  m.attended
+                                    ? "success"
+                                    : m.eligibleForMarks
+                                      ? "accent"
+                                      : "neutral"
+                                }
+                              >
+                                {m.attended
+                                  ? "Present"
+                                  : m.eligibleForMarks
+                                    ? "Eligible (Team)"
+                                    : "Absent"}
                               </Badge>
                             </td>
                             {isSuperior && rounds.length > 0

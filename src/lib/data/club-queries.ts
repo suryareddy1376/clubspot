@@ -105,37 +105,46 @@ export async function getEventRoster(
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
 }> {
-  const { data: regRows, error: regError } = await supabase
-    .from("registrations")
-    .select(
-      `
-      id,
-      participant_id,
-      event_id,
-      attended,
-      team_name,
-      marked_at,
-      marked_by,
-      participants!inner (
+  const [regRes, membersRes, logsRes] = await Promise.all([
+    supabase
+      .from("registrations")
+      .select(
+        `
         id,
-        reg_no,
-        full_name,
-        department,
-        year_of_study,
-        email,
-        phone
+        participant_id,
+        event_id,
+        attended,
+        team_name,
+        marked_at,
+        marked_by,
+        participants!inner (
+          id,
+          reg_no,
+          full_name,
+          department,
+          year_of_study,
+          email,
+          phone
+        )
+      `
       )
-    `
-    )
-    .eq("event_id", eventId);
+      .eq("event_id", eventId),
+    supabase.from("members").select("id, full_name, email"),
+    supabase
+      .from("attendance_log")
+      .select("*")
+      .eq("event_id", eventId)
+      .order("changed_at", { ascending: false })
+      .limit(100),
+  ]);
 
+  const { data: regRows, error: regError } = regRes;
   if (regError) {
     throw new Error(regError.message);
   }
 
-  const { data: membersData } = await supabase
-    .from("members")
-    .select("id, full_name, email");
+  const membersData = membersRes.data;
+  const logsData = logsRes.data;
 
   const memberNameMap = new Map<string, string>();
   for (const m of (membersData ?? []) as {
@@ -266,13 +275,6 @@ export async function getEventRoster(
     })
     .filter((item): item is EventMarkRow => item !== null)
     .sort((a, b) => a.reg_no.localeCompare(b.reg_no));
-
-  const { data: logsData } = await supabase
-    .from("attendance_log")
-    .select("*")
-    .eq("event_id", eventId)
-    .order("changed_at", { ascending: false })
-    .limit(100);
 
   const logs: AttendanceLogViewItem[] = (
     (logsData ?? []) as AttendanceLogRecord[]

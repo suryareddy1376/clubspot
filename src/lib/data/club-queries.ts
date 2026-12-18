@@ -113,6 +113,7 @@ export async function getEventRoster(
       participant_id,
       event_id,
       attended,
+      team_name,
       marked_at,
       marked_by,
       participants!inner (
@@ -150,6 +151,7 @@ export async function getEventRoster(
     participant_id: string;
     event_id: string;
     attended: boolean;
+    team_name?: string | null;
     marked_at: string | null;
     marked_by: string | null;
     participants:
@@ -245,6 +247,7 @@ export async function getEventRoster(
         email: p.email,
         phone: p.phone,
         attended: row.attended,
+        team_name: (row.team_name ?? "").trim(),
         marked_at: row.marked_at,
         marked_by: row.marked_by,
         marked_by_name: row.marked_by

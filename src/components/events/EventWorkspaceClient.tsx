@@ -43,9 +43,11 @@ import { ImportParticipantsPanel } from "./ImportParticipantsPanel";
 import { EventMarksPanel } from "./EventMarksPanel";
 import { EventDashboardPanel } from "./EventDashboardPanel";
 import { EventVolunteersPanel } from "./EventVolunteersPanel";
+import { EventTeamsPanel } from "./EventTeamsPanel";
 
 type TabId =
   | "attendance"
+  | "teams"
   | "volunteers"
   | "details"
   | "import"
@@ -99,6 +101,21 @@ export function EventWorkspaceClient({
   const [logs, setLogs] = React.useState(initialLogs);
   const [analytics, setAnalytics] = React.useState(initialAnalytics);
   const [volunteers, setVolunteers] = React.useState(initialVolunteers);
+  const isTeamEvent = event.event_mode === "team";
+
+  const handleTeamsUpdated = React.useCallback(
+    (registrationIds: string[], teamName: string) => {
+      const idSet = new Set(registrationIds);
+      setRoster((prev) =>
+        prev.map((row) =>
+          idSet.has(row.registration_id)
+            ? { ...row, team_name: teamName }
+            : row
+        )
+      );
+    },
+    []
+  );
 
   const [editName, setEditName] = React.useState(initialEvent.name);
   const [editDate, setEditDate] = React.useState(initialEvent.event_date);
@@ -351,6 +368,7 @@ export function EventWorkspaceClient({
   const tabs: { id: TabId; label: string }[] = isSuperior
     ? [
         { id: "attendance", label: "Attendance" },
+        ...(isTeamEvent ? [{ id: "teams" as const, label: "Teams" }] : []),
         { id: "volunteers", label: "Volunteers" },
         { id: "import", label: "Import Excel" },
         { id: "marks", label: "Marks" },
@@ -360,6 +378,7 @@ export function EventWorkspaceClient({
       ]
     : [
         { id: "attendance", label: "Attendance" },
+        ...(isTeamEvent ? [{ id: "teams" as const, label: "Teams" }] : []),
         { id: "volunteers", label: "Volunteers" },
         { id: "details", label: "Details" },
       ];
@@ -462,6 +481,19 @@ export function EventWorkspaceClient({
           initialVolunteers={volunteers}
           availableMembers={availableMembers}
           onVolunteersChanged={setVolunteers}
+        />
+      ) : null}
+
+      {activeTab === "teams" && isTeamEvent ? (
+        <EventTeamsPanel
+          eventId={event.id}
+          teamSizeMin={event.team_size_min}
+          teamSizeMax={event.team_size_max}
+          isSuperior={isSuperior}
+          roster={roster}
+          rounds={initialRounds}
+          roundMarks={initialRoundMarks}
+          onTeamsUpdated={handleTeamsUpdated}
         />
       ) : null}
 

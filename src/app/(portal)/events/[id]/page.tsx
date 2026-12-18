@@ -7,9 +7,11 @@ import { computeEventAnalytics } from "@/lib/domain/analytics";
 import type {
   EventRecord,
   EventRoundRecord,
+  EventSessionRecord,
   EventVolunteerViewItem,
   MemberRecord,
   RoundMarkRecord,
+  SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { EventWorkspaceClient } from "@/components/events/EventWorkspaceClient";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
@@ -40,7 +42,8 @@ export default async function EventDetailPage({
     notFound();
   }
 
-  await logActivity({
+  // Non-blocking audit log so it never delays page render
+  void logActivity({
     supabase,
     actor: member,
     action: "event.viewed",
@@ -50,11 +53,46 @@ export default async function EventDetailPage({
     dedupeWindowSeconds: 60,
   });
 
-  const [{ roster, logs }, allFiles] = await Promise.all([
+  // Single parallel batch for all independent event queries (session_attendance is lazy-loaded on demand)
+  const [
+    { roster, logs },
+    allFiles,
+    volRes,
+    membersRes,
+    roundsRes,
+    roundMarksRes,
+    sessionsRes,
+  ] = await Promise.all([
     getEventRoster(supabase, id, member.role, Number(event.default_max_marks)),
     isSuperiorOrAbove(member.role)
       ? listConfidentialFiles(supabase)
       : Promise.resolve([]),
+    supabase
+      .from("event_volunteers")
+      .select("id, event_id, member_id, can_mark_attendance, added_by, created_at")
+      .eq("event_id", id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("members")
+      .select("id, full_name, email, role, department")
+      .eq("is_active", true)
+      .neq("role", "super_admin")
+      .order("full_name", { ascending: true }),
+    supabase
+      .from("event_rounds")
+      .select("*")
+      .eq("event_id", id)
+      .order("round_order", { ascending: true })
+      .order("created_at", { ascending: true }),
+    isSuperiorOrAbove(member.role)
+      ? supabase.from("round_marks").select("*").eq("event_id", id)
+      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("event_sessions")
+      .select("*")
+      .eq("event_id", id)
+      .order("session_order", { ascending: true })
+      .order("created_at", { ascending: true }),
   ]);
 
   const analytics =
@@ -81,29 +119,8 @@ export default async function EventDetailPage({
   >[] = [];
   let initialRounds: EventRoundRecord[] = [];
   let initialRoundMarks: RoundMarkRecord[] = [];
-
-  const [volRes, membersRes, roundsRes, roundMarksRes] = await Promise.all([
-    supabase
-      .from("event_volunteers")
-      .select("id, event_id, member_id, can_mark_attendance, added_by, created_at")
-      .eq("event_id", id)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("members")
-      .select("id, full_name, email, role, department")
-      .eq("is_active", true)
-      .neq("role", "super_admin")
-      .order("full_name", { ascending: true }),
-    supabase
-      .from("event_rounds")
-      .select("*")
-      .eq("event_id", id)
-      .order("round_order", { ascending: true })
-      .order("created_at", { ascending: true }),
-    isSuperiorOrAbove(member.role)
-      ? supabase.from("round_marks").select("*").eq("event_id", id)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  let initialSessions: EventSessionRecord[] = [];
+  const initialSessionAttendance: SessionAttendanceRecord[] = [];
 
   if (!membersRes.error && membersRes.data) {
     availableMembers = membersRes.data as typeof availableMembers;
@@ -134,6 +151,9 @@ export default async function EventDetailPage({
   if (!roundMarksRes.error && roundMarksRes.data) {
     initialRoundMarks = roundMarksRes.data as RoundMarkRecord[];
   }
+  if (!sessionsRes.error && sessionsRes.data) {
+    initialSessions = sessionsRes.data as EventSessionRecord[];
+  }
 
   const canMarkAttendance =
     isSuperiorOrAbove(member.role) ||
@@ -154,6 +174,8 @@ export default async function EventDetailPage({
       availableMembers={availableMembers}
       initialRounds={initialRounds}
       initialRoundMarks={initialRoundMarks}
+      initialSessions={initialSessions}
+      initialSessionAttendance={initialSessionAttendance}
       initialCanMarkAttendance={canMarkAttendance}
     />
   );

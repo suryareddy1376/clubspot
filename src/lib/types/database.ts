@@ -112,6 +112,28 @@ export interface RoundMarkRecord {
   updated_at: string;
 }
 
+export interface EventSessionRecord {
+  id: string;
+  event_id: string;
+  name: string;
+  session_order: number;
+  session_date: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface SessionAttendanceRecord {
+  id: string;
+  session_id: string;
+  event_id: string;
+  registration_id: string;
+  attended: boolean;
+  marked_at: string | null;
+  marked_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AttendanceLogRecord {
   id: string;
   registration_id: string;

@@ -19,10 +19,12 @@ import type {
   EventMode,
   EventRecord,
   EventRoundRecord,
+  EventSessionRecord,
   EventStatus,
   EventVolunteerViewItem,
   MemberRecord,
   RoundMarkRecord,
+  SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
@@ -44,6 +46,7 @@ import { EventMarksPanel } from "./EventMarksPanel";
 import { EventDashboardPanel } from "./EventDashboardPanel";
 import { EventVolunteersPanel } from "./EventVolunteersPanel";
 import { EventTeamsPanel } from "./EventTeamsPanel";
+import { SessionAttendancePanel } from "./SessionAttendancePanel";
 
 type TabId =
   | "attendance"
@@ -76,6 +79,8 @@ export function EventWorkspaceClient({
   availableMembers = [],
   initialRounds = [],
   initialRoundMarks = [],
+  initialSessions = [],
+  initialSessionAttendance = [],
   initialCanMarkAttendance = false,
 }: {
   initialEvent: EventRecord;
@@ -92,10 +97,13 @@ export function EventWorkspaceClient({
   >[];
   initialRounds?: EventRoundRecord[];
   initialRoundMarks?: RoundMarkRecord[];
+  initialSessions?: EventSessionRecord[];
+  initialSessionAttendance?: SessionAttendanceRecord[];
   initialCanMarkAttendance?: boolean;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabId>("attendance");
+  const [activeSessionId, setActiveSessionId] = React.useState<string>("overall");
   const [event, setEvent] = React.useState(initialEvent);
   const [roster, setRoster] = React.useState(initialRoster);
   const [logs, setLogs] = React.useState(initialLogs);
@@ -463,14 +471,28 @@ export function EventWorkspaceClient({
               message="View-only attendance: ask a superior to assign you as a volunteer with attendance permission for this event."
             />
           ) : null}
-          <AttendancePanel
+          <SessionAttendancePanel
             eventId={event.id}
-            currentMember={currentMember}
+            isTeamEvent={isTeamEvent}
+            isSuperior={isSuperior}
+            canMarkAttendance={canMarkAttendance}
             roster={roster}
-            logs={logs}
-            onRefresh={refreshEvent}
-            onAttendancePatch={patchAttendance}
+            initialSessions={initialSessions}
+            initialSessionAttendance={initialSessionAttendance}
+            activeSessionId={activeSessionId}
+            onActiveSessionChange={setActiveSessionId}
+            onOverallBulkMarked={refreshEvent}
           />
+          {activeSessionId === "overall" ? (
+            <AttendancePanel
+              eventId={event.id}
+              currentMember={currentMember}
+              roster={roster}
+              logs={logs}
+              onRefresh={refreshEvent}
+              onAttendancePatch={patchAttendance}
+            />
+          ) : null}
         </div>
       ) : null}
 

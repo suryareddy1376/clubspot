@@ -131,6 +131,28 @@ export const eventRoundCreateSchema = z.object({
     .max(10000, "Max marks cannot exceed 10,000"),
 });
 
+export const eventSessionCreateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Session name is required")
+    .max(100, "Session name must be 100 characters or fewer"),
+  session_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format")
+    .optional()
+    .or(z.literal("")),
+});
+
+export const sessionAttendanceBodySchema = z.object({
+  session_id: z.string().uuid("Invalid session ID."),
+  registration_ids: z
+    .array(z.string().uuid("Each registration ID must be a valid UUID."))
+    .min(1, "Provide at least one participant.")
+    .max(500),
+  attended: z.boolean(),
+});
+
 export const roundMarksSaveSchema = z.union([
   z.object({
     round_id: z.string().uuid("Invalid round ID."),

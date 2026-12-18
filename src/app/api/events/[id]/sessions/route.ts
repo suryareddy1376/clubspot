@@ -1,0 +1,131 @@
+import { z } from "zod";
+import { requireApiAuth } from "@/lib/auth/session";
+import { eventSessionCreateSchema } from "@/lib/validation/schemas";
+import { apiError, apiOk } from "@/lib/utils/api-response";
+import { logActivity } from "@/lib/audit/log-activity";
+import type { EventSessionRecord } from "@/lib/types/database";
+
+const uuidSchema = z.string().uuid();
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("member");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const { data, error } = await auth.supabase
+    .from("event_sessions")
+    .select("*")
+    .eq("event_id", id)
+    .order("session_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) return apiError(error.message, 500);
+  return apiOk({ sessions: (data ?? []) as EventSessionRecord[] });
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Invalid JSON request body.", 400);
+  }
+
+  const parsed = eventSessionCreateSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid session details.",
+      400
+    );
+  }
+
+  const { data: existing } = await auth.supabase
+    .from("event_sessions")
+    .select("session_order")
+    .eq("event_id", id)
+    .order("session_order", { ascending: false })
+    .limit(1);
+
+  const nextOrder =
+    existing && existing.length > 0
+      ? Number((existing[0] as { session_order: number }).session_order) + 1
+      : 1;
+
+  const { data, error } = await auth.supabase
+    .from("event_sessions")
+    .insert({
+      event_id: id,
+      name: parsed.data.name,
+      session_date: parsed.data.session_date || null,
+      session_order: nextOrder,
+      created_by: auth.member.id,
+    })
+    .select("*")
+    .single<EventSessionRecord>();
+
+  if (error || !data) {
+    return apiError(error?.message ?? "Could not create session.", 400);
+  }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.updated",
+    targetType: "event",
+    targetId: id,
+    targetLabel: data.name,
+    metadata: { session_id: data.id, session_date: data.session_date },
+  });
+
+  return apiOk({ session: data }, 201);
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get("session_id") ?? "";
+  if (!uuidSchema.safeParse(sessionId).success) {
+    return apiError("Invalid session_id query parameter.", 400);
+  }
+
+  const { data, error } = await auth.supabase
+    .from("event_sessions")
+    .delete()
+    .eq("event_id", id)
+    .eq("id", sessionId)
+    .select("id, name")
+    .maybeSingle<Pick<EventSessionRecord, "id" | "name">>();
+
+  if (error) return apiError(error.message, 400);
+  if (!data) return apiError("Session not found.", 404);
+
+  return apiOk({ deletedId: data.id });
+}

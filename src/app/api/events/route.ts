@@ -1,6 +1,6 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { listEventsWithCounts } from "@/lib/data/club-queries";
-import { eventSchema } from "@/lib/validation/schemas";
+import { eventSchema, normalizeEventTeamConfig } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -39,10 +39,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const teamConfig = normalizeEventTeamConfig(parsed.data);
+  if (!teamConfig.ok) {
+    return apiError(teamConfig.error, 400);
+  }
+
   const { data, error } = await auth.supabase
     .from("events")
     .insert({
       ...parsed.data,
+      event_mode: teamConfig.event_mode,
+      team_size_min: teamConfig.team_size_min,
+      team_size_max: teamConfig.team_size_max,
       created_by: auth.member.id,
     })
     .select("*")

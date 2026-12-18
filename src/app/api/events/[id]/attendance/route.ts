@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -55,6 +56,25 @@ export async function POST(
       parsed.error.issues[0]?.message ?? "Invalid attendance request.",
       400
     );
+  }
+
+  if (!isSuperiorOrAbove(auth.member.role)) {
+    const { data: volunteerRow, error: volunteerError } = await auth.supabase
+      .from("event_volunteers")
+      .select("can_mark_attendance")
+      .eq("event_id", eventId)
+      .eq("member_id", auth.member.id)
+      .maybeSingle<{ can_mark_attendance: boolean }>();
+
+    if (volunteerError) {
+      return apiError(volunteerError.message, 500);
+    }
+    if (!volunteerRow?.can_mark_attendance) {
+      return apiError(
+        "You do not have attendance permission for this event. Ask a superior to assign you as a volunteer.",
+        403
+      );
+    }
   }
 
   if (parsed.data.action === "toggle") {

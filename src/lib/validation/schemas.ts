@@ -82,6 +82,67 @@ export const eventSchema = z.object({
     .number()
     .positive("Default max marks must be greater than 0")
     .max(10000, "Default max marks cannot exceed 10,000"),
+  event_mode: z.enum(["individual", "team"]).default("individual"),
+  team_size_min: z.coerce.number().int().min(1).max(6).default(1),
+  team_size_max: z.coerce.number().int().min(1).max(6).default(1),
+});
+
+export function normalizeEventTeamConfig(input: {
+  event_mode?: "individual" | "team";
+  team_size_min?: number;
+  team_size_max?: number;
+}):
+  | { ok: true; event_mode: "individual" | "team"; team_size_min: number; team_size_max: number }
+  | { ok: false; error: string } {
+  const mode = input.event_mode ?? "individual";
+  if (mode === "individual") {
+    return { ok: true, event_mode: "individual", team_size_min: 1, team_size_max: 1 };
+  }
+  const min = input.team_size_min ?? 2;
+  const max = input.team_size_max ?? min;
+  if (min < 2 || max > 6 || min > max) {
+    return {
+      ok: false,
+      error: "Team size must be between 2 and 6, with minimum ≤ maximum.",
+    };
+  }
+  return { ok: true, event_mode: "team", team_size_min: min, team_size_max: max };
+}
+
+export const eventVolunteerAddSchema = z.object({
+  member_id: z.string().uuid("Select a valid club member."),
+  can_mark_attendance: z.boolean().default(true),
+});
+
+export const eventVolunteerUpdateSchema = z.object({
+  member_id: z.string().uuid("Invalid club member ID."),
+  can_mark_attendance: z.boolean(),
+});
+
+export const eventRoundCreateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Round name is required")
+    .max(100, "Round name must be 100 characters or fewer"),
+  max_marks: z.coerce
+    .number()
+    .positive("Max marks must be greater than 0")
+    .max(10000, "Max marks cannot exceed 10,000"),
+});
+
+export const roundMarksSaveSchema = z.object({
+  round_id: z.string().uuid("Invalid round ID."),
+  entries: z
+    .array(
+      z.object({
+        registration_id: z.string().uuid("Invalid registration ID."),
+        marks: z.coerce.number().min(0, "Marks cannot be negative"),
+        max_marks: z.coerce.number().positive("Max marks must be greater than 0"),
+        remarks: z.string().trim().max(500).default(""),
+      })
+    )
+    .min(1, "Provide at least one mark entry."),
 });
 
 export const memberCreateSchema = z.object({

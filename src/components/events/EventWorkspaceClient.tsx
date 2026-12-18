@@ -16,9 +16,13 @@ import {
 import type {
   ConfidentialFileRecord,
   EventMarkRow,
+  EventMode,
   EventRecord,
+  EventRoundRecord,
   EventStatus,
+  EventVolunteerViewItem,
   MemberRecord,
+  RoundMarkRecord,
 } from "@/lib/types/database";
 import { formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
@@ -38,8 +42,16 @@ import { AttendancePanel } from "./AttendancePanel";
 import { ImportParticipantsPanel } from "./ImportParticipantsPanel";
 import { EventMarksPanel } from "./EventMarksPanel";
 import { EventDashboardPanel } from "./EventDashboardPanel";
+import { EventVolunteersPanel } from "./EventVolunteersPanel";
 
-type TabId = "attendance" | "details" | "import" | "marks" | "dashboard" | "files";
+type TabId =
+  | "attendance"
+  | "volunteers"
+  | "details"
+  | "import"
+  | "marks"
+  | "dashboard"
+  | "files";
 
 const STATUS_BADGE: Record<
   EventStatus,
@@ -58,6 +70,11 @@ export function EventWorkspaceClient({
   currentMember,
   linkedFiles = [],
   vaultParticipantSheets = [],
+  initialVolunteers = [],
+  availableMembers = [],
+  initialRounds = [],
+  initialRoundMarks = [],
+  initialCanMarkAttendance = false,
 }: {
   initialEvent: EventRecord;
   initialRoster: EventMarkRow[];
@@ -66,6 +83,14 @@ export function EventWorkspaceClient({
   currentMember: MemberRecord;
   linkedFiles?: ConfidentialFileRecord[];
   vaultParticipantSheets?: ConfidentialFileRecord[];
+  initialVolunteers?: EventVolunteerViewItem[];
+  availableMembers?: Pick<
+    MemberRecord,
+    "id" | "full_name" | "email" | "role" | "department"
+  >[];
+  initialRounds?: EventRoundRecord[];
+  initialRoundMarks?: RoundMarkRecord[];
+  initialCanMarkAttendance?: boolean;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabId>("attendance");
@@ -73,6 +98,7 @@ export function EventWorkspaceClient({
   const [roster, setRoster] = React.useState(initialRoster);
   const [logs, setLogs] = React.useState(initialLogs);
   const [analytics, setAnalytics] = React.useState(initialAnalytics);
+  const [volunteers, setVolunteers] = React.useState(initialVolunteers);
 
   const [editName, setEditName] = React.useState(initialEvent.name);
   const [editDate, setEditDate] = React.useState(initialEvent.event_date);
@@ -83,6 +109,15 @@ export function EventWorkspaceClient({
   const [statusOverridden, setStatusOverridden] = React.useState(false);
   const [editMaxMarks, setEditMaxMarks] = React.useState(
     String(initialEvent.default_max_marks)
+  );
+  const [editMode, setEditMode] = React.useState<EventMode>(
+    initialEvent.event_mode ?? "individual"
+  );
+  const [editTeamMin, setEditTeamMin] = React.useState(
+    String(initialEvent.team_size_min >= 2 ? initialEvent.team_size_min : 2)
+  );
+  const [editTeamMax, setEditTeamMax] = React.useState(
+    String(initialEvent.team_size_max >= 2 ? initialEvent.team_size_max : 4)
   );
   const [editDesc, setEditDesc] = React.useState(initialEvent.description);
   const [savingDetails, setSavingDetails] = React.useState(false);
@@ -173,6 +208,9 @@ export function EventWorkspaceClient({
           venue: editVenue,
           status: editStatus,
           default_max_marks: Number(editMaxMarks),
+          event_mode: editMode,
+          team_size_min: editMode === "team" ? Number(editTeamMin) : 1,
+          team_size_max: editMode === "team" ? Number(editTeamMax) : 1,
           description: editDesc,
         }),
       });
@@ -303,9 +341,17 @@ export function EventWorkspaceClient({
     }
   }
 
+  const canMarkAttendance =
+    isSuperior ||
+    volunteers.some(
+      (v) => v.member_id === currentMember.id && v.can_mark_attendance
+    ) ||
+    (volunteers.length === 0 && initialCanMarkAttendance);
+
   const tabs: { id: TabId; label: string }[] = isSuperior
     ? [
         { id: "attendance", label: "Attendance" },
+        { id: "volunteers", label: "Volunteers" },
         { id: "import", label: "Import Excel" },
         { id: "marks", label: "Marks" },
         { id: "dashboard", label: "Dashboard" },
@@ -314,6 +360,7 @@ export function EventWorkspaceClient({
       ]
     : [
         { id: "attendance", label: "Attendance" },
+        { id: "volunteers", label: "Volunteers" },
         { id: "details", label: "Details" },
       ];
 
@@ -341,6 +388,11 @@ export function EventWorkspaceClient({
             ) : (
               <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
             )}
+            <Badge tone="neutral">
+              {event.event_mode === "team"
+                ? `Team (${event.team_size_min}–${event.team_size_max})`
+                : "Individual"}
+            </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-4 body-6 text-[var(--text-secondary)]">
             <span className="inline-flex items-center gap-1.5">
@@ -385,13 +437,31 @@ export function EventWorkspaceClient({
 
       {/* Active Panel */}
       {activeTab === "attendance" ? (
-        <AttendancePanel
+        <div className="space-y-4">
+          {!canMarkAttendance ? (
+            <InlineAlert
+              tone="warning"
+              message="View-only attendance: ask a superior to assign you as a volunteer with attendance permission for this event."
+            />
+          ) : null}
+          <AttendancePanel
+            eventId={event.id}
+            currentMember={currentMember}
+            roster={roster}
+            logs={logs}
+            onRefresh={refreshEvent}
+            onAttendancePatch={patchAttendance}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === "volunteers" ? (
+        <EventVolunteersPanel
           eventId={event.id}
-          currentMember={currentMember}
-          roster={roster}
-          logs={logs}
-          onRefresh={refreshEvent}
-          onAttendancePatch={patchAttendance}
+          isSuperior={isSuperior}
+          initialVolunteers={volunteers}
+          availableMembers={availableMembers}
+          onVolunteersChanged={setVolunteers}
         />
       ) : null}
 
@@ -408,6 +478,8 @@ export function EventWorkspaceClient({
           eventId={event.id}
           defaultMaxMarks={Number(event.default_max_marks)}
           roster={roster}
+          initialRounds={initialRounds}
+          initialRoundMarks={initialRoundMarks}
           onSaved={refreshEvent}
         />
       ) : null}
@@ -566,6 +638,46 @@ export function EventWorkspaceClient({
                     required
                   />
                 </FieldWrapper>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <FieldWrapper id="edit-ev-mode" label="Event format" required>
+                  <Select
+                    id="edit-ev-mode"
+                    value={editMode}
+                    onChange={(e) => setEditMode(e.target.value as EventMode)}
+                  >
+                    <option value="individual">Individual</option>
+                    <option value="team">Team based</option>
+                  </Select>
+                </FieldWrapper>
+
+                {editMode === "team" ? (
+                  <>
+                    <FieldWrapper id="edit-ev-team-min" label="Min team size (2–6)" required>
+                      <Input
+                        id="edit-ev-team-min"
+                        type="number"
+                        min={2}
+                        max={6}
+                        value={editTeamMin}
+                        onChange={(e) => setEditTeamMin(e.target.value)}
+                        required
+                      />
+                    </FieldWrapper>
+                    <FieldWrapper id="edit-ev-team-max" label="Max team size (2–6)" required>
+                      <Input
+                        id="edit-ev-team-max"
+                        type="number"
+                        min={2}
+                        max={6}
+                        value={editTeamMax}
+                        onChange={(e) => setEditTeamMax(e.target.value)}
+                        required
+                      />
+                    </FieldWrapper>
+                  </>
+                ) : null}
               </div>
 
               <FieldWrapper id="edit-ev-desc" label="Description">

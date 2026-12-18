@@ -103,6 +103,22 @@ describe("member attendance lookup", () => {
             })),
           };
         }
+        if (table === "event_volunteers") {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    event_id: "e2",
+                    member_id: "m1",
+                    can_mark_attendance: true,
+                  },
+                ],
+                error: null,
+              }),
+            })),
+          };
+        }
         return {
           select: vi.fn(() => ({
             in: vi.fn().mockResolvedValue({ data: logs, error: null }),
@@ -120,7 +136,7 @@ describe("member attendance lookup", () => {
           eventId: "e2",
           eventName: "Cloud Jam",
           eventDate: "2026-12-01",
-          roles: ["Marked attendance"],
+          roles: ["Marked attendance", "Attendance volunteer"],
         },
         {
           eventId: "e1",

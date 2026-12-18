@@ -2,6 +2,8 @@ export type MemberRole = "member" | "superior" | "super_admin";
 
 export type EventStatus = "upcoming" | "ongoing" | "completed";
 
+export type EventMode = "individual" | "team";
+
 export type AttendanceActionType =
   | "mark"
   | "undo"
@@ -52,6 +54,9 @@ export interface EventRecord {
   status: EventStatus;
   archived_at: string | null;
   default_max_marks: number;
+  event_mode: EventMode;
+  team_size_min: number;
+  team_size_max: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -62,9 +67,49 @@ export interface RegistrationRecord {
   participant_id: string;
   event_id: string;
   attended: boolean;
+  team_name: string;
   marked_at: string | null;
   marked_by: string | null;
   created_at: string;
+}
+
+export interface EventVolunteerRecord {
+  id: string;
+  event_id: string;
+  member_id: string;
+  can_mark_attendance: boolean;
+  added_by: string | null;
+  created_at: string;
+}
+
+export interface EventVolunteerViewItem extends EventVolunteerRecord {
+  member_name: string;
+  member_email: string;
+  member_role: MemberRole;
+  member_department: string;
+}
+
+export interface EventRoundRecord {
+  id: string;
+  event_id: string;
+  name: string;
+  round_order: number;
+  max_marks: number;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface RoundMarkRecord {
+  id: string;
+  round_id: string;
+  event_id: string;
+  registration_id: string;
+  marks: number;
+  max_marks: number;
+  remarks: string;
+  entered_by: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AttendanceLogRecord {
@@ -117,6 +162,7 @@ export interface EventRosterRow {
   email: string;
   phone: string;
   attended: boolean;
+  team_name?: string;
   marked_at: string | null;
   marked_by: string | null;
   marked_by_name: string | null;

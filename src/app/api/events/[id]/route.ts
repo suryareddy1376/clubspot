@@ -90,9 +90,33 @@ export async function PATCH(
     );
   }
 
+  const updatePayload = { ...parsed.data };
+  if (
+    updatePayload.event_mode !== undefined ||
+    updatePayload.team_size_min !== undefined ||
+    updatePayload.team_size_max !== undefined
+  ) {
+    const mode = updatePayload.event_mode ?? "individual";
+    if (mode === "individual") {
+      updatePayload.team_size_min = 1;
+      updatePayload.team_size_max = 1;
+    } else {
+      const min = updatePayload.team_size_min ?? 2;
+      const max = updatePayload.team_size_max ?? min;
+      if (min < 2 || max > 6 || min > max) {
+        return apiError(
+          "Team size must be between 2 and 6, with minimum ≤ maximum.",
+          400
+        );
+      }
+      updatePayload.team_size_min = min;
+      updatePayload.team_size_max = max;
+    }
+  }
+
   const { data, error } = await auth.supabase
     .from("events")
-    .update(parsed.data)
+    .update(updatePayload)
     .eq("id", id)
     .select("*")
     .maybeSingle<EventRecord>();

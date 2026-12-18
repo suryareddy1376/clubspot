@@ -75,6 +75,9 @@ export function EventsListClient({
   );
   const [statusOverridden, setStatusOverridden] = React.useState(false);
   const [defaultMaxMarks, setDefaultMaxMarks] = React.useState("100");
+  const [eventMode, setEventMode] = React.useState<"individual" | "team">("individual");
+  const [teamSizeMin, setTeamSizeMin] = React.useState("2");
+  const [teamSizeMax, setTeamSizeMax] = React.useState("4");
   const [participantSheet, setParticipantSheet] = React.useState<File | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -115,6 +118,9 @@ export function EventsListClient({
           description,
           status,
           default_max_marks: Number(defaultMaxMarks),
+          event_mode: eventMode,
+          team_size_min: eventMode === "team" ? Number(teamSizeMin) : 1,
+          team_size_max: eventMode === "team" ? Number(teamSizeMax) : 1,
         }),
       });
 
@@ -535,6 +541,48 @@ export function EventsListClient({
                     required
                   />
                 </FieldWrapper>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <FieldWrapper id="ev-mode" label="Event format" required>
+                  <Select
+                    id="ev-mode"
+                    value={eventMode}
+                    onChange={(e) =>
+                      setEventMode(e.target.value as "individual" | "team")
+                    }
+                  >
+                    <option value="individual">Individual</option>
+                    <option value="team">Team based</option>
+                  </Select>
+                </FieldWrapper>
+
+                {eventMode === "team" ? (
+                  <>
+                    <FieldWrapper id="ev-team-min" label="Min size (2–6)" required>
+                      <Input
+                        id="ev-team-min"
+                        type="number"
+                        min={2}
+                        max={6}
+                        value={teamSizeMin}
+                        onChange={(e) => setTeamSizeMin(e.target.value)}
+                        required
+                      />
+                    </FieldWrapper>
+                    <FieldWrapper id="ev-team-max" label="Max size (2–6)" required>
+                      <Input
+                        id="ev-team-max"
+                        type="number"
+                        min={2}
+                        max={6}
+                        value={teamSizeMax}
+                        onChange={(e) => setTeamSizeMax(e.target.value)}
+                        required
+                      />
+                    </FieldWrapper>
+                  </>
+                ) : null}
               </div>
 
               <FieldWrapper id="ev-desc" label="Description">

@@ -697,17 +697,24 @@ export async function getMemberVolunteeringStatsMap(
     });
   }
 
-  const [{ data: eventsData, error: eventsError }, { data: logsData, error: logsError }] =
-    await Promise.all([
-      supabase
-        .from("events")
-        .select("id, name, event_date, created_by")
-        .is("archived_at", null),
-      supabase
-        .from("attendance_log")
-        .select("event_id, changed_by")
-        .in("changed_by", uniqueIds),
-    ]);
+  const [
+    { data: eventsData, error: eventsError },
+    { data: logsData, error: logsError },
+    volunteersRes,
+  ] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, name, event_date, created_by")
+      .is("archived_at", null),
+    supabase
+      .from("attendance_log")
+      .select("event_id, changed_by")
+      .in("changed_by", uniqueIds),
+    supabase
+      .from("event_volunteers")
+      .select("event_id, member_id, can_mark_attendance")
+      .in("member_id", uniqueIds),
+  ]);
 
   if (eventsError) throw new Error(eventsError.message);
   if (logsError) throw new Error(logsError.message);
@@ -750,6 +757,20 @@ export async function getMemberVolunteeringStatsMap(
     changed_by: string | null;
   }[]) {
     addRole(log.changed_by, log.event_id, "Marked attendance");
+  }
+
+  if (volunteersRes && !volunteersRes.error && volunteersRes.data) {
+    for (const v of volunteersRes.data as {
+      event_id: string;
+      member_id: string;
+      can_mark_attendance: boolean;
+    }[]) {
+      addRole(
+        v.member_id,
+        v.event_id,
+        v.can_mark_attendance ? "Attendance volunteer" : "Volunteer"
+      );
+    }
   }
 
   for (const [memberId, byEvent] of memberEvents.entries()) {

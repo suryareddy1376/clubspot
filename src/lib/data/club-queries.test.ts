@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   extractRegNoFromEmail,
   getMemberAttendanceStatsMap,
+  getMemberVolunteeringStatsMap,
 } from "./club-queries";
 
 describe("member attendance lookup", () => {
@@ -70,6 +71,69 @@ describe("member attendance lookup", () => {
       registeredCount: 0,
       attendedCount: 0,
       history: [],
+    });
+  });
+
+  it("computes volunteered events for club members from created events and attendance logs", async () => {
+    const events = [
+      {
+        id: "e1",
+        name: "AI Bootcamp",
+        event_date: "2026-11-10",
+        created_by: "m1",
+      },
+      {
+        id: "e2",
+        name: "Cloud Jam",
+        event_date: "2026-12-01",
+        created_by: "m2",
+      },
+    ];
+    const logs = [
+      { event_id: "e1", changed_by: "m1" },
+      { event_id: "e2", changed_by: "m1" },
+    ];
+
+    const supabase = {
+      from: vi.fn((table: string) => {
+        if (table === "events") {
+          return {
+            select: vi.fn(() => ({
+              is: vi.fn().mockResolvedValue({ data: events, error: null }),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn().mockResolvedValue({ data: logs, error: null }),
+          })),
+        };
+      }),
+    } as unknown as SupabaseClient;
+
+    const volunteering = await getMemberVolunteeringStatsMap(supabase, ["m1", "m3"]);
+    expect(volunteering.get("m1")).toEqual({
+      memberId: "m1",
+      volunteeredCount: 2,
+      events: [
+        {
+          eventId: "e2",
+          eventName: "Cloud Jam",
+          eventDate: "2026-12-01",
+          roles: ["Marked attendance"],
+        },
+        {
+          eventId: "e1",
+          eventName: "AI Bootcamp",
+          eventDate: "2026-11-10",
+          roles: ["Created event", "Marked attendance"],
+        },
+      ],
+    });
+    expect(volunteering.get("m3")).toEqual({
+      memberId: "m3",
+      volunteeredCount: 0,
+      events: [],
     });
   });
 });

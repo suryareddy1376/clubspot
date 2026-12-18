@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getMemberAttendanceStatsMap } from "@/lib/data/club-queries";
+import { getMemberVolunteeringStatsMap } from "@/lib/data/club-queries";
 import { formatDisplayDate } from "@/lib/utils/format";
 import type { MemberRecord } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
@@ -65,8 +65,8 @@ export default async function MemberProfileViewPage({
   }
 
   const displayName = profile.full_name.trim() || profile.email;
-  const statsMap = await getMemberAttendanceStatsMap(supabase, [profile.email]);
-  const attendance = statsMap.get(profile.email.trim().toLowerCase()) ?? null;
+  const volunteeringMap = await getMemberVolunteeringStatsMap(supabase, [profile.id]);
+  const volunteering = volunteeringMap.get(profile.id) ?? null;
 
   return (
     <div className="av-enter max-w-3xl space-y-6">
@@ -175,24 +175,24 @@ export default async function MemberProfileViewPage({
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="title-4 text-[var(--text-primary)]">
-            Event Attendance History
+            Events Volunteered
           </h2>
-          <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
-            Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+          <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+            Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
           </Badge>
         </div>
 
-        {!attendance || attendance.history.length === 0 ? (
+        {!volunteering || volunteering.events.length === 0 ? (
           <p className="body-6 text-[var(--text-muted)]">
-            No linked event registrations found for {profile.email}.
+            No volunteered events recorded yet.
           </p>
         ) : (
           <div className="space-y-2">
-            {attendance.history.map((item) => (
+            {volunteering.events.map((item) => (
               <Link
                 key={item.eventId}
                 href={`/events/${item.eventId}`}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] hover:border-[var(--border-strong)] club-transition"
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] hover:border-[var(--border-strong)] club-transition"
               >
                 <div className="min-w-0">
                   <p className="body-5 text-[var(--text-primary)] truncate">
@@ -202,9 +202,13 @@ export default async function MemberProfileViewPage({
                     {formatDisplayDate(item.eventDate)}
                   </p>
                 </div>
-                <Badge tone={item.attended ? "success" : "neutral"}>
-                  {item.attended ? "Present" : "Registered"}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {item.roles.map((roleLabel) => (
+                    <Badge key={roleLabel} tone="accent">
+                      {roleLabel}
+                    </Badge>
+                  ))}
+                </div>
               </Link>
             ))}
           </div>

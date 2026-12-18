@@ -62,7 +62,7 @@ describe("directory search inputs", () => {
   it("disables browser autofill on the member directory search", () => {
     render(
       <MembersDirectoryClient
-        entries={[{ member, attendance: null }]}
+        entries={[{ member, volunteering: null }]}
         currentMemberId={member.id}
       />
     );

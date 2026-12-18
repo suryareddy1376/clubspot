@@ -9,7 +9,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react";
 import type { MemberRecord, MemberRole } from "@/lib/types/database";
-import type { MemberAttendanceStats } from "@/lib/data/club-queries";
+import type { MemberVolunteeringStats } from "@/lib/data/club-queries";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -18,7 +18,7 @@ import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 export interface MemberDirectoryEntry {
   member: MemberRecord;
-  attendance: MemberAttendanceStats | null;
+  volunteering?: MemberVolunteeringStats | null;
 }
 
 export function MembersDirectoryClient({
@@ -125,7 +125,7 @@ export function MembersDirectoryClient({
         />
       ) : (
         <div className="grid grid-cols-1 auto-rows-fr gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map(({ member: m, attendance }) => {
+          {filtered.map(({ member: m, volunteering }) => {
             const displayName = m.full_name.trim() || m.email;
             const isSelf = m.id === currentMemberId;
 
@@ -169,8 +169,8 @@ export function MembersDirectoryClient({
                   </div>
 
                   <div className="flex min-h-[26px] items-center gap-2">
-                    <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
-                      Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+                    <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+                      Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
                     </Badge>
                   </div>
 

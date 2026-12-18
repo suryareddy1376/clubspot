@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireActiveMember } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  getMemberAttendanceStatsMap,
+  getMemberVolunteeringStatsMap,
   listClubMembers,
 } from "@/lib/data/club-queries";
 import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
@@ -19,14 +19,14 @@ export default async function MembersDirectoryPage() {
     currentMember.role,
     currentMember.id
   );
-  const statsMap = await getMemberAttendanceStatsMap(
+  const volunteeringMap = await getMemberVolunteeringStatsMap(
     supabase,
-    members.map((m) => m.email)
+    members.map((m) => m.id)
   );
 
   const entries = members.map((member) => ({
     member,
-    attendance: statsMap.get(member.email.trim().toLowerCase()) ?? null,
+    volunteering: volunteeringMap.get(member.id) ?? null,
   }));
 
   return (
@@ -38,7 +38,7 @@ export default async function MembersDirectoryPage() {
             Club Members
           </h1>
           <p className="body-6 text-[var(--text-secondary)]">
-            View member roles, departments, skills, and event attendance across the club.
+            View member roles, departments, skills, and events volunteered across the club.
           </p>
         </div>
 

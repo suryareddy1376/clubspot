@@ -10,7 +10,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { MemberRecord } from "@/lib/types/database";
-import type { MemberAttendanceStats } from "@/lib/data/club-queries";
+import type { MemberVolunteeringStats } from "@/lib/data/club-queries";
 import {
   MAX_PROFILE_PHOTO_BYTES,
   memberProfileUpdateSchema,
@@ -29,10 +29,10 @@ import { formatDisplayDate } from "@/lib/utils/format";
 
 export function ProfileEditorClient({
   initialMember,
-  attendance = null,
+  volunteering = null,
 }: {
   initialMember: MemberRecord;
-  attendance?: MemberAttendanceStats | null;
+  volunteering?: MemberVolunteeringStats | null;
 }) {
   const [member, setMember] = React.useState(initialMember);
   const [fullName, setFullName] = React.useState(initialMember.full_name);
@@ -246,8 +246,8 @@ export function ProfileEditorClient({
                       ? "Superior"
                       : "Member"}
                 </Badge>
-                <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
-                  Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} event(s)
+                <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+                  Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
                 </Badge>
               </div>
               <p className="body-6 text-[var(--text-secondary)]">
@@ -437,24 +437,24 @@ export function ProfileEditorClient({
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="title-4 text-[var(--text-primary)]">
-            Event Attendance History
+            Events Volunteered
           </h2>
-          <Badge tone={attendance?.attendedCount ? "success" : "neutral"}>
-            Attended {attendance?.attendedCount ?? 0} of {attendance?.registeredCount ?? 0} registered event(s)
+          <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+            Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
           </Badge>
         </div>
 
-        {!attendance || attendance.history.length === 0 ? (
+        {!volunteering || volunteering.events.length === 0 ? (
           <p className="body-6 text-[var(--text-muted)]">
-            No linked event registrations found for {member.email}.
+            No volunteered events recorded yet.
           </p>
         ) : (
           <div className="space-y-2">
-            {attendance.history.map((item) => (
+            {volunteering.events.map((item) => (
               <Link
                 key={item.eventId}
                 href={`/events/${item.eventId}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 hover:border-[var(--border-strong)] club-transition"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 hover:border-[var(--border-strong)] club-transition"
               >
                 <div className="min-w-0">
                   <p className="body-5 truncate text-[var(--text-primary)]">
@@ -464,9 +464,13 @@ export function ProfileEditorClient({
                     {formatDisplayDate(item.eventDate)}
                   </p>
                 </div>
-                <Badge tone={item.attended ? "success" : "neutral"}>
-                  {item.attended ? "Present" : "Registered"}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {item.roles.map((roleLabel) => (
+                    <Badge key={roleLabel} tone="accent">
+                      {roleLabel}
+                    </Badge>
+                  ))}
+                </div>
               </Link>
             ))}
           </div>

@@ -666,3 +666,111 @@ export async function getMemberAttendanceStatsMap(
 
   return result;
 }
+
+export interface MemberVolunteeredEventItem {
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  roles: string[];
+}
+
+export interface MemberVolunteeringStats {
+  memberId: string;
+  volunteeredCount: number;
+  events: MemberVolunteeredEventItem[];
+}
+
+/** Computes which events each club member has volunteered in (created or marked attendance). */
+export async function getMemberVolunteeringStatsMap(
+  supabase: SupabaseClient,
+  memberIds: string[]
+): Promise<Map<string, MemberVolunteeringStats>> {
+  const result = new Map<string, MemberVolunteeringStats>();
+  const uniqueIds = Array.from(new Set(memberIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return result;
+
+  for (const memberId of uniqueIds) {
+    result.set(memberId, {
+      memberId,
+      volunteeredCount: 0,
+      events: [],
+    });
+  }
+
+  const [{ data: eventsData, error: eventsError }, { data: logsData, error: logsError }] =
+    await Promise.all([
+      supabase
+        .from("events")
+        .select("id, name, event_date, created_by")
+        .is("archived_at", null),
+      supabase
+        .from("attendance_log")
+        .select("event_id, changed_by")
+        .in("changed_by", uniqueIds),
+    ]);
+
+  if (eventsError) throw new Error(eventsError.message);
+  if (logsError) throw new Error(logsError.message);
+
+  const eventMap = new Map<
+    string,
+    { id: string; name: string; event_date: string; created_by: string | null }
+  >();
+  for (const ev of (eventsData ?? []) as {
+    id: string;
+    name: string;
+    event_date: string;
+    created_by: string | null;
+  }[]) {
+    eventMap.set(ev.id, ev);
+  }
+
+  const memberEvents = new Map<string, Map<string, Set<string>>>();
+  const addRole = (memberId: string | null, eventId: string, roleLabel: string) => {
+    if (!memberId || !result.has(memberId) || !eventMap.has(eventId)) return;
+    let byEvent = memberEvents.get(memberId);
+    if (!byEvent) {
+      byEvent = new Map();
+      memberEvents.set(memberId, byEvent);
+    }
+    let roles = byEvent.get(eventId);
+    if (!roles) {
+      roles = new Set();
+      byEvent.set(eventId, roles);
+    }
+    roles.add(roleLabel);
+  };
+
+  for (const ev of eventMap.values()) {
+    addRole(ev.created_by, ev.id, "Created event");
+  }
+
+  for (const log of (logsData ?? []) as {
+    event_id: string;
+    changed_by: string | null;
+  }[]) {
+    addRole(log.changed_by, log.event_id, "Marked attendance");
+  }
+
+  for (const [memberId, byEvent] of memberEvents.entries()) {
+    const items: MemberVolunteeredEventItem[] = [];
+    for (const [eventId, roles] of byEvent.entries()) {
+      const ev = eventMap.get(eventId);
+      if (!ev) continue;
+      items.push({
+        eventId: ev.id,
+        eventName: ev.name,
+        eventDate: ev.event_date,
+        roles: Array.from(roles),
+      });
+    }
+    items.sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+    result.set(memberId, {
+      memberId,
+      volunteeredCount: items.length,
+      events: items,
+    });
+  }
+
+  return result;
+}

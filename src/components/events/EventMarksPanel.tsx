@@ -5,6 +5,7 @@ import {
   Check,
   DownloadSimple,
   FileXls,
+  FloppyDisk,
   MagnifyingGlass,
   Plus,
   Trash,
@@ -36,6 +37,12 @@ type SortMode =
   | "reg_asc"
   | "reg_desc";
 
+type ViewMode = "all_rounds" | "base" | string; // string = round.id
+
+function cellKey(regId: string, roundId: string): string {
+  return `${regId}::${roundId}`;
+}
+
 export function EventMarksPanel({
   eventId,
   defaultMaxMarks,
@@ -51,24 +58,48 @@ export function EventMarksPanel({
   initialRoundMarks?: RoundMarkRecord[];
   onSaved: () => Promise<void>;
 }) {
-  const presentRoster = React.useMemo(
-    () => roster.filter((r) => r.attended),
-    [roster]
-  );
-
   const [rounds, setRounds] = React.useState<EventRoundRecord[]>(initialRounds);
   const [roundMarks, setRoundMarks] =
     React.useState<RoundMarkRecord[]>(initialRoundMarks);
-  const [activeRoundId, setActiveRoundId] = React.useState<string>("base");
+
+  // Sync if parent server props update
+  React.useEffect(() => {
+    setRounds(initialRounds);
+  }, [initialRounds]);
+
+  React.useEffect(() => {
+    setRoundMarks(initialRoundMarks);
+  }, [initialRoundMarks]);
+
+  const [viewMode, setViewMode] = React.useState<ViewMode>(
+    initialRounds.length > 0 ? "all_rounds" : "base"
+  );
+  const [presenceFilter, setPresenceFilter] = React.useState<"present" | "all">(
+    "present"
+  );
+
   const [newRoundName, setNewRoundName] = React.useState("");
   const [newRoundMax, setNewRoundMax] = React.useState(String(defaultMaxMarks));
   const [creatingRound, setCreatingRound] = React.useState(false);
 
   const [query, setQuery] = React.useState("");
   const [deptFilter, setDeptFilter] = React.useState("all");
-  const [sortMode, setSortMode] = React.useState<SortMode>("reg_asc");
+  const [sortMode, setSortMode] = React.useState<SortMode>(
+    initialRounds.length > 0 ? "marks_desc" : "reg_asc"
+  );
+
+  // Base marks drafts (keyed by registration_id)
   const [drafts, setDrafts] = React.useState<Record<string, MarksDraft>>({});
+  // Matrix drafts (keyed by `${regId}::${roundId}` -> string marks value)
+  const [matrixDrafts, setMatrixDrafts] = React.useState<Record<string, string>>(
+    {}
+  );
+  const [dirtyCells, setDirtyCells] = React.useState<Set<string>>(
+    () => new Set()
+  );
+
   const [savingId, setSavingId] = React.useState<string | null>(null);
+  const [savingAll, setSavingAll] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -82,49 +113,75 @@ export function EventMarksPanel({
     maxMarksWarnings: string[];
   } | null>(null);
 
+  const isMatrixView = viewMode === "all_rounds" && rounds.length > 0;
   const activeRound = React.useMemo(
     () =>
-      activeRoundId === "base"
+      viewMode === "base" || viewMode === "all_rounds"
         ? null
-        : rounds.find((r) => r.id === activeRoundId) ?? null,
-    [activeRoundId, rounds]
+        : rounds.find((r) => r.id === viewMode) ?? null,
+    [viewMode, rounds]
   );
 
-  const roundMarksByReg = React.useMemo(() => {
+  const visibleBaseRoster = React.useMemo(() => {
+    if (viewMode === "base") {
+      return roster.filter((r) => r.attended);
+    }
+    return presenceFilter === "present"
+      ? roster.filter((r) => r.attended)
+      : roster;
+  }, [roster, viewMode, presenceFilter]);
+
+  const roundMarksLookup = React.useMemo(() => {
     const map = new Map<string, RoundMarkRecord>();
-    if (!activeRound) return map;
     for (const rm of roundMarks) {
-      if (rm.round_id === activeRound.id) {
-        map.set(rm.registration_id, rm);
-      }
+      map.set(cellKey(rm.registration_id, rm.round_id), rm);
     }
     return map;
-  }, [activeRound, roundMarks]);
+  }, [roundMarks]);
 
   const totalRoundMarksByReg = React.useMemo(() => {
-    const map = new Map<string, { marks: number; maxMarks: number }>();
+    const map = new Map<string, { marks: number; maxMarks: number; count: number }>();
     for (const rm of roundMarks) {
-      const current = map.get(rm.registration_id) ?? { marks: 0, maxMarks: 0 };
+      const current = map.get(rm.registration_id) ?? {
+        marks: 0,
+        maxMarks: 0,
+        count: 0,
+      };
       current.marks += Number(rm.marks);
       current.maxMarks += Number(rm.max_marks);
+      current.count += 1;
       map.set(rm.registration_id, current);
     }
     return map;
   }, [roundMarks]);
 
-  const departments = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const r of presentRoster) {
-      if (r.department.trim()) set.add(r.department.trim());
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [presentRoster]);
+  // Keep matrixDrafts initialized from saved roundMarks (preserving unsaved dirty edits)
+  React.useEffect(() => {
+    setMatrixDrafts((prev) => {
+      const next: Record<string, string> = {};
+      for (const row of roster) {
+        for (const r of rounds) {
+          const key = cellKey(row.registration_id, r.id);
+          if (dirtyCells.has(key) && prev[key] !== undefined) {
+            next[key] = prev[key];
+          } else {
+            const saved = roundMarksLookup.get(key);
+            next[key] = saved ? String(saved.marks) : "";
+          }
+        }
+      }
+      return next;
+    });
+  }, [roster, rounds, roundMarksLookup, dirtyCells]);
 
+  // Keep single-round / base drafts synced
   React.useEffect(() => {
     const initial: Record<string, MarksDraft> = {};
-    for (const row of presentRoster) {
+    for (const row of visibleBaseRoster) {
       if (activeRound) {
-        const existing = roundMarksByReg.get(row.registration_id);
+        const existing = roundMarksLookup.get(
+          cellKey(row.registration_id, activeRound.id)
+        );
         initial[row.registration_id] = {
           marks: existing ? String(existing.marks) : "",
           maxMarks: String(existing?.max_marks ?? activeRound.max_marks),
@@ -139,11 +196,19 @@ export function EventMarksPanel({
       }
     }
     setDrafts(initial);
-  }, [presentRoster, defaultMaxMarks, activeRound, roundMarksByReg]);
+  }, [visibleBaseRoster, defaultMaxMarks, activeRound, roundMarksLookup]);
+
+  const departments = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of visibleBaseRoster) {
+      if (r.department.trim()) set.add(r.department.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [visibleBaseRoster]);
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = presentRoster.filter((r) => {
+    const list = visibleBaseRoster.filter((r) => {
       if (deptFilter !== "all" && r.department.trim() !== deptFilter) {
         return false;
       }
@@ -157,7 +222,9 @@ export function EventMarksPanel({
 
     const getScore = (row: EventMarkRow): number => {
       if (activeRound) {
-        const rm = roundMarksByReg.get(row.registration_id);
+        const rm = roundMarksLookup.get(
+          cellKey(row.registration_id, activeRound.id)
+        );
         return rm ? Number(rm.marks) : -1;
       }
       if (rounds.length > 0) {
@@ -185,15 +252,217 @@ export function EventMarksPanel({
       }
     });
   }, [
-    presentRoster,
+    visibleBaseRoster,
     query,
     deptFilter,
     sortMode,
     activeRound,
-    roundMarksByReg,
+    roundMarksLookup,
     rounds.length,
     totalRoundMarksByReg,
   ]);
+
+  function updateMatrixCell(regId: string, roundId: string, value: string) {
+    const key = cellKey(regId, roundId);
+    setMatrixDrafts((prev) => ({ ...prev, [key]: value }));
+    setDirtyCells((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }
+
+  function mergeSavedRoundMarks(saved: RoundMarkRecord[], savedKeys: string[]) {
+    setRoundMarks((prev) => {
+      const savedKeySet = new Set(
+        saved.map((rm) => cellKey(rm.registration_id, rm.round_id))
+      );
+      return [
+        ...prev.filter(
+          (rm) => !savedKeySet.has(cellKey(rm.registration_id, rm.round_id))
+        ),
+        ...saved,
+      ];
+    });
+    setDirtyCells((prev) => {
+      const next = new Set(prev);
+      for (const k of savedKeys) next.delete(k);
+      return next;
+    });
+  }
+
+  async function handleSaveMatrixRow(row: EventMarkRow) {
+    setFeedback(null);
+    const entries: {
+      round_id: string;
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+    }[] = [];
+    const savedKeys: string[] = [];
+
+    for (const r of rounds) {
+      const key = cellKey(row.registration_id, r.id);
+      const raw = (matrixDrafts[key] ?? "").trim();
+      if (raw === "") continue;
+      const num = Number(raw);
+      const maxVal = Number(r.max_marks);
+      if (!Number.isFinite(num) || num < 0) {
+        setFeedback({
+          tone: "danger",
+          message: `Enter a valid non-negative score for ${r.name} (${row.full_name}).`,
+        });
+        return;
+      }
+      if (num > maxVal) {
+        setFeedback({
+          tone: "danger",
+          message: `${r.name} marks (${num}) exceed max marks (${maxVal}) for ${row.full_name}.`,
+        });
+        return;
+      }
+      const existing = roundMarksLookup.get(key);
+      entries.push({
+        round_id: r.id,
+        registration_id: row.registration_id,
+        marks: num,
+        max_marks: maxVal,
+        remarks: existing?.remarks ?? "",
+      });
+      savedKeys.push(key);
+    }
+
+    if (entries.length === 0) {
+      setFeedback({
+        tone: "danger",
+        message: `Enter at least one round score for ${row.full_name} before saving.`,
+      });
+      return;
+    }
+
+    setSavingId(row.registration_id);
+    try {
+      const response = await fetch(`/api/events/${eventId}/rounds/marks`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        marks?: RoundMarkRecord[];
+      };
+      if (!response.ok || !payload.marks) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not save round marks.",
+        });
+        return;
+      }
+      mergeSavedRoundMarks(payload.marks, savedKeys);
+      setFeedback({
+        tone: "success",
+        message: `Saved ${entries.length} round score(s) for ${row.full_name}.`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving round marks.",
+      });
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function handleSaveAllMatrix() {
+    setFeedback(null);
+    const roundMap = new Map(rounds.map((r) => [r.id, r]));
+    const regMap = new Map(roster.map((r) => [r.registration_id, r]));
+    const entries: {
+      round_id: string;
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+    }[] = [];
+    const savedKeys: string[] = [];
+
+    for (const key of dirtyCells) {
+      const [regId, roundId] = key.split("::");
+      if (!regId || !roundId) continue;
+      const r = roundMap.get(roundId);
+      const row = regMap.get(regId);
+      if (!r || !row) continue;
+
+      const raw = (matrixDrafts[key] ?? "").trim();
+      if (raw === "") continue;
+      const num = Number(raw);
+      const maxVal = Number(r.max_marks);
+      if (!Number.isFinite(num) || num < 0) {
+        setFeedback({
+          tone: "danger",
+          message: `Invalid score for ${r.name} (${row.full_name}).`,
+        });
+        return;
+      }
+      if (num > maxVal) {
+        setFeedback({
+          tone: "danger",
+          message: `${r.name} marks (${num}) exceed max marks (${maxVal}) for ${row.full_name}.`,
+        });
+        return;
+      }
+      const existing = roundMarksLookup.get(key);
+      entries.push({
+        round_id: roundId,
+        registration_id: regId,
+        marks: num,
+        max_marks: maxVal,
+        remarks: existing?.remarks ?? "",
+      });
+      savedKeys.push(key);
+    }
+
+    if (entries.length === 0) {
+      setFeedback({
+        tone: "danger",
+        message: "No new round mark changes to save.",
+      });
+      return;
+    }
+
+    setSavingAll(true);
+    try {
+      const response = await fetch(`/api/events/${eventId}/rounds/marks`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        marks?: RoundMarkRecord[];
+      };
+      if (!response.ok || !payload.marks) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not save all round marks.",
+        });
+        return;
+      }
+      mergeSavedRoundMarks(payload.marks, savedKeys);
+      setFeedback({
+        tone: "success",
+        message: `Saved ${entries.length} round mark(s) successfully.`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving round marks.",
+      });
+    } finally {
+      setSavingAll(false);
+    }
+  }
 
   async function handleAddRound(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -221,12 +490,12 @@ export function EventMarksPanel({
         return;
       }
       setRounds((prev) => [...prev, payload.round as EventRoundRecord]);
-      setActiveRoundId(payload.round.id);
+      setViewMode("all_rounds");
       setNewRoundName("");
       setNewRoundMax(String(defaultMaxMarks));
       setFeedback({
         tone: "success",
-        message: `Round "${payload.round.name}" added.`,
+        message: `Round "${payload.round.name}" added. Enter marks in the table below.`,
       });
     } catch {
       setFeedback({
@@ -253,10 +522,11 @@ export function EventMarksPanel({
         });
         return;
       }
-      setRounds((prev) => prev.filter((r) => r.id !== round.id));
+      const nextRounds = rounds.filter((r) => r.id !== round.id);
+      setRounds(nextRounds);
       setRoundMarks((prev) => prev.filter((rm) => rm.round_id !== round.id));
-      if (activeRoundId === round.id) {
-        setActiveRoundId("base");
+      if (viewMode === round.id || nextRounds.length === 0) {
+        setViewMode(nextRounds.length > 0 ? "all_rounds" : "base");
       }
       setFeedback({
         tone: "success",
@@ -286,6 +556,8 @@ export function EventMarksPanel({
     setSavingId(row.registration_id);
     try {
       if (activeRound) {
+        const num = Number(draft.marks);
+        const maxVal = Number(draft.maxMarks) || activeRound.max_marks;
         const response = await fetch(`/api/events/${eventId}/rounds/marks`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -294,8 +566,8 @@ export function EventMarksPanel({
             entries: [
               {
                 registration_id: row.registration_id,
-                marks: Number(draft.marks),
-                max_marks: Number(draft.maxMarks) || activeRound.max_marks,
+                marks: num,
+                max_marks: maxVal,
                 remarks: draft.remarks,
               },
             ],
@@ -313,19 +585,13 @@ export function EventMarksPanel({
           return;
         }
         const savedMark = payload.marks[0];
-        setRoundMarks((prev) => [
-          ...prev.filter(
-            (rm) =>
-              !(
-                rm.round_id === savedMark.round_id &&
-                rm.registration_id === savedMark.registration_id
-              )
-          ),
-          savedMark,
-        ]);
+        mergeSavedRoundMarks(
+          [savedMark],
+          [cellKey(savedMark.registration_id, savedMark.round_id)]
+        );
         setFeedback({
           tone: "success",
-          message: `Saved ${activeRound.name} marks for ${row.full_name}.`,
+          message: `Saved ${activeRound.name} marks (${savedMark.marks} / ${savedMark.max_marks}) for ${row.full_name}.`,
         });
         return;
       }
@@ -334,25 +600,23 @@ export function EventMarksPanel({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          registration_id: row.registration_id,
+          registrationId: row.registration_id,
           marks: Number(draft.marks),
-          max_marks: Number(draft.maxMarks),
+          maxMarks: Number(draft.maxMarks) || defaultMaxMarks,
           remarks: draft.remarks,
         }),
       });
-
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
         setFeedback({
           tone: "danger",
-          message: payload.error ?? "Failed to save marks.",
+          message: payload.error ?? "Could not save marks.",
         });
         return;
       }
-
       setFeedback({
         tone: "success",
-        message: `Saved marks for ${row.full_name} (${row.reg_no}).`,
+        message: `Saved base marks for ${row.full_name}.`,
       });
       await onSaved();
     } catch {
@@ -374,45 +638,40 @@ export function EventMarksPanel({
     setFeedback(null);
     setImportErrors([]);
     setMarksPreview(null);
-    setMarksFile(null);
+    setMarksFile(file);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("skipErrors", "true");
-      formData.append("preview", "true");
-
-      const response = await fetch(`/api/events/${eventId}/marks/import`, {
-        method: "POST",
-        body: formData,
-      });
-
+      const response = await fetch(
+        `/api/events/${eventId}/marks/import?preview=true`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
       const payload = (await response.json()) as {
         error?: string;
-        preview?: {
-          eligibleCount: number;
-          errorRows: ExcelRowError[];
-          maxMarksWarnings: string[];
-        };
+        eligibleCount?: number;
         errorRows?: ExcelRowError[];
+        maxMarksWarnings?: string[];
       };
 
-      if (!response.ok || !payload.preview) {
+      if (!response.ok) {
         setFeedback({
           tone: "danger",
-          message: payload.error ?? "Could not preview marks spreadsheet.",
+          message: payload.error ?? "Could not preview marks Excel.",
         });
         setImportErrors(payload.errorRows ?? []);
         return;
       }
 
-      setMarksFile(file);
-      setMarksPreview(payload.preview);
-      setImportErrors(payload.preview.errorRows);
-      setFeedback({
-        tone: "success",
-        message: "Marks spreadsheet validated. Review the preview before importing.",
+      setMarksPreview({
+        eligibleCount: payload.eligibleCount ?? 0,
+        errorRows: payload.errorRows ?? [],
+        maxMarksWarnings: payload.maxMarksWarnings ?? [],
       });
+      setImportErrors(payload.errorRows ?? []);
     } catch {
       setFeedback({
         tone: "danger",
@@ -477,10 +736,9 @@ export function EventMarksPanel({
   async function downloadMarksTemplate() {
     setFeedback(null);
     try {
-      const response = await fetch(
-        `/api/events/${eventId}/marks/template`,
-        { cache: "no-store" }
-      );
+      const response = await fetch(`/api/events/${eventId}/marks/template`, {
+        cache: "no-store",
+      });
       if (!response.ok) {
         const payload = (await response.json()) as { error?: string };
         setFeedback({
@@ -525,56 +783,191 @@ export function EventMarksPanel({
     URL.revokeObjectURL(url);
   }
 
+  const totalPossibleMax = React.useMemo(
+    () => rounds.reduce((sum, r) => sum + Number(r.max_marks), 0),
+    [rounds]
+  );
+
   return (
     <div className="space-y-6">
-      <Card padding="sm" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="title-3 text-[var(--text-primary)]">
-            Import marks from Excel
-          </h2>
-          <p className="caption-2 text-[var(--text-secondary)]">
-            Columns: <code className="font-mono text-[var(--accent-text)]">reg_no</code> and{" "}
-            <code className="font-mono text-[var(--accent-text)]">marks</code> (optional{" "}
-            <code className="font-mono">max_marks</code>,{" "}
-            <code className="font-mono">remarks</code>). Present participants only.
-          </p>
+      {/* Rounds Manager */}
+      <Card padding="sm" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className="title-3 text-[var(--text-primary)]">
+              Rounds & marks
+            </h2>
+            <p className="caption-2 text-[var(--text-secondary)]">
+              Add as many rounds as needed. Use <strong>All Rounds (Matrix)</strong> to enter Round 1, Round 2, etc. side-by-side and save all at once.
+            </p>
+          </div>
+          <Badge tone="neutral">{rounds.length} round(s)</Badge>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
+        <div className="flex flex-wrap items-center gap-2">
+          {rounds.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setViewMode("all_rounds")}
+              className={[
+                "px-3 py-1.5 rounded-full caption-3 border club-transition",
+                viewMode === "all_rounds"
+                  ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+              ].join(" ")}
+            >
+              All Rounds (Matrix)
+            </button>
+          ) : null}
+
+          {rounds.map((r) => {
+            const selected = viewMode === r.id;
+            return (
+              <div
+                key={r.id}
+                className={[
+                  "inline-flex items-center gap-1 rounded-full border pl-3 pr-1 py-1 club-transition",
+                  selected
+                    ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
+                ].join(" ")}
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode(r.id)}
+                  className="caption-3 whitespace-nowrap"
+                >
+                  {r.name} <span className="opacity-70">(/ {r.max_marks})</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete round ${r.name}`}
+                  onClick={() => void handleDeleteRound(r)}
+                  className="p-1 rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
+                >
+                  <Trash size={12} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+
+          <button
             type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void downloadMarksTemplate()}
+            onClick={() => setViewMode("base")}
+            className={[
+              "px-3 py-1.5 rounded-full caption-3 border club-transition",
+              viewMode === "base"
+                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+            ].join(" ")}
           >
-            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
-            Download marks template
-          </Button>
-          <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
-            <FileXls size={18} weight="bold" aria-hidden="true" />
-            <span>{importing ? "Reviewing..." : "Review marks Excel"}</span>
-            <input
-              type="file"
-              accept=".xlsx,.csv"
-              disabled={importing}
-              onChange={handleMarksExcelUpload}
-              className="sr-only"
-            />
-          </label>
+            Base marks (Single score)
+          </button>
         </div>
+
+        <form
+          onSubmit={handleAddRound}
+          className="flex flex-col sm:flex-row sm:items-end gap-2.5 pt-2 border-t border-[var(--border-subtle)]"
+        >
+          <div className="flex-1 min-w-[180px] space-y-1">
+            <label
+              htmlFor="new-round-name"
+              className="caption-4 text-[var(--text-secondary)]"
+            >
+              New round name
+            </label>
+            <Input
+              id="new-round-name"
+              placeholder={`e.g. Round ${rounds.length + 1}`}
+              value={newRoundName}
+              onChange={(e) => setNewRoundName(e.target.value)}
+              required
+            />
+          </div>
+          <div className="w-full sm:w-32 space-y-1">
+            <label
+              htmlFor="new-round-max"
+              className="caption-4 text-[var(--text-secondary)]"
+            >
+              Max marks
+            </label>
+            <Input
+              id="new-round-max"
+              type="number"
+              min={1}
+              max={10000}
+              step="any"
+              value={newRoundMax}
+              onChange={(e) => setNewRoundMax(e.target.value)}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            loading={creatingRound}
+            disabled={!newRoundName.trim()}
+          >
+            <Plus size={15} weight="bold" aria-hidden="true" />
+            <span>Add round</span>
+          </Button>
+        </form>
       </Card>
+
+      {/* Excel import card for legacy base marks */}
+      {viewMode === "base" ? (
+        <Card
+          padding="sm"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <h2 className="title-3 text-[var(--text-primary)]">
+              Import base marks from Excel
+            </h2>
+            <p className="caption-2 text-[var(--text-secondary)]">
+              Columns:{" "}
+              <code className="font-mono text-[var(--accent-text)]">reg_no</code>{" "}
+              and{" "}
+              <code className="font-mono text-[var(--accent-text)]">marks</code>{" "}
+              (optional <code className="font-mono">max_marks</code>,{" "}
+              <code className="font-mono">remarks</code>). Present participants only.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void downloadMarksTemplate()}
+            >
+              <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+              Download marks template
+            </Button>
+            <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
+              <FileXls size={18} weight="bold" aria-hidden="true" />
+              <span>{importing ? "Reviewing..." : "Review marks Excel"}</span>
+              <input
+                type="file"
+                accept=".xlsx,.csv"
+                disabled={importing}
+                onChange={handleMarksExcelUpload}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </Card>
+      ) : null}
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {marksPreview ? (
+      {marksPreview && viewMode === "base" ? (
         <Card padding="sm" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="title-4 text-[var(--text-primary)]">
-                Import preview
-              </p>
+              <p className="title-4 text-[var(--text-primary)]">Import preview</p>
               <p className="body-6 text-[var(--text-secondary)]">
                 {marksPreview.eligibleCount} valid present participant(s) will be
                 imported. {marksPreview.errorRows.length} row(s) will be skipped.
@@ -596,16 +989,14 @@ export function EventMarksPanel({
               message={`Some rows differ from the event default (${defaultMaxMarks}): ${marksPreview.maxMarksWarnings.join(" ")}`}
             />
           ) : null}
-          {marksPreview.errorRows.length > 0 ? (
-            <p className="caption-2 text-[var(--danger-text)]">
-              Invalid rows are excluded from this import; see the error list below.
-            </p>
-          ) : null}
         </Card>
       ) : null}
 
-      {importErrors.length > 0 ? (
-        <Card padding="sm" className="space-y-2 border-[var(--danger-border)] bg-[var(--danger-bg)]">
+      {importErrors.length > 0 && viewMode === "base" ? (
+        <Card
+          padding="sm"
+          className="space-y-2 border-[var(--danger-border)] bg-[var(--danger-bg)]"
+        >
           <div className="flex items-center justify-between gap-2">
             <p className="body-4 text-[var(--danger-text)]">
               {importErrors.length} marks row(s) skipped due to errors
@@ -618,110 +1009,15 @@ export function EventMarksPanel({
         </Card>
       ) : null}
 
-      <Card padding="sm" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-0.5">
-            <h2 className="title-3 text-[var(--text-primary)]">
-              Rounds & marks
-            </h2>
-            <p className="caption-2 text-[var(--text-secondary)]">
-              Add as many rounds as needed for this event and switch between them to record marks.
-            </p>
-          </div>
-          <Badge tone="neutral">{rounds.length} custom round(s)</Badge>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveRoundId("base")}
-            className={[
-              "px-3 py-1.5 rounded-full caption-3 border club-transition",
-              activeRoundId === "base"
-                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            ].join(" ")}
-          >
-            {rounds.length > 0 ? "Base marks (Overall)" : "Base marks"}
-          </button>
-
-          {rounds.map((r) => {
-            const selected = activeRoundId === r.id;
-            return (
-              <div
-                key={r.id}
-                className={[
-                  "inline-flex items-center gap-1 rounded-full border pl-3 pr-1 py-1 club-transition",
-                  selected
-                    ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
-                ].join(" ")}
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveRoundId(r.id)}
-                  className="caption-3 whitespace-nowrap"
-                >
-                  {r.name} <span className="opacity-70">(/ {r.max_marks})</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete round ${r.name}`}
-                  onClick={() => void handleDeleteRound(r)}
-                  className="p-1 rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
-                >
-                  <Trash size={12} weight="bold" aria-hidden="true" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <form
-          onSubmit={handleAddRound}
-          className="flex flex-col sm:flex-row sm:items-end gap-2.5 pt-2 border-t border-[var(--border-subtle)]"
-        >
-          <div className="flex-1 min-w-[180px] space-y-1">
-            <label htmlFor="new-round-name" className="caption-4 text-[var(--text-secondary)]">
-              New round name
-            </label>
-            <Input
-              id="new-round-name"
-              placeholder="e.g. Round 1, Quiz, Final Pitch"
-              value={newRoundName}
-              onChange={(e) => setNewRoundName(e.target.value)}
-              required
-            />
-          </div>
-          <div className="w-full sm:w-32 space-y-1">
-            <label htmlFor="new-round-max" className="caption-4 text-[var(--text-secondary)]">
-              Max marks
-            </label>
-            <Input
-              id="new-round-max"
-              type="number"
-              min={1}
-              max={10000}
-              step="0.5"
-              value={newRoundMax}
-              onChange={(e) => setNewRoundMax(e.target.value)}
-              required
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            loading={creatingRound}
-            disabled={!newRoundName.trim()}
-          >
-            <Plus size={15} weight="bold" aria-hidden="true" />
-            <span>Add round</span>
-          </Button>
-        </form>
-      </Card>
-
+      {/* Search, Presence, Department & Sort Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="relative sm:col-span-6">
+        <div
+          className={
+            viewMode === "base"
+              ? "relative sm:col-span-6"
+              : "relative sm:col-span-4"
+          }
+        >
           <MagnifyingGlass
             size={18}
             className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
@@ -729,13 +1025,28 @@ export function EventMarksPanel({
           />
           <Input
             type="search"
-            aria-label="Filter present participants for marks"
-            placeholder="Search present participants by reg no or name"
+            aria-label="Filter participants for marks"
+            placeholder="Search by reg no or name"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-11 rounded-full bg-[var(--bg-surface)]"
           />
         </div>
+
+        {viewMode !== "base" ? (
+          <div className="sm:col-span-2">
+            <Select
+              aria-label="Filter by attendance status"
+              value={presenceFilter}
+              onChange={(e) =>
+                setPresenceFilter(e.target.value as "present" | "all")
+              }
+            >
+              <option value="present">Present only</option>
+              <option value="all">All registered</option>
+            </Select>
+          </div>
+        ) : null}
 
         <div className="sm:col-span-3">
           <Select
@@ -758,35 +1069,207 @@ export function EventMarksPanel({
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
           >
-            <option value="reg_asc">Reg No: Ascending</option>
-            <option value="reg_desc">Reg No: Descending</option>
             <option value="marks_desc">Marks: High → Low</option>
             <option value="marks_asc">Marks: Low → High</option>
+            <option value="reg_asc">Reg No: Ascending</option>
+            <option value="reg_desc">Reg No: Descending</option>
             <option value="name_asc">Name: A → Z</option>
             <option value="name_desc">Name: Z → A</option>
           </Select>
         </div>
       </div>
 
-      {presentRoster.length === 0 ? (
+      {visibleBaseRoster.length === 0 ? (
         <EmptyState
-          title="No participants marked present yet"
-          description="Marks can be entered only for participants marked present in the Attendance tab."
+          title="No participants available"
+          description={
+            viewMode === "base"
+              ? "Base marks can be entered only for participants marked present in the Attendance tab."
+              : "No participants are marked present yet. Switch the filter above to \"All registered\" to enter round marks anyway."
+          }
         />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No matching present participants"
-          description="Adjust your search filter to find the participant."
+          title="No matching participants"
+          description="Adjust your search or department filter."
         />
+      ) : isMatrixView ? (
+        <Card padding="none" className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
+            <p className="caption-3 text-[var(--text-secondary)]">
+              Enter scores for each round side-by-side ({filtered.length} participant(s), max total{" "}
+              <span className="font-mono text-[var(--text-primary)]">
+                {totalPossibleMax}
+              </span>
+              )
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={savingAll}
+              disabled={dirtyCells.size === 0 || savingAll}
+              onClick={() => void handleSaveAllMatrix()}
+            >
+              <FloppyDisk size={15} weight="bold" aria-hidden="true" />
+              <span>
+                {dirtyCells.size > 0
+                  ? `Save all changes (${dirtyCells.size})`
+                  : "All saved"}
+              </span>
+            </Button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                  <th className="py-3 px-4 caption-3 text-[var(--text-secondary)] whitespace-nowrap">
+                    Participant
+                  </th>
+                  {rounds.map((r) => (
+                    <th
+                      key={r.id}
+                      className="py-3 px-3 caption-3 text-[var(--text-secondary)] whitespace-nowrap min-w-[116px]"
+                    >
+                      {r.name}
+                      <span className="block caption-5 text-[var(--text-muted)] font-mono">
+                        / {r.max_marks}
+                      </span>
+                    </th>
+                  ))}
+                  <th className="py-3 px-3 caption-3 text-[var(--text-secondary)] whitespace-nowrap">
+                    Total
+                  </th>
+                  <th className="py-3 px-4 text-right caption-3 text-[var(--text-secondary)] whitespace-nowrap">
+                    Save
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {filtered.map((row) => {
+                  const rowDirty = rounds.some((r) =>
+                    dirtyCells.has(cellKey(row.registration_id, r.id))
+                  );
+                  const liveTotal = rounds.reduce((sum, r) => {
+                    const raw = (
+                      matrixDrafts[cellKey(row.registration_id, r.id)] ?? ""
+                    ).trim();
+                    const n = raw === "" ? 0 : Number(raw);
+                    return sum + (Number.isFinite(n) ? n : 0);
+                  }, 0);
+                  const hasAnyScore = rounds.some(
+                    (r) =>
+                      (matrixDrafts[cellKey(row.registration_id, r.id)] ?? "").trim() !==
+                      ""
+                  );
+                  const isSaving = savingId === row.registration_id;
+
+                  return (
+                    <tr
+                      key={row.registration_id}
+                      className="hover:bg-[var(--bg-surface-2)]/60 club-transition"
+                    >
+                      <td className="py-3 px-4 min-w-[200px]">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="title-4 text-[var(--text-primary)] truncate">
+                            {row.full_name}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono caption-5 text-[var(--text-muted)]">
+                              {row.reg_no}
+                            </span>
+                            <span className="caption-5 text-[var(--text-muted)]">
+                              · {row.department}
+                            </span>
+                            {!row.attended ? (
+                              <Badge tone="neutral">Absent</Badge>
+                            ) : null}
+                          </div>
+                        </div>
+                      </td>
+
+                      {rounds.map((r) => {
+                        const key = cellKey(row.registration_id, r.id);
+                        const value = matrixDrafts[key] ?? "";
+                        const isDirty = dirtyCells.has(key);
+                        return (
+                          <td key={r.id} className="py-2.5 px-3">
+                            <Input
+                              type="number"
+                              min={0}
+                              max={Number(r.max_marks)}
+                              step="any"
+                              aria-label={`${r.name} marks for ${row.full_name}`}
+                              value={value}
+                              onChange={(e) =>
+                                updateMatrixCell(
+                                  row.registration_id,
+                                  r.id,
+                                  e.target.value
+                                )
+                              }
+                              placeholder="—"
+                              className={[
+                                "font-mono tabular-nums min-w-[92px]",
+                                isDirty ? "border-[var(--accent-border)]" : "",
+                              ].join(" ")}
+                            />
+                          </td>
+                        );
+                      })}
+
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {hasAnyScore ? (
+                          <div className="font-mono tabular-nums">
+                            <span className="body-4 text-[var(--text-primary)]">
+                              {liveTotal}
+                            </span>
+                            <span className="caption-5 text-[var(--text-muted)]">
+                              {" "}
+                              / {totalPossibleMax}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="caption-5 text-[var(--text-muted)]">
+                            —
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <Button
+                          type="button"
+                          variant={rowDirty ? "primary" : "secondary"}
+                          size="sm"
+                          loading={isSaving}
+                          onClick={() => void handleSaveMatrixRow(row)}
+                        >
+                          <Check size={14} weight="bold" aria-hidden="true" />
+                          <span>Save</span>
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       ) : (
         <div className="space-y-3">
           {filtered.map((row) => {
             const draft = drafts[row.registration_id] ?? {
               marks: "",
-              maxMarks: String(defaultMaxMarks),
+              maxMarks: String(activeRound?.max_marks ?? defaultMaxMarks),
               remarks: "",
             };
             const isSaving = savingId === row.registration_id;
+            const activeRoundMark = activeRound
+              ? roundMarksLookup.get(
+                  cellKey(row.registration_id, activeRound.id)
+                )
+              : undefined;
 
             return (
               <Card key={row.registration_id} padding="sm" className="space-y-3">
@@ -801,13 +1284,13 @@ export function EventMarksPanel({
                     <span className="caption-5 text-[var(--text-muted)]">
                       {row.department}
                     </span>
+                    {!row.attended ? <Badge tone="neutral">Absent</Badge> : null}
                   </div>
                   {activeRound ? (
-                    roundMarksByReg.has(row.registration_id) ? (
+                    activeRoundMark ? (
                       <span className="caption-3 text-[var(--success-text)] font-mono tabular-nums">
-                        {activeRound.name}:{" "}
-                        {roundMarksByReg.get(row.registration_id)?.marks} /{" "}
-                        {roundMarksByReg.get(row.registration_id)?.max_marks}
+                        {activeRound.name}: {activeRoundMark.marks} /{" "}
+                        {activeRoundMark.max_marks}
                       </span>
                     ) : null
                   ) : (
@@ -816,8 +1299,12 @@ export function EventMarksPanel({
                       totalRoundMarksByReg.has(row.registration_id) ? (
                         <Badge tone="accent">
                           Rounds total:{" "}
-                          {totalRoundMarksByReg.get(row.registration_id)?.marks} /{" "}
-                          {totalRoundMarksByReg.get(row.registration_id)?.maxMarks}
+                          {totalRoundMarksByReg.get(row.registration_id)?.marks}{" "}
+                          /{" "}
+                          {
+                            totalRoundMarksByReg.get(row.registration_id)
+                              ?.maxMarks
+                          }
                         </Badge>
                       ) : null}
                       {row.marks !== null ? (
@@ -841,7 +1328,7 @@ export function EventMarksPanel({
                       id={`marks-${row.registration_id}`}
                       type="number"
                       min={0}
-                      step="0.5"
+                      step="any"
                       value={draft.marks}
                       onChange={(e) =>
                         setDrafts((prev) => ({
@@ -867,7 +1354,7 @@ export function EventMarksPanel({
                       id={`max-${row.registration_id}`}
                       type="number"
                       min={1}
-                      step="0.5"
+                      step="any"
                       value={draft.maxMarks}
                       onChange={(e) =>
                         setDrafts((prev) => ({
@@ -909,7 +1396,7 @@ export function EventMarksPanel({
                       variant="primary"
                       size="md"
                       loading={isSaving}
-                      onClick={() => saveRow(row)}
+                      onClick={() => void saveRow(row)}
                       className="w-full"
                     >
                       <Check size={16} weight="bold" aria-hidden="true" />

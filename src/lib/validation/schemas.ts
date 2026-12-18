@@ -131,19 +131,34 @@ export const eventRoundCreateSchema = z.object({
     .max(10000, "Max marks cannot exceed 10,000"),
 });
 
-export const roundMarksSaveSchema = z.object({
-  round_id: z.string().uuid("Invalid round ID."),
-  entries: z
-    .array(
-      z.object({
-        registration_id: z.string().uuid("Invalid registration ID."),
-        marks: z.coerce.number().min(0, "Marks cannot be negative"),
-        max_marks: z.coerce.number().positive("Max marks must be greater than 0"),
-        remarks: z.string().trim().max(500).default(""),
-      })
-    )
-    .min(1, "Provide at least one mark entry."),
-});
+export const roundMarksSaveSchema = z.union([
+  z.object({
+    round_id: z.string().uuid("Invalid round ID."),
+    entries: z
+      .array(
+        z.object({
+          registration_id: z.string().uuid("Invalid registration ID."),
+          marks: z.coerce.number().min(0, "Marks cannot be negative"),
+          max_marks: z.coerce.number().positive("Max marks must be greater than 0"),
+          remarks: z.string().trim().max(500).default(""),
+        })
+      )
+      .min(1, "Provide at least one mark entry."),
+  }),
+  z.object({
+    entries: z
+      .array(
+        z.object({
+          round_id: z.string().uuid("Invalid round ID."),
+          registration_id: z.string().uuid("Invalid registration ID."),
+          marks: z.coerce.number().min(0, "Marks cannot be negative"),
+          max_marks: z.coerce.number().positive("Max marks must be greater than 0"),
+          remarks: z.string().trim().max(500).default(""),
+        })
+      )
+      .min(1, "Provide at least one mark entry."),
+  }),
+]);
 
 export const memberCreateSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),

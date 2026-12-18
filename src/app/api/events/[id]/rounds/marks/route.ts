@@ -67,7 +67,18 @@ export async function PUT(
     );
   }
 
-  for (const entry of parsed.data.entries) {
+  const normalizedEntries = (() => {
+    if ("round_id" in parsed.data) {
+      const roundId = parsed.data.round_id;
+      return parsed.data.entries.map((entry) => ({
+        round_id: roundId,
+        ...entry,
+      }));
+    }
+    return parsed.data.entries;
+  })();
+
+  for (const entry of normalizedEntries) {
     if (entry.marks > entry.max_marks) {
       return apiError(
         `Marks (${entry.marks}) cannot exceed max marks (${entry.max_marks}).`,
@@ -76,8 +87,8 @@ export async function PUT(
     }
   }
 
-  const rows = parsed.data.entries.map((entry) => ({
-    round_id: parsed.data.round_id,
+  const rows = normalizedEntries.map((entry) => ({
+    round_id: entry.round_id,
     event_id: id,
     registration_id: entry.registration_id,
     marks: entry.marks,
@@ -93,15 +104,19 @@ export async function PUT(
 
   if (error) return apiError(error.message, 400);
 
+  const uniqueRoundIds = Array.from(new Set(rows.map((r) => r.round_id)));
   await logActivity({
     supabase: auth.supabase,
     actor: auth.member,
     action: "round_marks.updated",
     targetType: "event",
     targetId: id,
-    targetLabel: parsed.data.round_id,
+    targetLabel:
+      uniqueRoundIds.length === 1
+        ? uniqueRoundIds[0]
+        : `${uniqueRoundIds.length} rounds`,
     metadata: {
-      round_id: parsed.data.round_id,
+      round_ids: uniqueRoundIds,
       updated_count: rows.length,
     },
   });

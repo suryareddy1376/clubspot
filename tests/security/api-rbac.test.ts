@@ -48,6 +48,8 @@ import { GET as getOverallReport } from "@/app/api/reports/overall/route";
 import { POST as createMember } from "@/app/api/members/route";
 import { PATCH as patchMember } from "@/app/api/members/[id]/route";
 import { GET as getAdminActivity } from "@/app/api/admin/activity/route";
+import { DELETE as bulkDeleteParticipants } from "@/app/api/participants/route";
+import { DELETE as deleteParticipant } from "@/app/api/participants/[id]/route";
 
 describe("API role-based access control for members", () => {
   beforeEach(() => {
@@ -123,5 +125,30 @@ describe("API role-based access control for members", () => {
       new Request("http://localhost/api/admin/activity")
     );
     expect(response.status).toBe(403);
+  });
+
+  it("blocks members from deleting single or multiple participants", async () => {
+    const singleRes = await deleteParticipant(
+      new Request("http://localhost/api/participants/33333333-3333-4333-8333-333333333333", {
+        method: "DELETE",
+      }),
+      {
+        params: Promise.resolve({
+          id: "33333333-3333-4333-8333-333333333333",
+        }),
+      }
+    );
+    expect(singleRes.status).toBe(403);
+
+    const bulkRes = await bulkDeleteParticipants(
+      new Request("http://localhost/api/participants", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: ["33333333-3333-4333-8333-333333333333"],
+        }),
+      })
+    );
+    expect(bulkRes.status).toBe(403);
   });
 });

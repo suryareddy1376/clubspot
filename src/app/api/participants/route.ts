@@ -1,7 +1,16 @@
+import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { ParticipantRecord } from "@/lib/types/database";
+import { logActivity } from "@/lib/audit/log-activity";
+
+const bulkDeleteSchema = z.object({
+  ids: z
+    .array(z.string().uuid("Each participant ID must be a valid UUID."))
+    .min(1, "Select at least one participant to delete.")
+    .max(200, "Cannot delete more than 200 participants in one request."),
+});
 
 export async function GET(request: Request) {
   const auth = await requireApiAuth("member");
@@ -67,5 +76,66 @@ export async function GET(request: Request) {
         eventsAttended: counts.attended,
       };
     }),
+  });
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Invalid JSON request body.", 400);
+  }
+
+  const parsed = bulkDeleteSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid participant IDs.",
+      400
+    );
+  }
+
+  const uniqueIds = Array.from(new Set(parsed.data.ids));
+  const { data, error } = await auth.supabase
+    .from("participants")
+    .delete()
+    .in("id", uniqueIds)
+    .select("id, reg_no, full_name");
+
+  if (error) {
+    return apiError(error.message, 400);
+  }
+
+  const deletedRows = (data ?? []) as Pick<
+    ParticipantRecord,
+    "id" | "reg_no" | "full_name"
+  >[];
+  if (deletedRows.length === 0) {
+    return apiError("No matching participants found to delete.", 404);
+  }
+
+  const singleDeleted = deletedRows.length === 1 ? deletedRows[0] : undefined;
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "participant.bulk_deleted",
+    targetType: "participant",
+    targetId: singleDeleted?.id,
+    targetLabel: singleDeleted
+      ? singleDeleted.full_name
+      : `${deletedRows.length} participants`,
+    metadata: {
+      deleted_count: deletedRows.length,
+      deleted_ids: deletedRows.map((row) => row.id),
+      reg_nos: deletedRows.map((row) => row.reg_no),
+    },
+  });
+
+  return apiOk({
+    deletedCount: deletedRows.length,
+    deletedIds: deletedRows.map((row) => row.id),
   });
 }

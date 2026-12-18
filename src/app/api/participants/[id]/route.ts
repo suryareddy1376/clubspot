@@ -87,3 +87,38 @@ export async function PATCH(
 
   return apiOk({ participant: data });
 }
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid participant ID.", 400);
+  }
+
+  const { data, error } = await auth.supabase
+    .from("participants")
+    .delete()
+    .eq("id", id)
+    .select("id, reg_no, full_name")
+    .maybeSingle<Pick<ParticipantRecord, "id" | "reg_no" | "full_name">>();
+
+  if (error) return apiError(error.message, 400);
+  if (!data) return apiError("Participant not found.", 404);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "participant.deleted",
+    targetType: "participant",
+    targetId: data.id,
+    targetLabel: data.full_name,
+    metadata: { reg_no: data.reg_no },
+  });
+
+  return apiOk({ deletedId: data.id });
+}

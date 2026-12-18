@@ -1,6 +1,13 @@
 import * as React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    refresh: vi.fn(),
+    push: vi.fn(),
+  }),
+}));
 import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
 import { ParticipantsSearchClient } from "@/components/participants/ParticipantsSearchClient";
 import type { MemberRecord, ParticipantRecord } from "@/lib/types/database";

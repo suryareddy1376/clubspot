@@ -20,6 +20,8 @@ export type ActivityAction =
   | "file.downloaded"
   | "file.deleted"
   | "participant.updated"
+  | "participant.deleted"
+  | "participant.bulk_deleted"
   | "member.created"
   | "member.updated"
   | "member.deactivated"

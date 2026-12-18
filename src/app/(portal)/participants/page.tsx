@@ -9,7 +9,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ParticipantsPage() {
-  await requireActiveMember();
+  const member = await requireActiveMember();
   const supabase = await createSupabaseServerClient();
 
   const { data: participants } = await supabase
@@ -51,5 +51,10 @@ export default async function ParticipantsPage() {
     };
   });
 
-  return <ParticipantsSearchClient initialParticipants={initialParticipants} />;
+  return (
+    <ParticipantsSearchClient
+      initialParticipants={initialParticipants}
+      role={member.role}
+    />
+  );
 }

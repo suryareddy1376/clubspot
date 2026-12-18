@@ -2,13 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarCheck } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CalendarCheck, Trash } from "@phosphor-icons/react";
 import type { ParticipantHistoryItem } from "@/lib/data/club-queries";
 import type { MemberRole, ParticipantRecord } from "@/lib/types/database";
 import { formatDateTime, formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
@@ -23,6 +25,7 @@ export function ParticipantDetailClient({
   history: ParticipantHistoryItem[];
   role: MemberRole;
 }) {
+  const router = useRouter();
   const [participant, setParticipant] = React.useState(initialParticipant);
   const [editing, setEditing] = React.useState(false);
   const [fullName, setFullName] = React.useState(initialParticipant.full_name);
@@ -31,6 +34,8 @@ export function ParticipantDetailClient({
   const [email, setEmail] = React.useState(initialParticipant.email);
   const [phone, setPhone] = React.useState(initialParticipant.phone);
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [msg, setMsg] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -75,6 +80,32 @@ export function ParticipantDetailClient({
     }
   }
 
+  async function handleDelete() {
+    setDeleting(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/participants/${participant.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setMsg({
+          tone: "danger",
+          message: payload.error ?? "Could not delete participant.",
+        });
+        setConfirmDelete(false);
+        return;
+      }
+      router.push("/participants");
+      router.refresh();
+    } catch {
+      setMsg({ tone: "danger", message: "Network error while deleting." });
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="av-enter space-y-6">
       <Link
@@ -106,13 +137,23 @@ export function ParticipantDetailClient({
           </div>
 
           {isSuperiorOrAbove(role) ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditing((prev) => !prev)}
-            >
-              {editing ? "Cancel edit" : "Edit details"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setEditing((prev) => !prev)}
+              >
+                {editing ? "Cancel edit" : "Edit details"}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash size={15} weight="bold" aria-hidden="true" />
+                <span>Delete</span>
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -244,6 +285,17 @@ export function ParticipantDetailClient({
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete participant?"
+        description={`This will permanently delete ${participant.full_name} (${participant.reg_no}) along with all their event registrations, attendance logs, and marks.`}
+        confirmLabel="Delete participant"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

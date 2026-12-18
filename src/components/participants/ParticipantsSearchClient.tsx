@@ -2,18 +2,24 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   List,
   MagnifyingGlass,
   SquaresFour,
+  Trash,
   Users,
 } from "@phosphor-icons/react";
-import type { ParticipantRecord } from "@/lib/types/database";
+import type { MemberRole, ParticipantRecord } from "@/lib/types/database";
+import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/FormControls";
+import { InlineAlert } from "@/components/ui/InlineAlert";
 
 export interface ParticipantListItem extends ParticipantRecord {
   eventsRegistered: number;
@@ -22,13 +28,125 @@ export interface ParticipantListItem extends ParticipantRecord {
 
 export function ParticipantsSearchClient({
   initialParticipants,
+  role = "member",
 }: {
   initialParticipants: ParticipantListItem[];
+  role?: MemberRole;
 }) {
+  const router = useRouter();
+  const canDelete = isSuperiorOrAbove(role);
   const [query, setQuery] = React.useState("");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
   const [items, setItems] = React.useState<ParticipantListItem[]>(initialParticipants);
   const [loading, setLoading] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const [pendingDelete, setPendingDelete] = React.useState<{
+    mode: "single" | "bulk";
+    participant?: ParticipantListItem;
+  } | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
+
+  const visibleIds = React.useMemo(() => items.map((item) => item.id), [items]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const id of visibleIds) next.delete(id);
+      } else {
+        for (const id of visibleIds) next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setFeedback(null);
+    try {
+      if (pendingDelete.mode === "single" && pendingDelete.participant) {
+        const target = pendingDelete.participant;
+        const res = await fetch(`/api/participants/${target.id}`, {
+          method: "DELETE",
+        });
+        const payload = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setFeedback({
+            tone: "danger",
+            message: payload.error ?? "Could not delete participant.",
+          });
+          setPendingDelete(null);
+          return;
+        }
+        setItems((prev) => prev.filter((item) => item.id !== target.id));
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(target.id);
+          return next;
+        });
+        setFeedback({
+          tone: "success",
+          message: `Deleted ${target.full_name} (${target.reg_no}).`,
+        });
+      } else {
+        const ids = Array.from(selectedIds);
+        const res = await fetch("/api/participants", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        const payload = (await res.json()) as {
+          error?: string;
+          deletedCount?: number;
+          deletedIds?: string[];
+        };
+        if (!res.ok) {
+          setFeedback({
+            tone: "danger",
+            message: payload.error ?? "Could not delete selected participants.",
+          });
+          setPendingDelete(null);
+          return;
+        }
+        const deletedSet = new Set(payload.deletedIds ?? ids);
+        setItems((prev) => prev.filter((item) => !deletedSet.has(item.id)));
+        setSelectedIds(new Set());
+        setFeedback({
+          tone: "success",
+          message: `Deleted ${payload.deletedCount ?? deletedSet.size} participant(s).`,
+        });
+      }
+      setPendingDelete(null);
+      router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while deleting participant(s).",
+      });
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   React.useEffect(() => {
     const trimmed = query.trim();
@@ -122,6 +240,54 @@ export function ParticipantsSearchClient({
         </div>
       </div>
 
+      {feedback ? <InlineAlert tone={feedback.tone} message={feedback.message} /> : null}
+
+      {canDelete && items.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <label className="inline-flex items-center gap-2 cursor-pointer caption-3 text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                aria-label="Select all visible participants"
+                checked={allVisibleSelected}
+                onChange={toggleSelectAllVisible}
+                className="h-4 w-4 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+              />
+              <span>
+                {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
+              </span>
+            </label>
+            {selectedIds.size > 0 ? (
+              <span className="caption-4 text-[var(--text-muted)] tabular-nums">
+                {selectedIds.size} selected
+              </span>
+            ) : null}
+          </div>
+
+          {selectedIds.size > 0 ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                Clear
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => setPendingDelete({ mode: "bulk" })}
+              >
+                <Trash size={14} weight="bold" aria-hidden="true" />
+                <span>Delete selected ({selectedIds.size})</span>
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {loading ? (
         <p className="caption-4 text-[var(--text-muted)]">Searching participant records...</p>
       ) : items.length === 0 ? (
@@ -140,6 +306,17 @@ export function ParticipantsSearchClient({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
+                  {canDelete ? (
+                    <th className="py-3 pl-4 pr-2 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible participants in table"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        className="h-4 w-4 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+                      />
+                    </th>
+                  ) : null}
                   <th className="py-3 px-4 caption-3 text-[var(--text-secondary)]">
                     Reg No
                   </th>
@@ -152,6 +329,11 @@ export function ParticipantsSearchClient({
                   <th className="py-3 px-4 caption-3 text-[var(--text-secondary)]">
                     Events Attended
                   </th>
+                  {canDelete ? (
+                    <th className="py-3 px-4 text-right caption-3 text-[var(--text-secondary)]">
+                      Actions
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -160,6 +342,17 @@ export function ParticipantsSearchClient({
                     key={p.id}
                     className="hover:bg-[var(--bg-surface-2)] club-transition"
                   >
+                    {canDelete ? (
+                      <td className="py-3.5 pl-4 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${p.full_name}`}
+                          checked={selectedIds.has(p.id)}
+                          onChange={() => toggleSelect(p.id)}
+                          className="h-4 w-4 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+                        />
+                      </td>
+                    ) : null}
                     <td className="py-3.5 px-4 font-mono caption-3 text-[var(--text-primary)]">
                       {p.reg_no}
                     </td>
@@ -177,6 +370,22 @@ export function ParticipantsSearchClient({
                     <td className="py-3.5 px-4 font-mono caption-3 tabular-nums text-[var(--text-secondary)]">
                       {p.eventsAttended} / {p.eventsRegistered}
                     </td>
+                    {canDelete ? (
+                      <td className="py-3.5 px-4 text-right">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          aria-label={`Delete ${p.full_name}`}
+                          onClick={() =>
+                            setPendingDelete({ mode: "single", participant: p })
+                          }
+                        >
+                          <Trash size={14} weight="bold" aria-hidden="true" />
+                          <span>Delete</span>
+                        </Button>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -186,12 +395,22 @@ export function ParticipantsSearchClient({
       ) : (
         <div className="space-y-2.5">
           {items.map((p) => (
-            <Link key={p.id} href={`/participants/${p.id}`} className="block group">
-              <Card
-                padding="sm"
-                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--bg-surface-2)] club-transition active:scale-[0.995]"
-              >
-                <div className="min-w-0 space-y-1">
+            <Card
+              key={p.id}
+              padding="sm"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-2)] club-transition"
+            >
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                {canDelete ? (
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${p.full_name}`}
+                    checked={selectedIds.has(p.id)}
+                    onChange={() => toggleSelect(p.id)}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+                  />
+                ) : null}
+                <Link href={`/participants/${p.id}`} className="min-w-0 flex-1 space-y-1 group">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono body-4 px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
                       {p.reg_no}
@@ -209,17 +428,61 @@ export function ParticipantsSearchClient({
                   <p className="caption-5 text-[var(--text-muted)] tabular-nums">
                     Attended {p.eventsAttended} of {p.eventsRegistered} registered event(s)
                   </p>
-                </div>
+                </Link>
+              </div>
 
-                <span className="inline-flex items-center gap-1.5 caption-3 text-[var(--accent-text)] shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href={`/participants/${p.id}`}
+                  className="inline-flex items-center gap-1.5 caption-3 text-[var(--accent-text)] hover:underline underline-offset-4"
+                >
                   <span>View history</span>
                   <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                </span>
-              </Card>
-            </Link>
+                </Link>
+                {canDelete ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    aria-label={`Delete ${p.full_name}`}
+                    onClick={() =>
+                      setPendingDelete({ mode: "single", participant: p })
+                    }
+                  >
+                    <Trash size={14} weight="bold" aria-hidden="true" />
+                    <span>Delete</span>
+                  </Button>
+                ) : null}
+              </div>
+            </Card>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.mode === "bulk"
+            ? `Delete ${selectedIds.size} participant(s)?`
+            : "Delete participant?"
+        }
+        description={
+          pendingDelete?.mode === "bulk"
+            ? `This will permanently delete ${selectedIds.size} selected participant(s) along with all their event registrations, attendance logs, and marks.`
+            : pendingDelete?.participant
+              ? `This will permanently delete ${pendingDelete.participant.full_name} (${pendingDelete.participant.reg_no}) along with all their event registrations, attendance logs, and marks.`
+              : ""
+        }
+        confirmLabel={
+          pendingDelete?.mode === "bulk"
+            ? `Delete ${selectedIds.size} participant(s)`
+            : "Delete participant"
+        }
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

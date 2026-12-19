@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { sessionAttendanceBodySchema } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { SessionAttendanceRecord } from "@/lib/types/database";
 
@@ -36,7 +36,14 @@ export async function GET(
   }
 
   const { data, error } = await query;
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "events.sessions.attendance.GET",
+      error,
+      "Failed to load session attendance.",
+      500
+    );
+  }
   return apiOk({ records: (data ?? []) as SessionAttendanceRecord[] });
 }
 
@@ -75,7 +82,14 @@ export async function POST(
       .eq("member_id", auth.member.id)
       .maybeSingle<{ can_mark_attendance: boolean }>();
 
-    if (volunteerError) return apiError(volunteerError.message, 500);
+    if (volunteerError) {
+      return apiInternalError(
+        "events.sessions.attendance.permission",
+        volunteerError,
+        "Failed to verify attendance permission.",
+        500
+      );
+    }
     if (!volunteerRow?.can_mark_attendance) {
       return apiError(
         "You do not have attendance permission for this event.",
@@ -226,7 +240,12 @@ export async function POST(
 
     if (remError) {
       await restorePreviousSessionState();
-      return apiError(remError.message, 500);
+      return apiInternalError(
+        "events.sessions.attendance.unmark",
+        remError,
+        "Failed to verify remaining session attendance.",
+        500
+      );
     }
 
     const stillAttendedSet = new Set(

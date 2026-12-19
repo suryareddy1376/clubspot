@@ -9,6 +9,17 @@ import type {
   RoundMarkRecord,
 } from "@/lib/types/database";
 
+/**
+ * Neutralizes spreadsheet formula injection (CSV/Excel Injection) by prefixing
+ * strings beginning with =, +, -, @, tab, or carriage return with a single quote.
+ */
+export function sanitizeSpreadsheetCell<T>(value: T): T | string {
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 function normalizeWorksheetMatrix(worksheet: ExcelJS.Worksheet): unknown[][] {
   const matrix: unknown[][] = [];
   worksheet.eachRow({ includeEmpty: false }, (row) => {
@@ -99,8 +110,8 @@ export async function buildEventMarksTemplateWorkbook(params: {
   for (const row of params.roster) {
     if (!row.attended) continue;
     sheet.addRow({
-      reg_no: row.reg_no,
-      full_name: row.full_name,
+      reg_no: sanitizeSpreadsheetCell(row.reg_no),
+      full_name: sanitizeSpreadsheetCell(row.full_name),
       marks: "",
       max_marks: params.defaultMaxMarks,
       remarks: "",
@@ -128,9 +139,9 @@ export async function buildErrorReportWorkbook(
   for (const err of errors) {
     sheet.addRow({
       rowNumber: err.rowNumber,
-      regNo: err.regNo,
-      reason: err.reason,
-      rawJson: JSON.stringify(err.raw),
+      regNo: sanitizeSpreadsheetCell(err.regNo),
+      reason: sanitizeSpreadsheetCell(err.reason),
+      rawJson: sanitizeSpreadsheetCell(JSON.stringify(err.raw)),
     });
   }
 
@@ -168,10 +179,10 @@ export async function buildEventReportWorkbook(params: {
   ];
   styleHeaderRow(summarySheet.getRow(1));
   summarySheet.addRows([
-    { metric: "Event Name", value: params.event.name },
-    { metric: "Date", value: params.event.event_date },
-    { metric: "Venue", value: params.event.venue },
-    { metric: "Status", value: params.event.status },
+    { metric: "Event Name", value: sanitizeSpreadsheetCell(params.event.name) },
+    { metric: "Date", value: sanitizeSpreadsheetCell(params.event.event_date) },
+    { metric: "Venue", value: sanitizeSpreadsheetCell(params.event.venue) },
+    { metric: "Status", value: sanitizeSpreadsheetCell(params.event.status) },
     { metric: "Registered Participants", value: params.analytics.registeredCount },
     { metric: "Attended Participants", value: params.analytics.attendedCount },
     { metric: "Attendance Rate (%)", value: `${params.analytics.attendanceRate}%` },
@@ -199,7 +210,10 @@ export async function buildEventReportWorkbook(params: {
   ];
   styleHeaderRow(deptSheet.getRow(1));
   for (const dept of params.analytics.departmentSplit) {
-    deptSheet.addRow(dept);
+    deptSheet.addRow({
+      ...dept,
+      department: sanitizeSpreadsheetCell(dept.department),
+    });
   }
 
   const rosterSheet = workbook.addWorksheet("Attendance and Marks");
@@ -238,18 +252,20 @@ export async function buildEventReportWorkbook(params: {
       roundValues[`round_${r.id}`] = rm ? Number(rm.marks) : "";
     }
     rosterSheet.addRow({
-      reg_no: row.reg_no,
-      full_name: row.full_name,
-      ...(isTeamEvent ? { team_name: row.team_name ?? "" } : {}),
-      department: row.department,
-      year_of_study: row.year_of_study,
+      reg_no: sanitizeSpreadsheetCell(row.reg_no),
+      full_name: sanitizeSpreadsheetCell(row.full_name),
+      ...(isTeamEvent
+        ? { team_name: sanitizeSpreadsheetCell(row.team_name ?? "") }
+        : {}),
+      department: sanitizeSpreadsheetCell(row.department),
+      year_of_study: sanitizeSpreadsheetCell(row.year_of_study),
       attended: row.attended ? "Present" : "Absent",
-      marked_at: row.marked_at ?? "",
-      marked_by_name: row.marked_by_name ?? "",
+      marked_at: sanitizeSpreadsheetCell(row.marked_at ?? ""),
+      marked_by_name: sanitizeSpreadsheetCell(row.marked_by_name ?? ""),
       ...roundValues,
       marks: row.marks ?? "",
       max_marks: row.marks !== null ? row.max_marks : "",
-      remarks: row.remarks,
+      remarks: sanitizeSpreadsheetCell(row.remarks),
     });
   }
 
@@ -294,7 +310,10 @@ export async function buildOverallClubReportWorkbook(
   ];
   styleHeaderRow(trendSheet.getRow(1));
   for (const item of summary.eventTrend) {
-    trendSheet.addRow(item);
+    trendSheet.addRow({
+      ...item,
+      eventName: sanitizeSpreadsheetCell(item.eventName),
+    });
   }
 
   const deptSheet = workbook.addWorksheet("Department Breakdown");
@@ -306,7 +325,10 @@ export async function buildOverallClubReportWorkbook(
   ];
   styleHeaderRow(deptSheet.getRow(1));
   for (const dept of summary.departmentSplit) {
-    deptSheet.addRow(dept);
+    deptSheet.addRow({
+      ...dept,
+      department: sanitizeSpreadsheetCell(dept.department),
+    });
   }
 
   const raw = await workbook.xlsx.writeBuffer();

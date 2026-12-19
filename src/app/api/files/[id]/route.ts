@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
 import { fileRenameSchema } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -76,7 +76,14 @@ export async function DELETE(
     .eq("id", id)
     .maybeSingle<{ id: string; drive_file_id: string; display_name: string }>();
 
-  if (fetchError) return apiError(fetchError.message, 500);
+  if (fetchError) {
+    return apiInternalError(
+      "files.DELETE.lookup",
+      fetchError,
+      "Failed to load file metadata.",
+      500
+    );
+  }
   if (!fileRow) return apiError("File record not found.", 404);
 
   if (driveStorageProvider.isConfigured()) {

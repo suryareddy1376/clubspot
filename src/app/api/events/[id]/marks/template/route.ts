@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getEventRoster } from "@/lib/data/club-queries";
 import { buildEventMarksTemplateWorkbook } from "@/lib/excel/workbook";
-import { apiError } from "@/lib/utils/api-response";
+import { apiError, apiInternalError } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
 
 export async function GET(
@@ -19,7 +19,14 @@ export async function GET(
     .eq("id", eventId)
     .maybeSingle<EventRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "events.marks.template",
+      error,
+      "Failed to load event.",
+      500
+    );
+  }
   if (!event) return apiError("Event not found.", 404);
 
   try {

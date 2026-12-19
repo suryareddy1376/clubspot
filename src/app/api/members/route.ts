@@ -4,7 +4,7 @@ import { isSupabaseAdminConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { memberCreateSchema } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -22,8 +22,10 @@ export async function GET() {
     );
     return apiOk({ members });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load members.",
+    return apiInternalError(
+      "members.GET",
+      err,
+      "Failed to load members.",
       500
     );
   }

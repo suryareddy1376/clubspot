@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { normalizeRegNo } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { ParticipantRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -39,7 +39,12 @@ export async function GET(request: Request) {
 
   const { data: participants, error } = await query;
   if (error) {
-    return apiError(error.message, 500);
+    return apiInternalError(
+      "participants.GET",
+      error,
+      "Failed to load participants.",
+      500
+    );
   }
 
   const list = (participants ?? []) as ParticipantRecord[];

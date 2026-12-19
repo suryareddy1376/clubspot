@@ -5,7 +5,7 @@ import { getEventRoster } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
 import { applyAggregatedRoundTotalsToRoster } from "@/lib/domain/marks";
 import { buildEventReportWorkbook } from "@/lib/excel/workbook";
-import { apiError } from "@/lib/utils/api-response";
+import { apiError, apiInternalError } from "@/lib/utils/api-response";
 import type {
   EventRecord,
   EventRoundRecord,
@@ -32,7 +32,14 @@ export async function GET(
     .eq("id", id)
     .maybeSingle<EventRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "reports.event.GET",
+      error,
+      "Failed to load event.",
+      500
+    );
+  }
   if (!event) return apiError("Event not found.", 404);
 
   try {
@@ -93,8 +100,10 @@ export async function GET(
       },
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to generate event report.",
+    return apiInternalError(
+      "reports.event.export",
+      err,
+      "Failed to generate event report.",
       500
     );
   }

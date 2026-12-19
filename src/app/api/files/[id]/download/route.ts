@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
-import { apiError } from "@/lib/utils/api-response";
+import { apiError, apiInternalError } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -38,7 +38,14 @@ export async function GET(
     .eq("id", id)
     .maybeSingle<ConfidentialFileRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "files.download.GET",
+      error,
+      "Failed to load file metadata.",
+      500
+    );
+  }
   if (!fileRow) return apiError("File not found.", 404);
 
   try {
@@ -74,13 +81,14 @@ export async function GET(
         "Content-Type": fileRow.mime_type || downloaded.mimeType,
         "Content-Disposition": `attachment; filename="${sanitizeDownloadFilename(downloadName)}"`,
         "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error
-        ? `Failed to download from Drive: ${err.message}`
-        : "Failed to download file.",
+    return apiInternalError(
+      "files.download.GET",
+      err,
+      "Failed to download file from Google Drive.",
       502
     );
   }

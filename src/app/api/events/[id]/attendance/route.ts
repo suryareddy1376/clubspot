@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { AttendanceLogRecord } from "@/lib/types/database";
 
@@ -67,7 +67,12 @@ export async function POST(
       .maybeSingle<{ can_mark_attendance: boolean }>();
 
     if (volunteerError) {
-      return apiError(volunteerError.message, 500);
+      return apiInternalError(
+        "events.attendance.permission",
+        volunteerError,
+        "Failed to verify attendance permission.",
+        500
+      );
     }
     if (!volunteerRow?.can_mark_attendance) {
       return apiError(

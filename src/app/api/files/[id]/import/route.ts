@@ -4,7 +4,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
 import { parseParticipantMatrix } from "@/lib/excel/column-mapping";
 import { readSpreadsheetMatrix } from "@/lib/excel/workbook";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -53,7 +53,14 @@ export async function POST(
     .eq("id", id)
     .maybeSingle<ConfidentialFileRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "files.import.POST",
+      error,
+      "Failed to load file metadata.",
+      500
+    );
+  }
   if (!fileRow) return apiError("File not found.", 404);
 
   let requestedEventId: string | null = null;
@@ -151,8 +158,10 @@ export async function POST(
       },
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to import Drive spreadsheet.",
+    return apiInternalError(
+      "files.import.POST",
+      err,
+      "Failed to import Drive spreadsheet.",
       502
     );
   }

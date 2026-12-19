@@ -1,7 +1,7 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { listEventsWithCounts } from "@/lib/data/club-queries";
 import { eventSchema, normalizeEventTeamConfig } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { EventRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -13,8 +13,10 @@ export async function GET() {
     const events = await listEventsWithCounts(auth.supabase);
     return apiOk({ events });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load events.",
+    return apiInternalError(
+      "events.GET",
+      err,
+      "Failed to load events.",
       500
     );
   }

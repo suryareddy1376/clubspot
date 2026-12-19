@@ -7,7 +7,7 @@ import {
   memberProfileUpdateSchema,
 } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
 import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -32,7 +32,14 @@ export async function GET(
     .eq("id", id)
     .maybeSingle<MemberRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "members.GET",
+      error,
+      "Failed to load member.",
+      500
+    );
+  }
   if (!member) return apiError("Member not found.", 404);
   if (!member.is_active && !isSuperiorOrAbove(auth.member.role)) {
     return apiError("Member not found.", 404);
@@ -91,7 +98,14 @@ export async function PATCH(
         .select("id, role, full_name")
         .eq("id", id)
         .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
-      if (error) return apiError(error.message, 500);
+      if (error) {
+    return apiInternalError(
+      "members.GET",
+      error,
+      "Failed to load member.",
+      500
+    );
+  }
       targetMember = data;
     } else if (isSupabaseAdminConfigured()) {
       const admin = createSupabaseAdminClient();
@@ -100,7 +114,14 @@ export async function PATCH(
         .select("id, role, full_name")
         .eq("id", id)
         .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
-      if (error) return apiError(error.message, 500);
+      if (error) {
+    return apiInternalError(
+      "members.GET",
+      error,
+      "Failed to load member.",
+      500
+    );
+  }
       targetMember = data;
     }
 

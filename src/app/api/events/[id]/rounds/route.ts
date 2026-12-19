@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { eventRoundCreateSchema } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventRoundRecord } from "@/lib/types/database";
 
@@ -26,7 +26,14 @@ export async function GET(
     .order("round_order", { ascending: true })
     .order("created_at", { ascending: true });
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "events.rounds.GET",
+      error,
+      "Failed to load event rounds.",
+      500
+    );
+  }
   return apiOk({ rounds: (data ?? []) as EventRoundRecord[] });
 }
 

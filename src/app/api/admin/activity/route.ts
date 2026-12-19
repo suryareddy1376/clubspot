@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperAdmin } from "@/lib/auth/roles";
 import { isUuidString } from "@/lib/audit/format-activity";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 
 const uuidSchema = z.string().uuid();
 const actionGroups: Record<string, string[]> = {
@@ -92,8 +92,22 @@ export async function GET(request: Request) {
       auth.supabase.rpc("get_activity_log_metrics"),
     ]);
 
-  if (error) return apiError(error.message, 500);
-  if (metricsError) return apiError(metricsError.message, 500);
+  if (error) {
+    return apiInternalError(
+      "admin.activity.GET",
+      error,
+      "Failed to load activity logs.",
+      500
+    );
+  }
+  if (metricsError) {
+    return apiInternalError(
+      "admin.activity.metrics",
+      metricsError,
+      "Failed to load activity metrics.",
+      500
+    );
+  }
 
   type RawLogRow = {
     id: string;

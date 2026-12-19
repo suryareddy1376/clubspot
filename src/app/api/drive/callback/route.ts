@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
 import { exchangeGoogleDriveCode } from "@/lib/drive/google-drive-provider";
+import { apiError } from "@/lib/utils/api-response";
 
 function escapeHtml(value: string): string {
   return value
@@ -12,6 +13,13 @@ function escapeHtml(value: string): string {
 }
 
 export async function GET(request: Request) {
+  if (process.env.ENABLE_DRIVE_OAUTH_SETUP !== "true") {
+    return apiError(
+      "Google Drive OAuth setup is disabled. Set ENABLE_DRIVE_OAUTH_SETUP=true only during initial configuration.",
+      403
+    );
+  }
+
   const auth = await requireApiAuth("superior");
   if (!auth.ok) return auth.response;
 
@@ -69,9 +77,9 @@ export async function GET(request: Request) {
       }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Token exchange failed.";
+    console.error("[drive/callback] Token exchange failed:", err);
     return new NextResponse(
-      `<html><body style="font-family:sans-serif;padding:32px"><h1>Drive connection failed</h1><p>${escapeHtml(msg)}</p><p><a href="/files">Return to Files</a></p></body></html>`,
+      `<html><body style="font-family:sans-serif;padding:32px"><h1>Drive connection failed</h1><p>Token exchange failed. Check server logs for details.</p><p><a href="/files">Return to Files</a></p></body></html>`,
       { status: 500, headers: { "Content-Type": "text/html; charset=utf-8" } }
     );
   }

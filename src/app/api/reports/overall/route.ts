@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
 import { getOverallDashboardSummary } from "@/lib/data/club-queries";
 import { buildOverallClubReportWorkbook } from "@/lib/excel/workbook";
-import { apiError } from "@/lib/utils/api-response";
+import { apiInternalError } from "@/lib/utils/api-response";
 
 export async function GET() {
   const auth = await requireApiAuth("superior");
@@ -23,8 +23,10 @@ export async function GET() {
       },
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to generate club report.",
+    return apiInternalError(
+      "reports.overall.GET",
+      err,
+      "Failed to generate club report.",
       500
     );
   }

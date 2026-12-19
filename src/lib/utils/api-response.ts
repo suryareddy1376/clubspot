@@ -20,6 +20,20 @@ export function apiError(
   );
 }
 
+/**
+ * Logs an unexpected server/database/external error server-side and returns
+ * only a safe, user-facing message to the client.
+ */
+export function apiInternalError(
+  context: string,
+  err: unknown,
+  fallbackMessage = "An unexpected server error occurred. Please try again.",
+  status = 500
+): NextResponse<ApiErrorBody> {
+  console.error(`[${context}]`, err);
+  return apiError(fallbackMessage, status);
+}
+
 /** Returns a typed JSON success response with safe cache headers. */
 export function apiOk<T>(
   data: T,

@@ -6,7 +6,8 @@ import {
   fileUploadMetaSchema,
   MAX_CONFIDENTIAL_FILE_BYTES,
 } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { validateVaultFileSignature } from "@/lib/security/file-signature";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -47,8 +48,10 @@ export async function GET(request: Request) {
       driveConfigured: driveStorageProvider.isConfigured(),
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load confidential files.",
+    return apiInternalError(
+      "files.GET",
+      err,
+      "Failed to load confidential files.",
       500
     );
   }
@@ -108,14 +111,13 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await fileEntry.arrayBuffer());
-  if (
-    resolvedMime === "application/pdf" &&
-    !buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))
-  ) {
-    return apiError(
-      "The uploaded file does not appear to be a valid PDF document.",
-      400
-    );
+  const sigCheck = validateVaultFileSignature(
+    buffer,
+    resolvedMime,
+    fileEntry.name
+  );
+  if (!sigCheck.ok) {
+    return apiError(sigCheck.error, 400);
   }
 
   let uploadedDriveFileId: string | null = null;
@@ -168,8 +170,10 @@ export async function POST(request: Request) {
         .deletePrivateFile(uploadedDriveFileId)
         .catch(() => undefined);
     }
-    return apiError(
-      err instanceof Error ? err.message : "Failed to upload file to Drive.",
+    return apiInternalError(
+      "files.POST",
+      err,
+      "Failed to upload file to Google Drive.",
       500
     );
   }

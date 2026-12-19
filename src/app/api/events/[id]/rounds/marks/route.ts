@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { roundMarksSaveSchema } from "@/lib/validation/schemas";
 import { computeMarksEligibility } from "@/lib/domain/marks";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventRecord, RoundMarkRecord } from "@/lib/types/database";
 
@@ -36,7 +36,14 @@ export async function GET(
   }
 
   const { data, error } = await query;
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "events.rounds.marks.GET",
+      error,
+      "Failed to load round marks.",
+      500
+    );
+  }
 
   return apiOk({ marks: (data ?? []) as RoundMarkRecord[] });
 }

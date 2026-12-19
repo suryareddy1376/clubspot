@@ -3,7 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { getParticipantDetail } from "@/lib/data/club-queries";
 import { participantUpdateSchema } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { ParticipantRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -32,8 +32,10 @@ export async function GET(
     }
     return apiOk(detail);
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load participant.",
+    return apiInternalError(
+      "participants.GET",
+      err,
+      "Failed to load participant.",
       500
     );
   }

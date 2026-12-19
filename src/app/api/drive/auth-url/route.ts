@@ -6,6 +6,13 @@ import { isGoogleOAuthClientConfigured } from "@/lib/env";
 import { apiError } from "@/lib/utils/api-response";
 
 export async function GET() {
+  if (process.env.ENABLE_DRIVE_OAUTH_SETUP !== "true") {
+    return apiError(
+      "Google Drive OAuth setup is disabled. Set ENABLE_DRIVE_OAUTH_SETUP=true only during initial configuration.",
+      403
+    );
+  }
+
   const auth = await requireApiAuth("superior");
   if (!auth.ok) return auth.response;
 

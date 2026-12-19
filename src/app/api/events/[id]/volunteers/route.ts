@@ -4,7 +4,7 @@ import {
   eventVolunteerAddSchema,
   eventVolunteerUpdateSchema,
 } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventVolunteerViewItem, MemberRecord } from "@/lib/types/database";
 
@@ -28,7 +28,14 @@ export async function GET(
     .eq("event_id", id)
     .order("created_at", { ascending: true });
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError(
+      "events.volunteers.GET",
+      error,
+      "Failed to load event volunteers.",
+      500
+    );
+  }
 
   const list = rows ?? [];
   if (list.length === 0) return apiOk({ volunteers: [] });

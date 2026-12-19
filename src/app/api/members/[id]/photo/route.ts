@@ -41,6 +41,7 @@ export async function GET(
     headers: {
       "Content-Type": blob.type || "image/jpeg",
       "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

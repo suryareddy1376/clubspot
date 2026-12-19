@@ -1,6 +1,6 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { getOverallDashboardSummary } from "@/lib/data/club-queries";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiInternalError, apiOk } from "@/lib/utils/api-response";
 
 export async function GET() {
   const auth = await requireApiAuth("superior");
@@ -10,8 +10,10 @@ export async function GET() {
     const summary = await getOverallDashboardSummary(auth.supabase);
     return apiOk({ summary });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load dashboard.",
+    return apiInternalError(
+      "dashboard.GET",
+      err,
+      "Failed to load dashboard.",
       500
     );
   }

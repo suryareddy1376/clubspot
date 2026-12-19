@@ -7,7 +7,7 @@ import {
   computeMarksEligibility,
 } from "@/lib/domain/marks";
 import { eventSchema } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type {
   EventRecord,
   EventRoundRecord,
@@ -39,7 +39,9 @@ export async function GET(
     .eq("id", id)
     .maybeSingle<EventRecord>();
 
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiInternalError("events.GET", error, "Failed to load event.", 500);
+  }
   if (!event) return apiError("Event not found.", 404);
 
   try {
@@ -107,8 +109,10 @@ export async function GET(
 
     return apiOk({ event, roster, logs, analytics });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load event roster.",
+    return apiInternalError(
+      "events.GET",
+      err,
+      "Failed to load event roster.",
       500
     );
   }
@@ -219,7 +223,14 @@ export async function DELETE(
     .select("name")
     .eq("id", id)
     .maybeSingle<{ name: string }>();
-  if (eventError) return apiError(eventError.message, 500);
+  if (eventError) {
+    return apiInternalError(
+      "events.DELETE.lookup",
+      eventError,
+      "Failed to load event.",
+      500
+    );
+  }
   if (!event) return apiError("Event not found.", 404);
   if (parsed.data.event_name !== event.name) {
     return apiError("Event name confirmation does not match.", 400);

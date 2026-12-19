@@ -3,7 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { getEventRoster } from "@/lib/data/club-queries";
 import { computeMarksEligibility } from "@/lib/domain/marks";
 import { markEntrySchema } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { EventMarkRecord, EventRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -64,8 +64,10 @@ export async function GET(
         })),
     });
   } catch (err) {
-    return apiError(
-      err instanceof Error ? err.message : "Failed to load marks.",
+    return apiInternalError(
+      "events.marks.GET",
+      err,
+      "Failed to load marks.",
       500
     );
   }

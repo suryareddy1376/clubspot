@@ -397,7 +397,7 @@ function StepMockup({ stepId }: { stepId: number }) {
               Team + Round columns included
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] font-semibold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-cta)] text-[var(--accent-fg)] font-semibold">
             <FileXls size={15} weight="bold" aria-hidden="true" />
             Export event report (.xlsx)
           </span>
@@ -517,7 +517,7 @@ export function MainLandingClient({
 
             <Link
               href={portalHref}
-              className="hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-cta-ink)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+              className="hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
             >
               <span>{primaryCtaLabel}</span>
               <ArrowRight size={15} weight="bold" aria-hidden="true" />
@@ -559,7 +559,7 @@ export function MainLandingClient({
               <Link
                 href={portalHref}
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-cta-ink)]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
               >
                 <span>{primaryCtaLabel}</span>
                 <ArrowRight size={15} weight="bold" aria-hidden="true" />
@@ -578,7 +578,7 @@ export function MainLandingClient({
         ) : null}
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* HERO SECTION */}
         <section className="py-16 sm:py-20 lg:py-24 space-y-10">
           <div className="max-w-3xl space-y-6">
@@ -611,7 +611,7 @@ export function MainLandingClient({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <a
                 href="#walkthrough"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-6 text-sm font-semibold text-[var(--accent-cta-ink)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-6 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
               >
                 <span>Start Step-by-Step Guide</span>
                 <ArrowRight size={16} weight="bold" aria-hidden="true" />
@@ -753,8 +753,8 @@ export function MainLandingClient({
                     className={[
                       "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
                       selected
-                        ? "bg-[var(--bg-surface-3)] text-[var(--text-primary)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                        ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
+                        : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
                     ].join(" ")}
                   >
                     {tab.label}
@@ -809,7 +809,7 @@ export function MainLandingClient({
                         className={[
                           "font-mono text-xs font-semibold px-2 py-0.5 rounded-md",
                           selected
-                            ? "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)]"
+                            ? "bg-[var(--accent-cta)] text-[var(--accent-fg)]"
                             : "bg-[var(--bg-surface-2)] text-[var(--text-muted)]",
                         ].join(" ")}
                       >
@@ -924,7 +924,7 @@ export function MainLandingClient({
                   {isLastVisible ? (
                     <Link
                       href={portalHref}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-cta-ink)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                     >
                       <span>
                         {signedInRole ? "Open workspace" : "Sign in to start"}
@@ -938,7 +938,7 @@ export function MainLandingClient({
                         const next = visibleSteps[activeIndex + 1];
                         if (next) setActiveStepId(next.id);
                       }}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-cta-ink)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                     >
                       <span>Next step</span>
                       <ArrowRight size={15} weight="bold" aria-hidden="true" />
@@ -1098,8 +1098,8 @@ export function MainLandingClient({
                 className={[
                   "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
                   previewRole === "superior"
-                    ? "bg-[var(--bg-surface-3)] text-[var(--text-primary)]"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                    ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
+                    : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
                 ].join(" ")}
               >
                 Superior view
@@ -1112,8 +1112,8 @@ export function MainLandingClient({
                 className={[
                   "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
                   previewRole === "member"
-                    ? "bg-[var(--bg-surface-3)] text-[var(--text-primary)]"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                    ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
+                    : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
                 ].join(" ")}
               >
                 Member view

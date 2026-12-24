@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BackendDataClient } from "@/lib/aws/server";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
@@ -51,7 +51,7 @@ export interface AttendanceLogViewItem extends AttendanceLogRecord {
 
 /** Fetches all events ordered newest first, enriched with registration and attendance counts. */
 export async function listEventsWithCounts(
-  supabase: SupabaseClient
+  supabase: BackendDataClient
 ): Promise<EventWithCounts[]> {
   const { data: events, error: eventsError } = await supabase
     .from("events")
@@ -104,7 +104,7 @@ export async function listEventsWithCounts(
 
 /** Fetches the full registration roster for an event, including marks only for superiors. */
 export async function getEventRoster(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   eventId: string,
   role: MemberRole,
   defaultMaxMarks: number
@@ -300,7 +300,7 @@ export async function getEventRoster(
 
 /** Fetches a participant's profile and event participation history. */
 export async function getParticipantDetail(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   participantId: string,
   role: MemberRole
 ): Promise<{
@@ -469,7 +469,7 @@ export async function getParticipantDetail(
 
 /** Lists confidential files for superiors with optional search and category filters. */
 export async function listConfidentialFiles(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   filters?: { query?: string; category?: string; eventId?: string }
 ): Promise<
   (ConfidentialFileRecord & {
@@ -530,7 +530,7 @@ export async function listConfidentialFiles(
 
 /** Lists visible club accounts, excluding Super Admin records. */
 export async function listClubMembers(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   includeInactive: boolean,
   viewerRole: MemberRole = "member",
   viewerId?: string
@@ -559,7 +559,7 @@ export async function listClubMembers(
 
 /** Fetches club-wide participant, event, and registration data for the overall dashboard. */
 export async function getOverallDashboardSummary(
-  supabase: SupabaseClient
+  supabase: BackendDataClient
 ): Promise<OverallDashboardSummary> {
   const [participantsRes, eventsRes, registrationsRes] = await Promise.all([
     supabase.from("participants").select("id, department"),
@@ -620,7 +620,7 @@ export function extractRegNoFromEmail(email: string): string | null {
 }
 
 export async function getMemberAttendanceStatsMap(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   emails: string[]
 ): Promise<Map<string, MemberAttendanceStats>> {
   const result = new Map<string, MemberAttendanceStats>();
@@ -744,7 +744,7 @@ export interface MemberVolunteeringStats {
 
 /** Computes which events each club member has volunteered in (created or marked attendance). */
 export async function getMemberVolunteeringStatsMap(
-  supabase: SupabaseClient,
+  supabase: BackendDataClient,
   memberIds: string[]
 ): Promise<Map<string, MemberVolunteeringStats>> {
   const result = new Map<string, MemberVolunteeringStats>();

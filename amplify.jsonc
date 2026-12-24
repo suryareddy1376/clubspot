@@ -1,0 +1,38 @@
+{
+  "name": "clubspot",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "ClubSpot",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "minPasswordLength": 8,
+        "maxPasswordLength": 128
+      },
+      "trustedOrigins": [
+        "http://localhost:3000"
+      ]
+    }
+  },
+  "env": {
+    "preview": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "ClubSpot",
+          "emailAndPassword": {
+            "enabled": true,
+            "disableSignUp": true,
+            "minPasswordLength": 8,
+            "maxPasswordLength": 128
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
+import { vaultStorageProvider } from "@/lib/storage/s3-storage";
 import { apiError, apiInternalError } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -25,9 +25,9 @@ export async function GET(
     return apiError("Invalid file ID.", 400);
   }
 
-  if (!driveStorageProvider.isConfigured()) {
+  if (!vaultStorageProvider.isConfigured()) {
     return apiError(
-      "Google Drive credentials are not configured yet.",
+      "Private S3 Vault bucket is not configured yet.",
       503
     );
   }
@@ -49,7 +49,7 @@ export async function GET(
   if (!fileRow) return apiError("File not found.", 404);
 
   try {
-    const downloaded = await driveStorageProvider.downloadPrivateFile(
+    const downloaded = await vaultStorageProvider.downloadPrivateFile(
       fileRow.drive_file_id
     );
 
@@ -88,7 +88,7 @@ export async function GET(
     return apiInternalError(
       "files.download.GET",
       err,
-      "Failed to download file from Google Drive.",
+      "Failed to download file from private S3 Vault.",
       502
     );
   }

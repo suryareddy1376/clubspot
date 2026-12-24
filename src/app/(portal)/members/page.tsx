@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import {
   getMemberVolunteeringStatsMap,
   listClubMembers,
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MembersDirectoryPage() {
   const currentMember = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
   const members = await listClubMembers(
     supabase,
     false,

@@ -1,5 +1,5 @@
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import type { ParticipantRecord } from "@/lib/types/database";
 import {
   ParticipantsSearchClient,
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ParticipantsPage() {
   const member = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
 
   const { data: participants } = await supabase
     .from("participants")

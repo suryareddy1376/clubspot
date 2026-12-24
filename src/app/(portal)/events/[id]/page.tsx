@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
 import {
@@ -34,7 +34,7 @@ export default async function EventDetailPage({
   }
 
   const member = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
 
   const { data: event } = await supabase
     .from("events")

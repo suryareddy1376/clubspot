@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { isSupabaseAdminConfigured } from "@/lib/env";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isBackendConfigured } from "@/lib/env";
+import { createBackendAdminDataClient } from "@/lib/aws/admin";
+import type { BackendDataClient } from "@/lib/aws/server";
 import type { MemberRole } from "@/lib/types/database";
 
 export type ActivityAction =
@@ -34,7 +34,7 @@ export type ActivityAction =
   | "search.executed";
 
 export interface LogActivityInput {
-  supabase: SupabaseClient;
+  supabase: BackendDataClient;
   actor: { id: string; role: MemberRole };
   action: ActivityAction;
   targetType?: "member" | "event" | "participant" | "file" | "page";
@@ -57,8 +57,8 @@ export async function logActivity({
   if (actor.role === "super_admin") return;
 
   try {
-    if (dedupeWindowSeconds > 0 && targetId && isSupabaseAdminConfigured()) {
-      const admin = createSupabaseAdminClient();
+    if (dedupeWindowSeconds > 0 && targetId && isBackendConfigured()) {
+      const admin = createBackendAdminDataClient();
       const since = new Date(
         Date.now() - dedupeWindowSeconds * 1000
       ).toISOString();

@@ -1,5 +1,5 @@
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import { getMemberVolunteeringStatsMap } from "@/lib/data/club-queries";
 import { ProfileEditorClient } from "@/components/profile/ProfileEditorClient";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MyProfilePage() {
   const member = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
   const volunteeringMap = await getMemberVolunteeringStatsMap(supabase, [
     member.id,
   ]);

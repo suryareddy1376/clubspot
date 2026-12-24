@@ -1,37 +1,13 @@
 #!/usr/bin/env node
 /**
- * Bootstrap the initial Superior (office bearer / faculty coordinator) account.
+ * Bootstrap a Superior (office bearer / faculty coordinator) account on Amplify Gen 3.
  * Usage:
- *   node scripts/bootstrap-superior.mjs <email> <password> "<Full Name>"
+ *   AMPLIFY_BACKEND_URL=https://... AWS_REGION=ap-southeast-2 node scripts/bootstrap-superior.mjs <email> <password> "<Full Name>"
  */
 
-import fs from "node:fs";
-import path from "node:path";
-import { createClient } from "@supabase/supabase-js";
-
-function loadEnvFile(filePath) {
-  if (!fs.existsSync(filePath)) return;
-  const raw = fs.readFileSync(filePath, "utf8");
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eqIndex = trimmed.indexOf("=");
-    if (eqIndex <= 0) continue;
-    const key = trimmed.slice(0, eqIndex).trim();
-    let value = trimmed.slice(eqIndex + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!process.env[key]) {
-      process.env[key] = value;
-    }
-  }
-}
-
-loadEnvFile(path.resolve(process.cwd(), ".env.local"));
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
+import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 
 const [, , emailArg, passwordArg, fullNameArg] = process.argv;
 
@@ -42,18 +18,17 @@ if (!emailArg || !passwordArg || !fullNameArg) {
   process.exit(1);
 }
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const backendUrl = process.env.AMPLIFY_BACKEND_URL?.trim().replace(/\/+$/, "");
+const region = process.env.AWS_REGION?.trim() || "ap-southeast-2";
 
-if (!supabaseUrl || !serviceRoleKey) {
-  console.error(
-    "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local"
-  );
+if (!backendUrl) {
+  console.error("Missing AMPLIFY_BACKEND_URL environment variable.");
   process.exit(1);
 }
 
-const admin = createClient(supabaseUrl, serviceRoleKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
+const authAdmin = createServerAdmin({ baseUrl: `${backendUrl}/auth`, region });
+const adminDb = createClient(backendUrl, {
+  awsCredentialsProvider: fromNodeProviderChain(),
 });
 
 async function main() {
@@ -64,36 +39,33 @@ async function main() {
     throw new Error("Password must be at least 8 characters long.");
   }
 
-  const { data: created, error: createError } =
-    await admin.auth.admin.createUser({
-      email,
-      password: passwordArg,
-      email_confirm: true,
-    });
+  const { data: created, error: createError } = await authAdmin.createUser({
+    email,
+    password: passwordArg,
+    name: fullName,
+    data: { emailVerified: true },
+  });
 
   let userId = created?.user?.id;
 
   if (createError) {
-    if (!createError.message.toLowerCase().includes("already")) {
-      throw createError;
-    }
-    const { data: listData, error: listError } =
-      await admin.auth.admin.listUsers({ perPage: 1000 });
-    if (listError) throw listError;
-    const existing = listData.users.find(
+    const { data: listData, error: listError } = await authAdmin.listUsers({
+      search: { field: "email", value: email },
+      limit: 50,
+    });
+    if (listError) throw createError;
+    const existing = listData?.users?.find(
       (u) => u.email?.toLowerCase() === email
     );
-    if (!existing) {
-      throw createError;
-    }
+    if (!existing) throw createError;
     userId = existing.id;
   }
 
   if (!userId) {
-    throw new Error("Could not resolve Supabase Auth user ID.");
+    throw new Error("Could not resolve Amplify Auth user ID.");
   }
 
-  const { error: upsertError } = await admin.from("members").upsert(
+  const { error: upsertError } = await adminDb.from("members").upsert(
     {
       id: userId,
       email,
@@ -104,9 +76,7 @@ async function main() {
     { onConflict: "id" }
   );
 
-  if (upsertError) {
-    throw upsertError;
-  }
+  if (upsertError) throw upsertError;
 
   console.log(`Bootstrap complete. Superior account ready for ${email} (${userId}).`);
 }

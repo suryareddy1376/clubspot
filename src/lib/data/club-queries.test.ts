@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BackendDataClient } from "@/lib/aws/server";
 import { describe, expect, it, vi } from "vitest";
 import {
   extractRegNoFromEmail,
@@ -46,7 +46,7 @@ describe("member attendance lookup", () => {
           })),
         };
       }),
-    } as unknown as SupabaseClient;
+    } as unknown as BackendDataClient;
 
     const stats = await getMemberAttendanceStatsMap(supabase, [
       " 99240040053@KLU.AC.IN ",
@@ -125,7 +125,7 @@ describe("member attendance lookup", () => {
           })),
         };
       }),
-    } as unknown as SupabaseClient;
+    } as unknown as BackendDataClient;
 
     const volunteering = await getMemberVolunteeringStatsMap(supabase, ["m1", "m3"]);
     expect(volunteering.get("m1")).toEqual({

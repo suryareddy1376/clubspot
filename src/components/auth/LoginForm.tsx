@@ -13,12 +13,13 @@ import { Card } from "@/components/ui/Card";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getRoleHome } from "@/lib/auth/roles";
+import { createAmplifyBrowserClient } from "@/lib/aws/client";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { BrandMark } from "@/components/shared/BrandMark";
 import { loginSchema } from "@/lib/validation/schemas";
 
 interface LoginFormProps {
-  supabaseConfigured: boolean;
+  backendConfigured: boolean;
   initialBanner?: {
     tone: "warning" | "danger" | "info";
     message: string;
@@ -26,7 +27,7 @@ interface LoginFormProps {
 }
 
 export function LoginForm({
-  supabaseConfigured,
+  backendConfigured,
   initialBanner,
 }: LoginFormProps) {
   const router = useRouter();
@@ -39,7 +40,7 @@ export function LoginForm({
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
-  const authReady = supabaseConfigured;
+  const authReady = backendConfigured;
 
   async function performLogin(targetEmail: string, targetPassword: string) {
     setSubmitError(null);
@@ -61,18 +62,58 @@ export function LoginForm({
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/auth/login", {
+      // 1. Rate-limit check on server
+      const checkRes = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ email: parsed.data.email, action: "check" }),
+      });
+      if (!checkRes.ok) {
+        const errPayload = (await checkRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setSubmitError(
+          errPayload.error ?? "Too many login attempts. Please wait and try again."
+        );
+        return;
+      }
+
+      // 2. Authenticate directly against Amplify Gen 3 Auth (writes session cookie)
+      const backend = createAmplifyBrowserClient();
+      const { error: signInError } = await backend.auth.signIn.email({
+        email: parsed.data.email,
+        password: parsed.data.password,
       });
 
-      const payload = (await response.json()) as {
+      if (signInError) {
+        if (signInError.code === "BANNED_USER") {
+          setSubmitError(
+            "Your account has been deactivated. Contact a club superior."
+          );
+        } else if (signInError.status === 0) {
+          setSubmitError(
+            "Cannot reach authentication server. Check your connection and try again."
+          );
+        } else {
+          setSubmitError("Invalid email or password.");
+        }
+        return;
+      }
+
+      // 3. Verify active ClubSpot member record & fetch role destination
+      const verifyRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: parsed.data.email, action: "verify" }),
+      });
+
+      const payload = (await verifyRes.json().catch(() => ({}))) as {
         error?: string;
         member?: { role: "member" | "superior" | "super_admin" };
       };
 
-      if (!response.ok || !payload.member) {
+      if (!verifyRes.ok || !payload.member) {
+        await backend.auth.signOut().catch(() => undefined);
         setSubmitError(
           payload.error ?? "Sign in failed. Check your credentials and try again."
         );
@@ -127,11 +168,11 @@ export function LoginForm({
           </p>
         </div>
 
-        {!supabaseConfigured ? (
+        {!backendConfigured ? (
           <InlineAlert
             tone="warning"
-            title="Credentials pending"
-            message="Supabase environment variables are not configured yet. Add your project keys in .env.local."
+            title="Backend pending"
+            message="AWS Amplify Gen 3 backend variables are not configured yet. Run 'aws amplifygen3 local run' locally or deploy the app."
           />
         ) : null}
 
@@ -171,12 +212,21 @@ export function LoginForm({
             </div>
           </FieldWrapper>
 
-          <FieldWrapper
-            id="login-password"
-            label="Password"
-            error={fieldErrors.password}
-            required
-          >
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="login-password"
+                className="title-4 text-[var(--text-primary)]"
+              >
+                Password <span className="text-[var(--danger-text)]">*</span>
+              </label>
+              <Link
+                href="/forgot-password"
+                className="caption-4 text-[var(--accent-text)] hover:underline club-transition"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <Input
               id="login-password"
               name="password"
@@ -188,7 +238,12 @@ export function LoginForm({
               hasError={Boolean(fieldErrors.password)}
               disabled={!authReady || submitting}
             />
-          </FieldWrapper>
+            {fieldErrors.password ? (
+              <p className="caption-4 text-[var(--danger-text)]">
+                {fieldErrors.password}
+              </p>
+            ) : null}
+          </div>
 
           <Button
             type="submit"

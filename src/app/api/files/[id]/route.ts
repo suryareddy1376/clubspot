@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
+import { vaultStorageProvider } from "@/lib/storage/s3-storage";
 import { fileRenameSchema } from "@/lib/validation/schemas";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type { ConfidentialFileRecord } from "@/lib/types/database";
@@ -86,14 +86,14 @@ export async function DELETE(
   }
   if (!fileRow) return apiError("File record not found.", 404);
 
-  if (driveStorageProvider.isConfigured()) {
+  if (vaultStorageProvider.isConfigured()) {
     try {
-      await driveStorageProvider.deletePrivateFile(fileRow.drive_file_id);
+      await vaultStorageProvider.deletePrivateFile(fileRow.drive_file_id);
     } catch (err) {
-      return apiError(
-        err instanceof Error
-          ? `Could not delete file from Google Drive: ${err.message}`
-          : "Could not delete file from Google Drive.",
+      return apiInternalError(
+        "files.DELETE.storage",
+        err,
+        "Could not delete file from private S3 Vault.",
         502
       );
     }

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentMemberContext } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isBackendConfigured } from "@/lib/env";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { getRoleHome } from "@/lib/auth/roles";
 
@@ -37,7 +37,7 @@ export default async function LoginPage({
       className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-canvas)]"
     >
       <LoginForm
-        supabaseConfigured={isSupabaseConfigured()}
+        backendConfigured={isBackendConfigured()}
         initialBanner={initialBanner}
       />
     </main>

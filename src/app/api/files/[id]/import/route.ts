@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
+import { vaultStorageProvider } from "@/lib/storage/s3-storage";
 import { parseParticipantMatrix } from "@/lib/excel/column-mapping";
 import { readSpreadsheetMatrix } from "@/lib/excel/workbook";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
@@ -40,9 +40,9 @@ export async function POST(
     return apiError("Invalid file ID.", 400);
   }
 
-  if (!driveStorageProvider.isConfigured()) {
+  if (!vaultStorageProvider.isConfigured()) {
     return apiError(
-      "Google Drive credentials are not configured yet.",
+      "Private S3 Vault bucket is not configured yet.",
       503
     );
   }
@@ -89,7 +89,7 @@ export async function POST(
   }
 
   try {
-    const downloaded = await driveStorageProvider.downloadPrivateFile(
+    const downloaded = await vaultStorageProvider.downloadPrivateFile(
       fileRow.drive_file_id
     );
     const buffer = await streamToBuffer(downloaded.stream);
@@ -161,7 +161,7 @@ export async function POST(
     return apiInternalError(
       "files.import.POST",
       err,
-      "Failed to import Drive spreadsheet.",
+      "Failed to import Vault spreadsheet.",
       502
     );
   }

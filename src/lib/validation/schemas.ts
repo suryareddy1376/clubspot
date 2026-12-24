@@ -110,12 +110,12 @@ export function normalizeEventTeamConfig(input: {
 }
 
 export const eventVolunteerAddSchema = z.object({
-  member_id: z.string().uuid("Select a valid club member."),
+  member_id: z.string().trim().min(1, "Select a valid club member.").max(128),
   can_mark_attendance: z.boolean().default(true),
 });
 
 export const eventVolunteerUpdateSchema = z.object({
-  member_id: z.string().uuid("Invalid club member ID."),
+  member_id: z.string().trim().min(1, "Invalid club member ID.").max(128),
   can_mark_attendance: z.boolean(),
 });
 
@@ -298,4 +298,47 @@ export const participantUpdateSchema = z.object({
     )
     .default(""),
   phone: z.string().trim().max(30).default(""),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid club email address.")
+    .toLowerCase(),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(128, "Password must be 128 characters or fewer."),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password."),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters.")
+      .max(128, "New password must be 128 characters or fewer."),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "New passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const adminResetPasswordSchema = z.object({
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be 128 characters or fewer."),
+  revokeSessions: z.boolean().default(true),
 });

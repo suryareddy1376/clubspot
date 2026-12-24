@@ -1,6 +1,6 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { listConfidentialFiles } from "@/lib/data/club-queries";
-import { driveStorageProvider } from "@/lib/drive/google-drive-provider";
+import { vaultStorageProvider } from "@/lib/storage/s3-storage";
 import {
   ALLOWED_FILE_MIME_TYPES,
   fileUploadMetaSchema,
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     });
     return apiOk({
       files,
-      driveConfigured: driveStorageProvider.isConfigured(),
+      driveConfigured: vaultStorageProvider.isConfigured(),
     });
   } catch (err) {
     return apiInternalError(
@@ -61,9 +61,9 @@ export async function POST(request: Request) {
   const auth = await requireApiAuth("superior");
   if (!auth.ok) return auth.response;
 
-  if (!driveStorageProvider.isConfigured()) {
+  if (!vaultStorageProvider.isConfigured()) {
     return apiError(
-      "Google Drive credentials are not configured yet. Connect Google Drive in Integrations or add credentials to .env.local.",
+      "Private S3 Vault bucket is not configured yet. Connect the S3 Vault integration in Amplify Gen 3.",
       503
     );
   }
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
   let uploadedDriveFileId: string | null = null;
 
   try {
-    const uploaded = await driveStorageProvider.uploadPrivateFile({
+    const uploaded = await vaultStorageProvider.uploadPrivateFile({
       fileName: fileEntry.name,
       mimeType: resolvedMime,
       content: buffer,
@@ -166,14 +166,14 @@ export async function POST(request: Request) {
     return apiOk({ file: data }, 201);
   } catch (err) {
     if (uploadedDriveFileId) {
-      await driveStorageProvider
+      await vaultStorageProvider
         .deletePrivateFile(uploadedDriveFileId)
         .catch(() => undefined);
     }
     return apiInternalError(
       "files.POST",
       err,
-      "Failed to upload file to Google Drive.",
+      "Failed to upload file to private S3 Vault.",
       500
     );
   }

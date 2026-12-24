@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
+import {
+  downloadMemberPhoto,
+  isPhotosStorageConfigured,
+} from "@/lib/storage/s3-storage";
 import { apiError } from "@/lib/utils/api-response";
 
-const uuidSchema = z.string().uuid();
+const memberIdSchema = z.string().trim().min(1).max(128);
 
 export async function GET(
   _request: Request,
@@ -13,8 +17,12 @@ export async function GET(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  if (!uuidSchema.safeParse(id).success) {
+  if (!memberIdSchema.safeParse(id).success) {
     return apiError("Invalid member ID.", 400);
+  }
+
+  if (!isPhotosStorageConfigured()) {
+    return apiError("Photo storage is not configured yet.", 503);
   }
 
   const { data: member } = await auth.supabase
@@ -27,20 +35,17 @@ export async function GET(
     return apiError("Photo not found.", 404);
   }
 
-  const { data: blob, error } = await auth.supabase.storage
-    .from("member-photos")
-    .download(member.photo_path);
-
-  if (error || !blob) {
+  const photo = await downloadMemberPhoto(member.photo_path);
+  if (!photo) {
     return apiError("Could not load profile photo.", 404);
   }
 
-  const arrayBuffer = await blob.arrayBuffer();
-  return new NextResponse(arrayBuffer, {
+  return new NextResponse(new Uint8Array(photo.buffer), {
     status: 200,
     headers: {
-      "Content-Type": blob.type || "image/jpeg",
-      "Cache-Control": "private, max-age=300",
+      "Content-Type": photo.contentType,
+      // Cache avatars in the browser to minimize S3 GET requests under Free Tier caps.
+      "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
   });

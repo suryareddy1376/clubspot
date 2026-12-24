@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BackendDataClient } from "@/lib/aws/server";
 import type { MemberRecord } from "@/lib/types/database";
 
 const mockMemberUser: MemberRecord = {
@@ -19,7 +19,7 @@ const mockMemberUser: MemberRecord = {
   updated_at: "2026-12-01T00:00:00Z",
 };
 
-const mockSupabase = {} as SupabaseClient;
+const mockSupabase = {} as BackendDataClient;
 
 vi.mock("@/lib/auth/session", async () => {
   const { apiError } = await import("@/lib/utils/api-response");
@@ -47,6 +47,7 @@ import { GET as getDashboard } from "@/app/api/dashboard/route";
 import { GET as getOverallReport } from "@/app/api/reports/overall/route";
 import { POST as createMember } from "@/app/api/members/route";
 import { PATCH as patchMember } from "@/app/api/members/[id]/route";
+import { POST as resetMemberPassword } from "@/app/api/members/[id]/password/route";
 import { GET as getAdminActivity } from "@/app/api/admin/activity/route";
 import { DELETE as bulkDeleteParticipants } from "@/app/api/participants/route";
 import { DELETE as deleteParticipant } from "@/app/api/participants/[id]/route";
@@ -150,5 +151,22 @@ describe("API role-based access control for members", () => {
       })
     );
     expect(bulkRes.status).toBe(403);
+  });
+
+  it("blocks members from resetting another member's password", async () => {
+    const res = await resetMemberPassword(
+      new Request("http://localhost/api/members/other-user/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: "new-secure-password-123",
+          revokeSessions: true,
+        }),
+      }),
+      {
+        params: Promise.resolve({ id: "other-user" }),
+      }
+    );
+    expect(res.status).toBe(403);
   });
 });

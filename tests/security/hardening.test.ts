@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { sanitizeSpreadsheetCell } from "@/lib/excel/workbook";
 import { validateVaultFileSignature } from "@/lib/security/file-signature";
-import { GET as driveAuthUrlGet } from "@/app/api/drive/auth-url/route";
-import { GET as driveCallbackGet } from "@/app/api/drive/callback/route";
+import { isPhotosStorageConfigured, isVaultStorageConfigured } from "@/lib/storage/s3-storage";
 
 describe("spreadsheet formula injection sanitization", () => {
   it("prefixes dangerous formula starters with a single quote", () => {
@@ -83,26 +82,28 @@ describe("vault file magic-byte validation", () => {
   });
 });
 
-describe("Google Drive OAuth setup flag gating", () => {
-  const originalFlag = process.env.ENABLE_DRIVE_OAUTH_SETUP;
+describe("Private S3 storage configuration checks", () => {
+  const originalPhotos = process.env.PHOTOS_BUCKET_NAME;
+  const originalVault = process.env.VAULT_BUCKET_NAME;
 
   afterEach(() => {
-    if (originalFlag === undefined) {
-      delete process.env.ENABLE_DRIVE_OAUTH_SETUP;
-    } else {
-      process.env.ENABLE_DRIVE_OAUTH_SETUP = originalFlag;
-    }
+    if (originalPhotos === undefined) delete process.env.PHOTOS_BUCKET_NAME;
+    else process.env.PHOTOS_BUCKET_NAME = originalPhotos;
+    if (originalVault === undefined) delete process.env.VAULT_BUCKET_NAME;
+    else process.env.VAULT_BUCKET_NAME = originalVault;
   });
 
-  it("returns 403 on auth-url and callback when ENABLE_DRIVE_OAUTH_SETUP is not true", async () => {
-    delete process.env.ENABLE_DRIVE_OAUTH_SETUP;
+  it("reports unconfigured when bucket env vars are unset", () => {
+    delete process.env.PHOTOS_BUCKET_NAME;
+    delete process.env.VAULT_BUCKET_NAME;
+    expect(isPhotosStorageConfigured()).toBe(false);
+    expect(isVaultStorageConfigured()).toBe(false);
+  });
 
-    const authUrlRes = await driveAuthUrlGet();
-    expect(authUrlRes.status).toBe(403);
-
-    const callbackRes = await driveCallbackGet(
-      new Request("http://localhost/api/drive/callback?code=abc&state=xyz")
-    );
-    expect(callbackRes.status).toBe(403);
+  it("reports configured when bucket env vars are set", () => {
+    process.env.PHOTOS_BUCKET_NAME = "clubspot-member-photos-test";
+    process.env.VAULT_BUCKET_NAME = "clubspot-files-vault-test";
+    expect(isPhotosStorageConfigured()).toBe(true);
+    expect(isVaultStorageConfigured()).toBe(true);
   });
 });

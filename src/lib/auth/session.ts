@@ -1,45 +1,42 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { isSupabaseConfigured } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { NextResponse } from "next/server";
+import { isBackendConfigured } from "@/lib/env";
+import {
+  getServerBackendContext,
+  type BackendDataClient,
+} from "@/lib/aws/server";
 import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import type { MemberRecord } from "@/lib/types/database";
 import { apiError } from "@/lib/utils/api-response";
-import type { NextResponse } from "next/server";
 
 export type ApiAuthResult =
   | {
       ok: true;
       member: MemberRecord;
-      supabase: SupabaseClient;
+      supabase: BackendDataClient;
     }
   | {
       ok: false;
       response: NextResponse;
     };
 
-/** Loads the authenticated active member profile using verified getUser(). */
+/** Loads the authenticated active member profile using verified Amplify Gen 3 session. */
 export async function getCurrentMemberContext(): Promise<{
   member: MemberRecord | null;
   deactivated: boolean;
   configured: boolean;
 }> {
-  if (!isSupabaseConfigured()) {
+  if (!isBackendConfigured()) {
     return { member: null, deactivated: false, configured: false };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const { user, client } = await getServerBackendContext();
+  if (!user) {
     return { member: null, deactivated: false, configured: true };
   }
 
-  const { data: memberRow, error: memberError } = await supabase
+  const { data: memberRow, error: memberError } = await client
     .from("members")
     .select("*")
     .eq("id", user.id)
@@ -71,7 +68,7 @@ export const requireActiveMember = cache(async (): Promise<MemberRecord> => {
   return ctx.member;
 });
 
-/** Server Component guard requiring an active superior role. */
+/** Server Component guard requiring an active superior (or super_admin) role. */
 export async function requireActiveSuperior(): Promise<MemberRecord> {
   const member = await requireActiveMember();
   if (!isSuperiorOrAbove(member.role)) {
@@ -93,30 +90,25 @@ export async function requireSuperAdmin(): Promise<MemberRecord> {
 export async function requireApiAuth(
   requiredRole: "member" | "superior" = "member"
 ): Promise<ApiAuthResult> {
-  if (!isSupabaseConfigured()) {
+  if (!isBackendConfigured()) {
     return {
       ok: false,
       response: apiError(
-        "Supabase credentials are not configured yet.",
+        "Amplify Gen 3 backend is not configured yet.",
         503
       ),
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const { user, client } = await getServerBackendContext();
+  if (!user) {
     return {
       ok: false,
       response: apiError("Authentication required.", 401),
     };
   }
 
-  const { data: memberRow, error: memberError } = await supabase
+  const { data: memberRow, error: memberError } = await client
     .from("members")
     .select("*")
     .eq("id", user.id)
@@ -149,5 +141,5 @@ export async function requireApiAuth(
     };
   }
 
-  return { ok: true, member: memberRow, supabase };
+  return { ok: true, member: memberRow, supabase: client };
 }

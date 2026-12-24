@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  Key,
   MagnifyingGlass,
   Plus,
   ShieldCheck,
@@ -51,6 +52,12 @@ export function MembersAdminClient({
   const [pendingToggle, setPendingToggle] = React.useState<MemberRecord | null>(
     null
   );
+  const [passwordTarget, setPasswordTarget] =
+    React.useState<MemberRecord | null>(null);
+  const [resetNewPassword, setResetNewPassword] = React.useState("");
+  const [revokeSessions, setRevokeSessions] = React.useState(true);
+  const [resettingPassword, setResettingPassword] = React.useState(false);
+  const [resetError, setResetError] = React.useState<string | null>(null);
   const [updatingId, setUpdatingId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger" | "warning";
@@ -164,6 +171,54 @@ export function MembersAdminClient({
     }
   }
 
+  async function handleResetPassword(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!passwordTarget) return;
+    setResetError(null);
+    setFeedback(null);
+
+    if (resetNewPassword.length < 8 || resetNewPassword.length > 128) {
+      setResetError("Password must be between 8 and 128 characters.");
+      return;
+    }
+
+    setResettingPassword(true);
+    try {
+      const res = await fetch(`/api/members/${passwordTarget.id}/password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: resetNewPassword,
+          revokeSessions,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        sessionsRevoked?: boolean;
+      };
+
+      if (!res.ok) {
+        setResetError(payload.error ?? "Failed to reset password.");
+        return;
+      }
+
+      const targetEmail = passwordTarget.email;
+      setPasswordTarget(null);
+      setResetNewPassword("");
+      setRevokeSessions(true);
+      setFeedback({
+        tone: "success",
+        message: payload.sessionsRevoked
+          ? `Password reset for ${targetEmail} and existing sessions signed out.`
+          : `Password reset for ${targetEmail}.`,
+      });
+    } catch {
+      setResetError("Network error while resetting password.");
+    } finally {
+      setResettingPassword(false);
+    }
+  }
+
   async function handleConfirmActiveToggle() {
     if (!pendingToggle) return;
     setUpdatingId(pendingToggle.id);
@@ -241,8 +296,8 @@ export function MembersAdminClient({
       {!adminConfigured ? (
         <InlineAlert
           tone="warning"
-          title="Service role key required for creating new logins"
-          message="Add SUPABASE_SERVICE_ROLE_KEY in .env.local / Vercel Environment Variables to add new member logins. You can still edit existing members' Superior/Member permissions below."
+          title="Amplify Gen 3 backend required for creating new logins"
+          message="Connect the AWS Amplify Gen 3 backend to create new member logins. You can still edit existing members' Superior/Member permissions below."
         />
       ) : null}
 
@@ -329,6 +384,21 @@ export function MembersAdminClient({
                   <option value="member">Member</option>
                   <option value="superior">Superior</option>
                 </Select>
+
+                <Button
+                  size="md"
+                  variant="secondary"
+                  disabled={isBusy || !adminConfigured}
+                  onClick={() => {
+                    setResetError(null);
+                    setResetNewPassword("");
+                    setRevokeSessions(true);
+                    setPasswordTarget(m);
+                  }}
+                >
+                  <Key size={16} weight="bold" aria-hidden="true" />
+                  <span>Reset password</span>
+                </Button>
 
                 <Button
                   size="md"
@@ -475,6 +545,99 @@ export function MembersAdminClient({
                 </Button>
               </div>
             </form>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Reset Member Password Modal */}
+      {passwordTarget ? (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-member-password-title"
+        >
+          <div className="flex min-h-full items-start justify-center sm:items-center">
+            <Card
+              surface={3}
+              className="av-enter my-auto w-full max-w-md space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+                <div className="flex items-center gap-2">
+                  <Key size={20} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
+                  <h2 id="reset-member-password-title" className="heading-6 text-[var(--text-primary)]">
+                    Reset password
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close reset password dialog"
+                  onClick={() => setPasswordTarget(null)}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="body-6 text-[var(--text-secondary)]">
+                Set a new temporary password for{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {passwordTarget.email}
+                </strong>
+                . Share it securely and ask them to change it on their Profile page.
+              </p>
+
+              {resetError ? <InlineAlert tone="danger" message={resetError} /> : null}
+
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <FieldWrapper
+                  id="admin-reset-new-password"
+                  label="New password"
+                  hint="Minimum 8 characters"
+                  required
+                >
+                  <Input
+                    id="admin-reset-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    required
+                    disabled={resettingPassword}
+                  />
+                </FieldWrapper>
+
+                <label className="flex items-center gap-2.5 caption-2 text-[var(--text-secondary)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={revokeSessions}
+                    onChange={(e) => setRevokeSessions(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[var(--accent-cta)]"
+                    disabled={resettingPassword}
+                  />
+                  <span>Sign out this member from all active devices</span>
+                </label>
+
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setPasswordTarget(null)}
+                    disabled={resettingPassword}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={resettingPassword}
+                  >
+                    {resettingPassword ? "Resetting..." : "Set new password"}
+                  </Button>
+                </div>
+              </form>
             </Card>
           </div>
         </div>

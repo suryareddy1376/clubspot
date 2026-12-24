@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isBackendConfigured } from "@/lib/env";
 
 const PUBLIC_PATHS = new Set([
   "/",
   "/login",
+  "/forgot-password",
+  "/reset-password",
   "/api/health",
   "/api/auth/login",
   "/api/auth/logout",
@@ -27,17 +28,32 @@ function withNoCache(res: NextResponse, request: NextRequest): NextResponse {
   return res;
 }
 
+/**
+ * Edge-safe check for Amplify Gen 3 session cookies.
+ * Full JWT verification, active-member lookup, and RBAC checks run in Node.js
+ * inside requireActiveMember() / requireApiAuth() on every page and API route.
+ */
+function hasAmplifySessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some(({ name, value }) => {
+    if (!value) return false;
+    return (
+      name.includes("amplifygen3.session") ||
+      (name.endsWith(".session") && value.length > 10)
+    );
+  });
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (!isSupabaseConfigured()) {
+  if (!isBackendConfigured()) {
     if (pathname === "/" || pathname === "/login" || pathname === "/api/health") {
       return withNoCache(NextResponse.next(), request);
     }
     if (pathname.startsWith("/api/")) {
       return withNoCache(
         NextResponse.json(
-          { error: "Supabase credentials are not configured yet." },
+          { error: "Amplify Gen 3 backend is not configured yet." },
           { status: 503 }
         ),
         request
@@ -49,58 +65,11 @@ export async function middleware(request: NextRequest) {
     return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some(
-      ({ name }) =>
-        name.startsWith("sb-") && /-auth-token(?:\.\d+)?$/.test(name)
-    );
-  if (isPublicPath(pathname) && !hasAuthCookie) {
+  if (isPublicPath(pathname)) {
     return withNoCache(NextResponse.next(), request);
   }
 
-  let response = withNoCache(
-    NextResponse.next({
-      request: {
-        headers: request.headers,
-      },
-    }),
-    request
-  );
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-
-  const supabase = createServerClient(url, anonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        response = withNoCache(
-          NextResponse.next({
-            request,
-          }),
-          request
-        );
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    if (isPublicPath(pathname)) {
-      return response;
-    }
+  if (!hasAmplifySessionCookie(request)) {
     if (pathname.startsWith("/api/")) {
       return withNoCache(
         NextResponse.json(
@@ -115,7 +84,14 @@ export async function middleware(request: NextRequest) {
     return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
-  return response;
+  return withNoCache(
+    NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    }),
+    request
+  );
 }
 
 export const config = {

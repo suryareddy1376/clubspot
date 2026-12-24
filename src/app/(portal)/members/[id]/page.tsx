@@ -8,7 +8,7 @@ import {
   LinkedinLogo,
 } from "@phosphor-icons/react/ssr";
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import { getMemberVolunteeringStatsMap } from "@/lib/data/club-queries";
 import { formatDisplayDate } from "@/lib/utils/format";
 import type { MemberRecord } from "@/lib/types/database";
@@ -26,12 +26,12 @@ export default async function MemberProfileViewPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!z.string().uuid().safeParse(id).success) {
+  if (!z.string().trim().min(1).max(128).safeParse(id).success) {
     notFound();
   }
 
   const currentMember = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
 
   const { data: profile } = await supabase
     .from("members")

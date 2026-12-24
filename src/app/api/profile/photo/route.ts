@@ -1,6 +1,11 @@
 import { requireApiAuth } from "@/lib/auth/session";
+import {
+  deleteMemberPhoto,
+  isPhotosStorageConfigured,
+  uploadMemberPhoto,
+} from "@/lib/storage/s3-storage";
 import { MAX_PROFILE_PHOTO_BYTES } from "@/lib/validation/schemas";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 
 function detectImageType(
@@ -36,6 +41,10 @@ export async function POST(request: Request) {
   const auth = await requireApiAuth("member");
   if (!auth.ok) return auth.response;
 
+  if (!isPhotosStorageConfigured()) {
+    return apiError("Private photo storage bucket is not configured yet.", 503);
+  }
+
   const formData = await request.formData();
   const fileEntry = formData.get("photo");
   if (!(fileEntry instanceof File)) {
@@ -63,19 +72,16 @@ export async function POST(request: Request) {
   }
 
   const previousPath = auth.member.photo_path;
-  const storagePath = `${auth.member.id}/avatar-${Date.now()}.${detected.ext}`;
+  const storagePath = `member-photos/${auth.member.id}/avatar-${Date.now()}.${detected.ext}`;
 
-  const { error: uploadError } = await auth.supabase.storage
-    .from("member-photos")
-    .upload(storagePath, buffer, {
-      contentType: detected.mime,
-      upsert: true,
-    });
-
-  if (uploadError) {
-    return apiError(
-      `Photo upload failed: ${uploadError.message}`,
-      400
+  try {
+    await uploadMemberPhoto(storagePath, buffer, detected.mime);
+  } catch (err) {
+    return apiInternalError(
+      "profile.photo.POST.s3",
+      err,
+      "Photo upload failed.",
+      502
     );
   }
 
@@ -85,18 +91,17 @@ export async function POST(request: Request) {
     .eq("id", auth.member.id);
 
   if (updateError) {
-    await auth.supabase.storage
-      .from("member-photos")
-      .remove([storagePath])
-      .catch(() => undefined);
-    return apiError(updateError.message, 400);
+    await deleteMemberPhoto(storagePath).catch(() => undefined);
+    return apiInternalError(
+      "profile.photo.POST.db",
+      updateError,
+      "Failed to update member photo record.",
+      400
+    );
   }
 
   if (previousPath && previousPath !== storagePath) {
-    await auth.supabase.storage
-      .from("member-photos")
-      .remove([previousPath])
-      .catch(() => undefined);
+    await deleteMemberPhoto(previousPath).catch(() => undefined);
   }
 
   await logActivity({
@@ -117,11 +122,8 @@ export async function DELETE() {
   if (!auth.ok) return auth.response;
 
   const currentPath = auth.member.photo_path;
-  if (currentPath) {
-    await auth.supabase.storage
-      .from("member-photos")
-      .remove([currentPath])
-      .catch(() => undefined);
+  if (currentPath && isPhotosStorageConfigured()) {
+    await deleteMemberPhoto(currentPath).catch(() => undefined);
   }
 
   const { error } = await auth.supabase
@@ -130,7 +132,12 @@ export async function DELETE() {
     .eq("id", auth.member.id);
 
   if (error) {
-    return apiError(error.message, 400);
+    return apiInternalError(
+      "profile.photo.DELETE",
+      error,
+      "Failed to remove profile photo.",
+      400
+    );
   }
 
   await logActivity({

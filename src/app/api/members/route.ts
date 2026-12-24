@@ -1,7 +1,10 @@
 import { requireApiAuth } from "@/lib/auth/session";
 import { listClubMembers } from "@/lib/data/club-queries";
-import { isSupabaseAdminConfigured } from "@/lib/env";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isBackendConfigured } from "@/lib/env";
+import {
+  createBackendAdminDataClient,
+  createBackendAuthAdmin,
+} from "@/lib/aws/admin";
 import { memberCreateSchema } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
@@ -35,9 +38,9 @@ export async function POST(request: Request) {
   const auth = await requireApiAuth("superior");
   if (!auth.ok) return auth.response;
 
-  if (!isSupabaseAdminConfigured()) {
+  if (!isBackendConfigured()) {
     return apiError(
-      "SUPABASE_SERVICE_ROLE_KEY is required in .env.local to provision new member accounts.",
+      "Amplify Gen 3 backend is not configured yet.",
       503
     );
   }
@@ -57,15 +60,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const admin = createSupabaseAdminClient();
+  const authAdmin = createBackendAuthAdmin();
   const { data: createdAuth, error: createAuthError } =
-    await admin.auth.admin.createUser({
+    await authAdmin.createUser({
       email: parsed.data.email,
       password: parsed.data.password,
-      email_confirm: true,
+      name: parsed.data.full_name,
+      data: { emailVerified: true },
     });
 
-  if (createAuthError || !createdAuth.user) {
+  if (createAuthError || !createdAuth?.user) {
     return apiError(
       createAuthError?.message ?? "Could not create authentication user.",
       400
@@ -73,7 +77,8 @@ export async function POST(request: Request) {
   }
 
   const userId = createdAuth.user.id;
-  const { data: insertedMember, error: insertError } = await admin
+  const adminDb = createBackendAdminDataClient();
+  const { data: insertedMember, error: insertError } = await adminDb
     .from("members")
     .insert({
       id: userId,
@@ -88,9 +93,11 @@ export async function POST(request: Request) {
     .single<MemberRecord>();
 
   if (insertError || !insertedMember) {
-    await admin.auth.admin.deleteUser(userId).catch(() => undefined);
-    return apiError(
-      insertError?.message ?? "Failed to create member profile record.",
+    await authAdmin.deleteUser({ userId }).catch(() => undefined);
+    return apiInternalError(
+      "members.POST.insert",
+      insertError,
+      "Failed to create member profile record.",
       400
     );
   }

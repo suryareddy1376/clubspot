@@ -228,9 +228,10 @@ export async function DELETE(
     return apiError("Invalid event ID.", 400);
   }
 
+const memberIdSchema = z.string().trim().min(1).max(128);
   const url = new URL(request.url);
   const memberId = url.searchParams.get("member_id") ?? "";
-  if (!uuidSchema.safeParse(memberId).success) {
+  if (!memberIdSchema.safeParse(memberId).success) {
     return apiError("Invalid member_id query parameter.", 400);
   }
 

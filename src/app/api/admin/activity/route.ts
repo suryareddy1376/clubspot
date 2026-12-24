@@ -4,7 +4,7 @@ import { isSuperAdmin } from "@/lib/auth/roles";
 import { isUuidString } from "@/lib/audit/format-activity";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 
-const uuidSchema = z.string().uuid();
+const actorIdSchema = z.string().trim().min(1).max(128);
 const actionGroups: Record<string, string[]> = {
   profile: ["profile.viewed", "profile.updated"],
   events: [
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   if (role !== "all" && role !== "member" && role !== "superior") {
     return apiError("Invalid activity role filter.", 400);
   }
-  if (actorId !== "all" && !uuidSchema.safeParse(actorId).success) {
+  if (actorId !== "all" && !actorIdSchema.safeParse(actorId).success) {
     return apiError("Invalid activity actor filter.", 400);
   }
   if (query.length > 120) {

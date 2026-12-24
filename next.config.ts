@@ -4,36 +4,53 @@ import type { NextConfig } from "next";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
+function getBackendOrigin(): string {
+  const raw = process.env.AMPLIFY_BACKEND_URL?.trim();
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: currentDir,
-  serverExternalPackages: ["exceljs", "@googleapis/drive"],
+  serverExternalPackages: [
+    "exceljs",
+    "@aws-sdk/client-s3",
+    "@aws-sdk/credential-providers",
+    "@aws-amplifygen3/auth-js",
+  ],
+  env: {
+    AMPLIFY_BACKEND_URL: process.env.AMPLIFY_BACKEND_URL ?? "",
+    AMPLIFY_BACKEND_PUBLISHABLE_KEY:
+      process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
+  },
   experimental: {
     staleTimes: {
       dynamic: 0,
       static: 0,
     },
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.supabase.co",
-      },
-    ],
-  },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
+    const backendOrigin = getBackendOrigin();
     const scriptSrc = isProd
-      ? "'self' 'unsafe-inline' https://va.vercel-scripts.com"
-      : "'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com";
+      ? "'self' 'unsafe-inline'"
+      : "'self' 'unsafe-inline' 'unsafe-eval'";
+    const connectSrc = backendOrigin
+      ? `'self' ${backendOrigin}`
+      : "'self'";
+
     const csp = [
       "default-src 'self'",
       `script-src ${scriptSrc}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.supabase.co",
+      "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+      `connect-src ${connectSrc}`,
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
@@ -75,14 +92,6 @@ const nextConfig: NextConfig = {
           {
             key: "Expires",
             value: "0",
-          },
-          {
-            key: "CDN-Cache-Control",
-            value: "no-store",
-          },
-          {
-            key: "Vercel-CDN-Cache-Control",
-            value: "no-store",
           },
         ],
       },

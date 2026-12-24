@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/env";
-import { loginSchema } from "@/lib/validation/schemas";
+import { z } from "zod";
+import { isBackendConfigured } from "@/lib/env";
+import { getServerBackendContext } from "@/lib/aws/server";
 import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { MemberRecord } from "@/lib/types/database";
 
-// Bounded in-memory sliding-window limiter for single-instance / dev protection.
-// For multi-instance production scaling, pair this with Vercel Firewall rate limiting
-// or Upstash Redis (@upstash/ratelimit).
-const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+// Bounded in-memory sliding-window limiter for single-instance protection.
+// Amplify Gen 3 also applies AWS WAF managed rules at the edge by default.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 10;
 const MAX_TRACKED_KEYS = 5000;
 const attemptLog = new Map<string, number[]>();
+
+const checkSchema = z.object({
+  email: z.string().trim().email("Enter a valid club email address.").toLowerCase(),
+  action: z.enum(["check", "verify"]).optional().default("check"),
+});
 
 function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -49,10 +53,16 @@ function checkLoginRateLimit(key: string): {
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+/**
+ * Coordinates login rate limiting and server-side active-member verification.
+ * - action "check": validates rate limit before browser calls Amplify Auth signIn.email().
+ * - action "verify": validates the signed-in session cookie, confirms members record is active,
+ *   and returns the member summary for role-based navigation.
+ */
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) {
+  if (!isBackendConfigured()) {
     return apiError(
-      "Supabase credentials are not configured yet. Copy .env.example to .env.local and add your keys.",
+      "Amplify Gen 3 backend is not configured yet.",
       503
     );
   }
@@ -64,51 +74,47 @@ export async function POST(request: Request) {
     return apiError("Invalid JSON request body.", 400);
   }
 
-  const parsed = loginSchema.safeParse(body);
+  const parsed = checkSchema.safeParse(body);
   if (!parsed.success) {
     return apiError(
-      parsed.error.issues[0]?.message ?? "Invalid login credentials.",
+      parsed.error.issues[0]?.message ?? "Invalid login request.",
       400
     );
   }
 
   const clientIp = getClientIp(request);
   const rateLimitKey = `${clientIp}:${parsed.data.email}`;
-  const limit = checkLoginRateLimit(rateLimitKey);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      {
-        error: "Too many login attempts. Please wait and try again.",
-      },
-      {
-        status: 429,
-        headers: {
-          "Cache-Control": "no-store",
-          "Retry-After": String(limit.retryAfterSeconds),
-        },
-      }
-    );
+
+  if (parsed.data.action === "check") {
+    const limit = checkLoginRateLimit(rateLimitKey);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please wait and try again." },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": String(limit.retryAfterSeconds),
+          },
+        }
+      );
+    }
+    return apiOk({ allowed: true });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: signInData, error: signInError } =
-    await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
-
-  if (signInError || !signInData.user) {
+  // action === "verify": check the Amplify Auth cookie set by the browser client
+  const { user, client } = await getServerBackendContext();
+  if (!user) {
     return apiError("Invalid email or password.", 401);
   }
 
-  const { data: memberRow, error: memberError } = await supabase
+  const { data: memberRow, error: memberError } = await client
     .from("members")
     .select("*")
-    .eq("id", signInData.user.id)
+    .eq("id", user.id)
     .maybeSingle<MemberRecord>();
 
   if (memberError || !memberRow) {
-    await supabase.auth.signOut();
     return apiError(
       "Your email is not registered as a club member. Ask a superior to create your account.",
       403
@@ -116,7 +122,6 @@ export async function POST(request: Request) {
   }
 
   if (!memberRow.is_active) {
-    await supabase.auth.signOut();
     return apiError(
       "Your account has been deactivated. Contact a club superior.",
       403

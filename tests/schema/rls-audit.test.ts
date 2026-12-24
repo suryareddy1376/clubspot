@@ -67,3 +67,49 @@ describe("Supabase SQL schema and RLS security invariants", () => {
     expect(superAdminSql).toContain("public.is_superior_or_above()");
   });
 });
+
+describe("Amplify Gen 3 Postgres schema and RLS security invariants", () => {
+  const gen3Sql = fs.readFileSync(
+    path.resolve(process.cwd(), "migrations/20261224182000_clubspot_full_schema.sql"),
+    "utf8"
+  );
+
+  it("enables RLS and explicit authenticated grants on all 13 tables", () => {
+    const tables = [
+      "members",
+      "participants",
+      "events",
+      "registrations",
+      "attendance_log",
+      "event_marks",
+      "files",
+      "activity_logs",
+      "event_volunteers",
+      "event_rounds",
+      "round_marks",
+      "event_sessions",
+      "session_attendance",
+    ];
+
+    for (const table of tables) {
+      expect(gen3Sql).toContain(
+        `ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`
+      );
+      expect(gen3Sql).toContain(`ON public.${table} TO authenticated;`);
+    }
+  });
+
+  it("uses text auth user IDs, private security helpers, and preserves super_admin & eligibility rules", () => {
+    expect(gen3Sql).toContain('id text PRIMARY KEY REFERENCES auth."user"(id)');
+    expect(gen3Sql).toContain("CREATE SCHEMA IF NOT EXISTS private;");
+    expect(gen3Sql).toContain("CREATE POLICY event_marks_superior_all ON public.event_marks");
+    expect(gen3Sql).toContain("CREATE POLICY round_marks_superior_all ON public.round_marks");
+    expect(gen3Sql).toContain("CREATE POLICY files_superior_all ON public.files");
+    expect(gen3Sql).toContain("CREATE POLICY activity_logs_select_super_admin_only ON public.activity_logs");
+    expect(gen3Sql).toContain("role <> 'super_admin'");
+    expect(gen3Sql).toContain("private.is_registration_eligible_for_marks");
+    expect(gen3Sql).toContain("session_user IN ('amplify_admin', 'postgres')");
+    expect(gen3Sql).toContain("CREATE TRIGGER trg_guard_event_marks_present");
+    expect(gen3Sql).toContain("CREATE TRIGGER trg_guard_registration_unmark_with_marks");
+  });
+});

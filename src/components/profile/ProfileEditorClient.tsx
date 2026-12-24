@@ -19,6 +19,7 @@ import {
   MAX_PROFILE_PHOTO_BYTES,
   memberProfileUpdateSchema,
 } from "@/lib/validation/schemas";
+import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -450,6 +451,8 @@ export function ProfileEditorClient({
           </div>
         </form>
       </Card>
+
+      <ChangePasswordCard />
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

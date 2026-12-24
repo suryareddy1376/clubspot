@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { isSupabaseAdminConfigured } from "@/lib/env";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isBackendConfigured } from "@/lib/env";
+import {
+  createBackendAdminDataClient,
+  createBackendAuthAdmin,
+} from "@/lib/aws/admin";
 import {
   memberAdminUpdateSchema,
   memberProfileUpdateSchema,
@@ -12,7 +15,7 @@ import type { MemberRecord } from "@/lib/types/database";
 import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import { logActivity } from "@/lib/audit/log-activity";
 
-const uuidSchema = z.string().uuid();
+const memberIdSchema = z.string().trim().min(1).max(128);
 
 export async function GET(
   _request: Request,
@@ -22,7 +25,7 @@ export async function GET(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  if (!uuidSchema.safeParse(id).success) {
+  if (!memberIdSchema.safeParse(id).success) {
     return apiError("Invalid member ID.", 400);
   }
 
@@ -56,7 +59,7 @@ export async function PATCH(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  if (!uuidSchema.safeParse(id).success) {
+  if (!memberIdSchema.safeParse(id).success) {
     return apiError("Invalid member ID.", 400);
   }
 
@@ -72,8 +75,7 @@ export async function PATCH(
       ? (body as Record<string, unknown>)
       : {};
 
-  const isAdminMutation =
-    "role" in rawBody || "is_active" in rawBody;
+  const isAdminMutation = "role" in rawBody || "is_active" in rawBody;
 
   if (isAdminMutation) {
     if (!isSuperiorOrAbove(auth.member.role)) {
@@ -99,29 +101,29 @@ export async function PATCH(
         .eq("id", id)
         .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
       if (error) {
-    return apiInternalError(
-      "members.GET",
-      error,
-      "Failed to load member.",
-      500
-    );
-  }
+        return apiInternalError(
+          "members.PATCH.lookup",
+          error,
+          "Failed to load member.",
+          500
+        );
+      }
       targetMember = data;
-    } else if (isSupabaseAdminConfigured()) {
-      const admin = createSupabaseAdminClient();
-      const { data, error } = await admin
+    } else if (isBackendConfigured()) {
+      const adminDb = createBackendAdminDataClient();
+      const { data, error } = await adminDb
         .from("members")
         .select("id, role, full_name")
         .eq("id", id)
         .maybeSingle<Pick<MemberRecord, "id" | "role" | "full_name">>();
       if (error) {
-    return apiInternalError(
-      "members.GET",
-      error,
-      "Failed to load member.",
-      500
-    );
-  }
+        return apiInternalError(
+          "members.PATCH.lookup",
+          error,
+          "Failed to load member.",
+          500
+        );
+      }
       targetMember = data;
     }
 
@@ -140,15 +142,15 @@ export async function PATCH(
     if (!updated) return apiError("Member not found.", 404);
 
     let authUpdateError: string | null = null;
-    if (
-      parsedAdmin.data.is_active !== undefined &&
-      isSupabaseAdminConfigured()
-    ) {
-      const admin = createSupabaseAdminClient();
-      const { error: authError } = await admin.auth.admin.updateUserById(id, {
-        ban_duration: parsedAdmin.data.is_active ? "none" : "876000h",
-      });
-      authUpdateError = authError?.message ?? null;
+    if (parsedAdmin.data.is_active !== undefined && isBackendConfigured()) {
+      const authAdmin = createBackendAuthAdmin();
+      const { error: banErr } = parsedAdmin.data.is_active
+        ? await authAdmin.unbanUser({ userId: id })
+        : await authAdmin.banUser({
+            userId: id,
+            reason: "Deactivated by ClubSpot superior",
+          });
+      authUpdateError = banErr?.message ?? null;
     }
 
     await logActivity({
@@ -170,7 +172,7 @@ export async function PATCH(
 
     if (authUpdateError) {
       return apiError(
-        `Member status was updated, but the sign-in ban could not be changed: ${authUpdateError}`,
+        "Member status was updated, but the sign-in ban could not be changed.",
         502
       );
     }

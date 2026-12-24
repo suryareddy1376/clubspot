@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireActiveMember } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerBackendContext } from "@/lib/aws/server";
 import { getParticipantDetail } from "@/lib/data/club-queries";
 import { ParticipantDetailClient } from "@/components/participants/ParticipantDetailClient";
 
@@ -18,7 +18,7 @@ export default async function ParticipantDetailPage({
   }
 
   const member = await requireActiveMember();
-  const supabase = await createSupabaseServerClient();
+  const { client: supabase } = await getServerBackendContext();
   const detail = await getParticipantDetail(supabase, id, member.role);
 
   if (!detail.participant) {

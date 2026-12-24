@@ -1,29 +1,27 @@
 import { NextResponse } from "next/server";
 import {
-  isGoogleDriveConfigured,
-  isSupabaseAdminConfigured,
-  isSupabaseConfigured,
+  isBackendConfigured,
+  isPhotosBucketConfigured,
+  isVaultBucketConfigured,
 } from "@/lib/env";
 
-/** Lightweight health and keep-alive endpoint; reveals no club data. */
+/** Lightweight health endpoint; reveals no club data or secrets. */
 export async function GET() {
-  const supabaseConfigured = isSupabaseConfigured();
-  const supabaseAdminConfigured = isSupabaseAdminConfigured();
-  const googleDriveConfigured = isGoogleDriveConfigured();
+  const backendConfigured = isBackendConfigured();
+  const photosBucketConfigured = isPhotosBucketConfigured();
+  const vaultBucketConfigured = isVaultBucketConfigured();
   let dbReachable = false;
 
-  if (supabaseConfigured) {
+  if (backendConfigured) {
     try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-      const res = await fetch(`${url}/rest/v1/`, {
+      const url = (process.env.AMPLIFY_BACKEND_URL ?? "").trim().replace(/\/+$/, "");
+      const key = (process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "").trim();
+      const res = await fetch(`${url}/rest/`, {
         method: "HEAD",
-        headers: {
-          apikey: anonKey,
-        },
+        headers: { apikey: key },
         cache: "no-store",
       });
-      dbReachable = res.ok || res.status === 401;
+      dbReachable = res.ok || res.status === 401 || res.status === 404;
     } catch {
       dbReachable = false;
     }
@@ -33,9 +31,9 @@ export async function GET() {
     {
       ok: true,
       timestamp: new Date().toISOString(),
-      supabaseConfigured,
-      supabaseAdminConfigured,
-      googleDriveConfigured,
+      backendConfigured,
+      photosBucketConfigured,
+      vaultBucketConfigured,
       dbReachable,
     },
     { headers: { "Cache-Control": "no-store" } }

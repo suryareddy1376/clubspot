@@ -30,8 +30,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     staleTimes: {
-      dynamic: 0,
-      static: 0,
+      // Cache client-side <Link> navigations briefly so tab switching is instant;
+      // browser refresh (F5) and post-mutation router.refresh() still fetch fresh data.
+      dynamic: 30,
+      static: 300,
     },
   },
   async headers() {

@@ -21,37 +21,39 @@ export type ApiAuthResult =
       response: NextResponse;
     };
 
-/** Loads the authenticated active member profile using verified Amplify Gen 3 session. */
-export async function getCurrentMemberContext(): Promise<{
-  member: MemberRecord | null;
-  deactivated: boolean;
-  configured: boolean;
-}> {
-  if (!isBackendConfigured()) {
-    return { member: null, deactivated: false, configured: false };
+/** Loads the authenticated active member profile (cached per request). */
+export const getCurrentMemberContext = cache(
+  async (): Promise<{
+    member: MemberRecord | null;
+    deactivated: boolean;
+    configured: boolean;
+  }> => {
+    if (!isBackendConfigured()) {
+      return { member: null, deactivated: false, configured: false };
+    }
+
+    const { user, client } = await getServerBackendContext();
+    if (!user) {
+      return { member: null, deactivated: false, configured: true };
+    }
+
+    const { data: memberRow, error: memberError } = await client
+      .from("members")
+      .select("*")
+      .eq("id", user.id)
+      .maybeSingle<MemberRecord>();
+
+    if (memberError || !memberRow) {
+      return { member: null, deactivated: false, configured: true };
+    }
+
+    if (!memberRow.is_active) {
+      return { member: null, deactivated: true, configured: true };
+    }
+
+    return { member: memberRow, deactivated: false, configured: true };
   }
-
-  const { user, client } = await getServerBackendContext();
-  if (!user) {
-    return { member: null, deactivated: false, configured: true };
-  }
-
-  const { data: memberRow, error: memberError } = await client
-    .from("members")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle<MemberRecord>();
-
-  if (memberError || !memberRow) {
-    return { member: null, deactivated: false, configured: true };
-  }
-
-  if (!memberRow.is_active) {
-    return { member: null, deactivated: true, configured: true };
-  }
-
-  return { member: memberRow, deactivated: false, configured: true };
-}
+);
 
 /** Server Component guard requiring an active authenticated club member. */
 export const requireActiveMember = cache(async (): Promise<MemberRecord> => {

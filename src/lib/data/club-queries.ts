@@ -53,28 +53,26 @@ export interface AttendanceLogViewItem extends AttendanceLogRecord {
 export async function listEventsWithCounts(
   supabase: BackendDataClient
 ): Promise<EventWithCounts[]> {
-  const { data: events, error: eventsError } = await supabase
-    .from("events")
-    .select("*")
-    .is("archived_at", null)
-    .order("event_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const [eventsRes, regsRes] = await Promise.all([
+    supabase
+      .from("events")
+      .select("*")
+      .is("archived_at", null)
+      .order("event_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase.from("registrations").select("event_id, attended"),
+  ]);
 
-  if (eventsError) {
-    throw new Error(eventsError.message);
+  if (eventsRes.error) {
+    throw new Error(eventsRes.error.message);
+  }
+  if (regsRes.error) {
+    throw new Error(regsRes.error.message);
   }
 
-  const eventList = (events ?? []) as EventRecord[];
+  const eventList = (eventsRes.data ?? []) as EventRecord[];
   if (eventList.length === 0) {
     return [];
-  }
-
-  const { data: regs, error: regsError } = await supabase
-    .from("registrations")
-    .select("event_id, attended");
-
-  if (regsError) {
-    throw new Error(regsError.message);
   }
 
   const countsByEvent = new Map<
@@ -82,7 +80,7 @@ export async function listEventsWithCounts(
     { registered: number; attended: number }
   >();
 
-  for (const reg of (regs ?? []) as { event_id: string; attended: boolean }[]) {
+  for (const reg of (regsRes.data ?? []) as { event_id: string; attended: boolean }[]) {
     const entry = countsByEvent.get(reg.event_id) ?? {
       registered: 0,
       attended: 0,
@@ -112,7 +110,7 @@ export async function getEventRoster(
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
 }> {
-  const [regRes, membersRes, logsRes] = await Promise.all([
+  const [regRes, membersRes, logsRes, marksRes] = await Promise.all([
     supabase
       .from("registrations")
       .select(
@@ -143,11 +141,22 @@ export async function getEventRoster(
       .eq("event_id", eventId)
       .order("changed_at", { ascending: false })
       .limit(100),
+    isSuperiorOrAbove(role)
+      ? supabase
+          .from("event_marks")
+          .select(
+            "id, registration_id, marks, max_marks, remarks, updated_at, registrations!inner(event_id)"
+          )
+          .eq("registrations.event_id", eventId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const { data: regRows, error: regError } = regRes;
   if (regError) {
     throw new Error(regError.message);
+  }
+  if (marksRes.error) {
+    throw new Error(marksRes.error.message);
   }
 
   const membersData = membersRes.data;
@@ -203,19 +212,9 @@ export async function getEventRoster(
   >();
 
   const typedRegs = (regRows ?? []) as unknown as RawRegJoin[];
-  const registrationIds = typedRegs.map((r) => r.id);
 
-  if (isSuperiorOrAbove(role) && registrationIds.length > 0) {
-    const { data: marksData, error: marksError } = await supabase
-      .from("event_marks")
-      .select("id, registration_id, marks, max_marks, remarks, updated_at")
-      .in("registration_id", registrationIds);
-
-    if (marksError) {
-      throw new Error(marksError.message);
-    }
-
-    for (const m of (marksData ?? []) as {
+  if (isSuperiorOrAbove(role)) {
+    for (const m of (marksRes.data ?? []) as {
       id: string;
       registration_id: string;
       marks: number;

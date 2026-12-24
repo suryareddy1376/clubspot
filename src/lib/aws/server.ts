@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
@@ -17,43 +18,66 @@ export interface ServerSessionContext {
   client: BackendDataClient;
 }
 
-/**
- * Creates a request-scoped Amplify Gen 3 server auth + PostgREST client.
- * Reads the incoming session cookie written by the browser client (sessionStore: "cookie"),
- * validates it with /auth, and attaches the caller's JWT so Postgres RLS applies identically.
- */
-export async function getServerBackendContext(): Promise<ServerSessionContext> {
-  const { url, publishableKey } = getBackendPublicConfig();
-  const cookieStore = await cookies();
-
-  const auth = createServerAuth({
-    baseUrl: `${url}/auth`,
-    publishableKey,
-    cookies: cookieStore,
+function hasSessionCookie(
+  allCookies: ReadonlyArray<{ name: string; value: string }>
+): boolean {
+  return allCookies.some(({ name, value }) => {
+    if (!value) return false;
+    return (
+      name.includes("amplifygen3.session") ||
+      (name.endsWith(".session") && value.length > 10)
+    );
   });
-
-  const { data: sessionData, error } = await auth.getSession();
-  const session = !error ? sessionData?.session ?? null : null;
-  const accessToken = session?.access_token ?? null;
-  const user: BackendAuthUser | null = session?.user
-    ? {
-        id: session.user.id,
-        email: session.user.email,
-        name: session.user.name,
-        emailVerified: session.user.emailVerified,
-      }
-    : null;
-
-  const client = createClient(url, publishableKey, {
-    ...(accessToken ? { webTokenProvider: () => accessToken } : {}),
-  });
-
-  return { user, accessToken, client };
 }
 
 /**
- * Creates an unauthenticated (anon) Amplify Gen 3 client on the server
- * — used primarily for POST /api/auth/login sign-in calls.
+ * Request-cached Amplify Gen 3 server auth + PostgREST client.
+ * - Shares one verified session lookup across layout.tsx and page.tsx per request
+ *   (cutting /auth/get-session HTTP round-trips in half on every portal navigation).
+ * - Fast-paths signed-out visitors (e.g. "/" and "/login") with zero network calls
+ *   when no session cookie is present.
+ */
+export const getServerBackendContext = cache(
+  async (): Promise<ServerSessionContext> => {
+    const { url, publishableKey } = getBackendPublicConfig();
+    const cookieStore = await cookies();
+
+    if (!hasSessionCookie(cookieStore.getAll())) {
+      return {
+        user: null,
+        accessToken: null,
+        client: createClient(url, publishableKey),
+      };
+    }
+
+    const auth = createServerAuth({
+      baseUrl: `${url}/auth`,
+      publishableKey,
+      cookies: cookieStore,
+    });
+
+    const { data: sessionData, error } = await auth.getSession();
+    const session = !error ? (sessionData?.session ?? null) : null;
+    const accessToken = session?.access_token ?? null;
+    const user: BackendAuthUser | null = session?.user
+      ? {
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.name,
+          emailVerified: session.user.emailVerified,
+        }
+      : null;
+
+    const client = createClient(url, publishableKey, {
+      ...(accessToken ? { webTokenProvider: () => accessToken } : {}),
+    });
+
+    return { user, accessToken, client };
+  }
+);
+
+/**
+ * Creates an unauthenticated (anon) Amplify Gen 3 client on the server.
  */
 export function createServerAnonClient(): BackendDataClient {
   const { url, publishableKey } = getBackendPublicConfig();

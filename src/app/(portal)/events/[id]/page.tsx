@@ -120,18 +120,6 @@ export default async function EventDetailPage({
       eligibility.sourceByRegId.get(row.registration_id) ?? null,
   }));
 
-  const analytics =
-    isSuperiorOrAbove(member.role)
-      ? computeEventAnalytics(
-          roster.map((r) => ({
-            department: r.department,
-            attended: r.attended,
-            marks: r.marks,
-            maxMarks: r.max_marks,
-          }))
-        )
-      : null;
-
   const linkedFiles = allFiles.filter((file) => file.event_id === id);
   const vaultParticipantSheets = allFiles.filter(
     (file) => file.file_category === "participant_excel"
@@ -208,7 +196,7 @@ export default async function EventDetailPage({
       initialEvent={event}
       initialRoster={roster}
       initialLogs={logs}
-      initialAnalytics={computedAnalytics ?? analytics}
+      initialAnalytics={computedAnalytics}
       currentMember={member}
       linkedFiles={linkedFiles}
       vaultParticipantSheets={vaultParticipantSheets}

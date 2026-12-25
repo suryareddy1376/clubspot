@@ -56,6 +56,9 @@ export function ConfidentialFilesClient({
   oauthClientConfigured: boolean;
 }) {
   const [files, setFiles] = React.useState(initialFiles);
+  React.useEffect(() => {
+    setFiles(initialFiles);
+  }, [initialFiles]);
   const [query, setQuery] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<"all" | FileCategory>("all");
 

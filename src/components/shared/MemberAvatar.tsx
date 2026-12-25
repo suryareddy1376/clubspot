@@ -14,12 +14,14 @@ export function MemberAvatar({
   fullName,
   email,
   hasPhoto,
+  photoPath,
   size = "md",
 }: {
   memberId: string;
   fullName: string;
   email: string;
   hasPhoto: boolean;
+  photoPath?: string | null;
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass =
@@ -29,12 +31,21 @@ export function MemberAvatar({
       ? "w-9 h-9 text-xs rounded-lg"
       : "w-12 h-12 text-sm rounded-xl";
 
+  const sizePx = size === "lg" ? 80 : size === "sm" ? 36 : 48;
+
   if (hasPhoto) {
+    const src = photoPath
+      ? `/api/members/${memberId}/photo?v=${encodeURIComponent(photoPath)}`
+      : `/api/members/${memberId}/photo`;
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
-        src={`/api/members/${memberId}/photo`}
+        src={src}
         alt={`${fullName.trim() || email} profile photo`}
+        width={sizePx}
+        height={sizePx}
+        loading="lazy"
+        decoding="async"
         className={[
           sizeClass,
           "object-cover border border-[var(--border-strong)] bg-[var(--bg-surface-2)] shrink-0",

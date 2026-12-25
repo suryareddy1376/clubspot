@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import {
   Key,
   MagnifyingGlass,
@@ -35,8 +34,10 @@ export function MembersAdminClient({
   currentMemberId: string;
   adminConfigured: boolean;
 }) {
-  const router = useRouter();
   const [members, setMembers] = React.useState(initialMembers);
+  React.useEffect(() => {
+    setMembers(initialMembers);
+  }, [initialMembers]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
 
@@ -121,7 +122,6 @@ export function MembersAdminClient({
         tone: "success",
         message: `Account created for ${payload.member.email} (${payload.member.role}).`,
       });
-      router.refresh();
     } catch {
       setModalError("Network error while creating account.");
     } finally {
@@ -160,7 +160,6 @@ export function MembersAdminClient({
         tone: "success",
         message: `Updated ${member.full_name || member.email} permission to ${newRole === "superior" ? "Superior" : "Member"}.`,
       });
-      router.refresh();
     } catch {
       setFeedback({
         tone: "danger",
@@ -254,7 +253,6 @@ export function MembersAdminClient({
           : `Deactivated ${pendingToggle.email}. They can no longer sign in.`,
       });
       setPendingToggle(null);
-      router.refresh();
     } catch {
       setFeedback({
         tone: "danger",
@@ -338,6 +336,7 @@ export function MembersAdminClient({
                   fullName={m.full_name}
                   email={m.email}
                   hasPhoto={Boolean(m.photo_path)}
+                  photoPath={m.photo_path}
                 />
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">

@@ -29,10 +29,12 @@ const nextConfig: NextConfig = {
       process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
   },
   experimental: {
+    optimizePackageImports: ["@phosphor-icons/react"],
     staleTimes: {
-      // Cache client-side <Link> navigations briefly so tab switching is instant;
-      // browser refresh (F5) and post-mutation router.refresh() still fetch fresh data.
-      dynamic: 30,
+      // Always fetch fresh server data on dynamic portal route navigation so
+      // attendance, marks, and profile changes appear immediately; keep static
+      // shells cached briefly for snappy transitions.
+      dynamic: 0,
       static: 300,
     },
   },
@@ -42,9 +44,7 @@ const nextConfig: NextConfig = {
     const scriptSrc = isProd
       ? "'self' 'unsafe-inline'"
       : "'self' 'unsafe-inline' 'unsafe-eval'";
-    const connectSrc = backendOrigin
-      ? `'self' ${backendOrigin}`
-      : "'self'";
+    const connectSrc = backendOrigin ? `'self' ${backendOrigin}` : "'self'";
 
     const csp = [
       "default-src 'self'",
@@ -79,8 +79,34 @@ const nextConfig: NextConfig = {
     ];
 
     return [
+      // Long-TTL edge caching for static brand icons & PWA manifest
       {
-        source: "/((?!_next/static|_next/image|favicon.ico|icon.svg).*)",
+        source: "/(icon.svg|icon-192.png|icon-512.png|favicon.ico|manifest.webmanifest)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          {
+            key: "Cache-Control",
+            value:
+              "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      // Edge-cacheable public landing page (no auth cookies / private data)
+      {
+        source: "/",
+        headers: [
+          ...securityHeaders,
+          {
+            key: "Cache-Control",
+            value:
+              "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      // Strict no-store on API routes & all authenticated portal pages
+      {
+        source:
+          "/((?!$|_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
         headers: [
           ...securityHeaders,
           {

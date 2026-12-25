@@ -77,7 +77,8 @@ export function EventMarksPanel({
     }
   );
 
-  // Keep sessionPresentIds refreshed when Marks tab opens (seeded from SSR props to prevent flash)
+  // Always derive/sync sessionPresentIds from parent live sessionAttendance state
+  // (populated via SSR and kept current across SessionAttendancePanel mutations & refreshEvent).
   React.useEffect(() => {
     const initialSet = new Set<string>();
     for (const r of initialSessionAttendance) {
@@ -85,33 +86,6 @@ export function EventMarksPanel({
     }
     setSessionPresentIds(initialSet);
   }, [initialSessionAttendance]);
-
-  React.useEffect(() => {
-    if (initialSessionAttendance.length > 0) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/events/${eventId}/sessions/attendance`, {
-          cache: "no-store",
-        });
-        if (!res.ok || cancelled) return;
-        const payload = (await res.json()) as {
-          records?: SessionAttendanceRecord[];
-        };
-        if (cancelled || !payload.records) return;
-        const presentSet = new Set<string>();
-        for (const r of payload.records) {
-          if (r.attended) presentSet.add(r.registration_id);
-        }
-        setSessionPresentIds(presentSet);
-      } catch {
-        // Fallback to overall attendance if session fetch fails
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [eventId, initialSessionAttendance.length]);
 
   // Sync if parent server props update
   React.useEffect(() => {

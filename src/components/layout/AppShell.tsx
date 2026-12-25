@@ -143,7 +143,6 @@ export function AppShell({
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
       router.replace("/login");
-      router.refresh();
     }
   }
 
@@ -152,7 +151,7 @@ export function AppShell({
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)]">
       {/* Unified Sticky Top Bar across Mobile, Tablet, and Laptop */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:bg-[var(--bg-surface)]/95 sm:backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -303,6 +302,7 @@ export function AppShell({
               fullName={member.full_name}
               email={member.email}
               hasPhoto={Boolean(member.photo_path)}
+              photoPath={member.photo_path}
               size="sm"
             />
             <div className="min-w-0 flex-1">
@@ -340,7 +340,7 @@ export function AppShell({
       {/* Mobile bottom quick bar for one-thumb event day access */}
       <nav
         aria-label="Quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]"
       >
         <div className="grid grid-cols-4 h-16">
           {navItems.slice(0, 4).map((item) => {

@@ -65,6 +65,10 @@ export async function middleware(request: NextRequest) {
     return withNoCache(NextResponse.redirect(loginUrl), request);
   }
 
+  if (pathname === "/") {
+    return NextResponse.next();
+  }
+
   if (isPublicPath(pathname)) {
     return withNoCache(NextResponse.next(), request);
   }
@@ -96,6 +100,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
   ],
 };

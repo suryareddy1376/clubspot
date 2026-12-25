@@ -146,6 +146,7 @@ export function MembersDirectoryClient({
                         fullName={m.full_name}
                         email={m.email}
                         hasPhoto={Boolean(m.photo_path)}
+                        photoPath={m.photo_path}
                       />
                       <div className="min-w-0">
                         <Link

@@ -61,6 +61,9 @@ export function EventsListClient({
 }) {
   const router = useRouter();
   const [events, setEvents] = React.useState(initialEvents);
+  React.useEffect(() => {
+    setEvents(initialEvents);
+  }, [initialEvents]);
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<"all" | EventStatus>("all");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");

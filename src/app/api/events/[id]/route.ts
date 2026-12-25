@@ -11,7 +11,9 @@ import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import type {
   EventRecord,
   EventRoundRecord,
+  EventSessionRecord,
   RoundMarkRecord,
+  SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { logActivity } from "@/lib/audit/log-activity";
@@ -46,8 +48,13 @@ export async function GET(
 
   try {
     const isElevated = isSuperiorOrAbove(auth.member.role);
-    const [{ roster: rawRoster, logs }, roundsRes, roundMarksRes, sessAttRes] =
-      await Promise.all([
+    const [
+      { roster: rawRoster, logs },
+      roundsRes,
+      roundMarksRes,
+      sessionsRes,
+      sessAttRes,
+    ] = await Promise.all([
       getEventRoster(
         auth.supabase,
         id,
@@ -66,19 +73,25 @@ export async function GET(
         ? auth.supabase.from("round_marks").select("*").eq("event_id", id)
         : Promise.resolve({ data: [], error: null }),
       auth.supabase
-        .from("session_attendance")
-        .select("registration_id, attended")
+        .from("event_sessions")
+        .select("*")
         .eq("event_id", id)
-        .eq("attended", true),
+        .order("session_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      auth.supabase
+        .from("session_attendance")
+        .select("*")
+        .eq("event_id", id),
     ]);
+
+    const sessions = (sessionsRes.data ?? []) as EventSessionRecord[];
+    const sessionAttendance = (sessAttRes.data ??
+      []) as SessionAttendanceRecord[];
 
     const eligibility = computeMarksEligibility({
       eventMode: event.event_mode ?? "individual",
       roster: rawRoster,
-      sessionAttendance: (sessAttRes.data ?? []) as {
-        registration_id: string;
-        attended: boolean;
-      }[],
+      sessionAttendance: sessionAttendance.filter((r) => r.attended),
     });
     const roster = rawRoster.map((row) => ({
       ...row,
@@ -107,7 +120,16 @@ export async function GET(
         )
       : null;
 
-    return apiOk({ event, roster, logs, analytics });
+    return apiOk({
+      event,
+      roster,
+      logs,
+      analytics,
+      sessions,
+      sessionAttendance,
+      rounds,
+      roundMarks,
+    });
   } catch (err) {
     return apiInternalError(
       "events.GET",

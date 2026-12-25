@@ -34,6 +34,15 @@ export function ParticipantDetailClient({
   const [year, setYear] = React.useState(initialParticipant.year_of_study);
   const [email, setEmail] = React.useState(initialParticipant.email);
   const [phone, setPhone] = React.useState(initialParticipant.phone);
+
+  React.useEffect(() => {
+    setParticipant(initialParticipant);
+    setFullName(initialParticipant.full_name);
+    setDepartment(initialParticipant.department);
+    setYear(initialParticipant.year_of_study);
+    setEmail(initialParticipant.email);
+    setPhone(initialParticipant.phone);
+  }, [initialParticipant]);
   const [saving, setSaving] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);

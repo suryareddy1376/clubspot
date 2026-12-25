@@ -30,6 +30,9 @@ export function EventVolunteersPanel({
 }) {
   const [volunteers, setVolunteers] =
     React.useState<EventVolunteerViewItem[]>(initialVolunteers);
+  React.useEffect(() => {
+    setVolunteers(initialVolunteers);
+  }, [initialVolunteers]);
   const [selectedMemberId, setSelectedMemberId] = React.useState("");
   const [canMark, setCanMark] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);

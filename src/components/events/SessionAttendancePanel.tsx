@@ -31,6 +31,8 @@ export function SessionAttendancePanel({
   initialSessionAttendance = [],
   activeSessionId,
   onActiveSessionChange,
+  onSessionsChanged,
+  onSessionAttendanceChanged,
   onOverallBulkMarked,
 }: {
   eventId: string;
@@ -42,6 +44,8 @@ export function SessionAttendancePanel({
   initialSessionAttendance?: SessionAttendanceRecord[];
   activeSessionId: string; // "overall" or session.id
   onActiveSessionChange: (id: string) => void;
+  onSessionsChanged?: (sessions: EventSessionRecord[]) => void;
+  onSessionAttendanceChanged?: (records: SessionAttendanceRecord[]) => void;
   onOverallBulkMarked: () => Promise<void>;
 }) {
   const [sessions, setSessions] =
@@ -49,6 +53,14 @@ export function SessionAttendancePanel({
   const [records, setRecords] = React.useState<SessionAttendanceRecord[]>(
     initialSessionAttendance
   );
+
+  React.useEffect(() => {
+    setSessions(initialSessions);
+  }, [initialSessions]);
+
+  React.useEffect(() => {
+    setRecords(initialSessionAttendance);
+  }, [initialSessionAttendance]);
   const loadedSessionsRef = React.useRef<Set<string>>(
     new Set(initialSessionAttendance.map((r) => r.session_id))
   );
@@ -177,7 +189,9 @@ export function SessionAttendancePanel({
         });
         return;
       }
-      setSessions((prev) => [...prev, payload.session as EventSessionRecord]);
+      const nextSessions = [...sessions, payload.session as EventSessionRecord];
+      setSessions(nextSessions);
+      onSessionsChanged?.(nextSessions);
       onActiveSessionChange(payload.session.id);
       setNewName("");
       setNewDate("");
@@ -210,8 +224,13 @@ export function SessionAttendancePanel({
         });
         return;
       }
-      setSessions((prev) => prev.filter((s) => s.id !== session.id));
-      setRecords((prev) => prev.filter((r) => r.session_id !== session.id));
+      const nextSessions = sessions.filter((s) => s.id !== session.id);
+      const nextRecords = records.filter((r) => r.session_id !== session.id);
+      setSessions(nextSessions);
+      setRecords(nextRecords);
+      onSessionsChanged?.(nextSessions);
+      onSessionAttendanceChanged?.(nextRecords);
+      void onOverallBulkMarked();
       if (activeSessionId === session.id) {
         onActiveSessionChange("overall");
       }
@@ -287,12 +306,15 @@ export function SessionAttendancePanel({
       const updatedSet = new Set(
         updated.map((u) => `${u.session_id}::${u.registration_id}`)
       );
-      setRecords((prev) => [
-        ...prev.filter(
+      const nextRecords = [
+        ...snapshot.filter(
           (r) => !updatedSet.has(`${r.session_id}::${r.registration_id}`)
         ),
         ...updated,
-      ]);
+      ];
+      setRecords(nextRecords);
+      onSessionAttendanceChanged?.(nextRecords);
+      void onOverallBulkMarked();
       setFeedback({
         tone: "success",
         message: `Marked ${label} ${attended ? "present" : "absent"} for ${activeSession.name}.`,

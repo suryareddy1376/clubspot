@@ -493,7 +493,7 @@ export function MainLandingClient({
   return (
     <div className="min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Sticky Translucent Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 sm:bg-[var(--bg-canvas)]/85 sm:backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <BrandLockup />
 
@@ -720,7 +720,7 @@ export function MainLandingClient({
         {/* / 01 STEP-BY-STEP WALKTHROUGH */}
         <section
           id="walkthrough"
-          className="py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
             <div className="space-y-2">
@@ -953,7 +953,7 @@ export function MainLandingClient({
         {/* / 02 ACCESS MODEL */}
         <section
           id="roles"
-          className="py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="space-y-2">
             <p className="kicker-index">/ 02 ACCESS MODEL</p>
@@ -1075,7 +1075,7 @@ export function MainLandingClient({
         {/* / 03 WORKSPACE PREVIEW */}
         <section
           id="preview"
-          className="py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-2">
@@ -1190,7 +1190,7 @@ export function MainLandingClient({
         {/* / 04 EVENT-DAY RULES & FAQ */}
         <section
           id="faq"
-          className="py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="space-y-2">
             <p className="kicker-index">/ 04 EVENT-DAY RULES &amp; FAQ</p>
@@ -1239,7 +1239,7 @@ export function MainLandingClient({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/60">
+      <footer className="cv-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/60">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div className="space-y-2">
             <BrandLockup />

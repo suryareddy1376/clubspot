@@ -40,13 +40,40 @@ import {
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { getDefaultEventStatus } from "@/lib/utils/event-status";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
+import dynamic from "next/dynamic";
 import { AttendancePanel } from "./AttendancePanel";
-import { ImportParticipantsPanel } from "./ImportParticipantsPanel";
-import { EventMarksPanel } from "./EventMarksPanel";
-import { EventDashboardPanel } from "./EventDashboardPanel";
-import { EventVolunteersPanel } from "./EventVolunteersPanel";
-import { EventTeamsPanel } from "./EventTeamsPanel";
-import { SessionAttendancePanel } from "./SessionAttendancePanel";
+
+const TabFallback = () => (
+  <div
+    className="h-48 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] animate-pulse"
+    aria-busy="true"
+  />
+);
+
+const ImportParticipantsPanel = dynamic(
+  () => import("./ImportParticipantsPanel").then((m) => m.ImportParticipantsPanel),
+  { loading: TabFallback }
+);
+const EventMarksPanel = dynamic(
+  () => import("./EventMarksPanel").then((m) => m.EventMarksPanel),
+  { loading: TabFallback }
+);
+const EventDashboardPanel = dynamic(
+  () => import("./EventDashboardPanel").then((m) => m.EventDashboardPanel),
+  { loading: TabFallback }
+);
+const EventVolunteersPanel = dynamic(
+  () => import("./EventVolunteersPanel").then((m) => m.EventVolunteersPanel),
+  { loading: TabFallback }
+);
+const EventTeamsPanel = dynamic(
+  () => import("./EventTeamsPanel").then((m) => m.EventTeamsPanel),
+  { loading: TabFallback }
+);
+const SessionAttendancePanel = dynamic(
+  () => import("./SessionAttendancePanel").then((m) => m.SessionAttendancePanel),
+  { loading: TabFallback }
+);
 
 type TabId =
   | "attendance"
@@ -109,7 +136,44 @@ export function EventWorkspaceClient({
   const [logs, setLogs] = React.useState(initialLogs);
   const [analytics, setAnalytics] = React.useState(initialAnalytics);
   const [volunteers, setVolunteers] = React.useState(initialVolunteers);
+  const [sessions, setSessions] =
+    React.useState<EventSessionRecord[]>(initialSessions);
+  const [sessionAttendance, setSessionAttendance] = React.useState<
+    SessionAttendanceRecord[]
+  >(initialSessionAttendance);
+  const [rounds, setRounds] =
+    React.useState<EventRoundRecord[]>(initialRounds);
+  const [roundMarks, setRoundMarks] =
+    React.useState<RoundMarkRecord[]>(initialRoundMarks);
   const isTeamEvent = event.event_mode === "team";
+
+  React.useEffect(() => {
+    setEvent(initialEvent);
+  }, [initialEvent]);
+  React.useEffect(() => {
+    setRoster(initialRoster);
+  }, [initialRoster]);
+  React.useEffect(() => {
+    setLogs(initialLogs);
+  }, [initialLogs]);
+  React.useEffect(() => {
+    setAnalytics(initialAnalytics);
+  }, [initialAnalytics]);
+  React.useEffect(() => {
+    setVolunteers(initialVolunteers);
+  }, [initialVolunteers]);
+  React.useEffect(() => {
+    setSessions(initialSessions);
+  }, [initialSessions]);
+  React.useEffect(() => {
+    setSessionAttendance(initialSessionAttendance);
+  }, [initialSessionAttendance]);
+  React.useEffect(() => {
+    setRounds(initialRounds);
+  }, [initialRounds]);
+  React.useEffect(() => {
+    setRoundMarks(initialRoundMarks);
+  }, [initialRoundMarks]);
 
   const handleTeamsUpdated = React.useCallback(
     (registrationIds: string[], teamName: string) => {
@@ -145,6 +209,18 @@ export function EventWorkspaceClient({
     String(initialEvent.team_size_max >= 2 ? initialEvent.team_size_max : 4)
   );
   const [editDesc, setEditDesc] = React.useState(initialEvent.description);
+
+  React.useEffect(() => {
+    setEditName(event.name);
+    setEditDate(event.event_date);
+    setEditVenue(event.venue);
+    setEditStatus(event.status);
+    setEditMaxMarks(String(event.default_max_marks));
+    setEditMode(event.event_mode ?? "individual");
+    setEditTeamMin(String(event.team_size_min >= 2 ? event.team_size_min : 2));
+    setEditTeamMax(String(event.team_size_max >= 2 ? event.team_size_max : 4));
+    setEditDesc(event.description);
+  }, [event]);
   const [savingDetails, setSavingDetails] = React.useState(false);
   const [detailsMsg, setDetailsMsg] = React.useState<{
     tone: "success" | "danger";
@@ -174,10 +250,20 @@ export function EventWorkspaceClient({
       roster: EventMarkRow[];
       logs: AttendanceLogViewItem[];
       analytics: EventAnalyticsSummary | null;
+      sessions?: EventSessionRecord[];
+      sessionAttendance?: SessionAttendanceRecord[];
+      rounds?: EventRoundRecord[];
+      roundMarks?: RoundMarkRecord[];
     };
     setEvent(payload.event);
     setRoster(payload.roster);
     setLogs(payload.logs);
+    if (payload.sessions) setSessions(payload.sessions);
+    if (payload.sessionAttendance) {
+      setSessionAttendance(payload.sessionAttendance);
+    }
+    if (payload.rounds) setRounds(payload.rounds);
+    if (payload.roundMarks) setRoundMarks(payload.roundMarks);
     setAnalytics(
       payload.analytics ??
         (isSuperior
@@ -477,10 +563,12 @@ export function EventWorkspaceClient({
             isSuperior={isSuperior}
             canMarkAttendance={canMarkAttendance}
             roster={roster}
-            initialSessions={initialSessions}
-            initialSessionAttendance={initialSessionAttendance}
+            initialSessions={sessions}
+            initialSessionAttendance={sessionAttendance}
             activeSessionId={activeSessionId}
             onActiveSessionChange={setActiveSessionId}
+            onSessionsChanged={setSessions}
+            onSessionAttendanceChanged={setSessionAttendance}
             onOverallBulkMarked={refreshEvent}
           />
           {activeSessionId === "overall" ? (
@@ -513,8 +601,8 @@ export function EventWorkspaceClient({
           teamSizeMax={event.team_size_max}
           isSuperior={isSuperior}
           roster={roster}
-          rounds={initialRounds}
-          roundMarks={initialRoundMarks}
+          rounds={rounds}
+          roundMarks={roundMarks}
           onTeamsUpdated={handleTeamsUpdated}
         />
       ) : null}
@@ -533,9 +621,9 @@ export function EventWorkspaceClient({
           eventMode={event.event_mode}
           defaultMaxMarks={Number(event.default_max_marks)}
           roster={roster}
-          initialRounds={initialRounds}
-          initialRoundMarks={initialRoundMarks}
-          initialSessionAttendance={initialSessionAttendance}
+          initialRounds={rounds}
+          initialRoundMarks={roundMarks}
+          initialSessionAttendance={sessionAttendance}
           onSaved={refreshEvent}
         />
       ) : null}

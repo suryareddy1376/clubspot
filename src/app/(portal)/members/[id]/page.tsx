@@ -86,6 +86,7 @@ export default async function MemberProfileViewPage({
               fullName={profile.full_name}
               email={profile.email}
               hasPhoto={Boolean(profile.photo_path)}
+              photoPath={profile.photo_path}
               size="lg"
             />
             <div className="space-y-1.5 min-w-0">

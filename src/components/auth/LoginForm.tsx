@@ -122,6 +122,7 @@ export function LoginForm({
 
       const destination = getRoleHome(payload.member.role);
       router.replace(destination);
+      router.refresh();
     } catch {
       setSubmitError(
         "Network error while signing in. Check your connection and try again."

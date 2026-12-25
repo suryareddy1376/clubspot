@@ -1,19 +1,11 @@
-import { getCurrentMemberContext } from "@/lib/auth/session";
 import { MainLandingClient } from "@/components/home/MainLandingClient";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-export const fetchCache = "force-no-store";
+// Public landing page contains zero user-specific data, so it can be cached at
+// CloudFront edge PoPs (e.g. MAA50 Chennai) for fast TTFB in India.
+// Already-signed-in users clicking "Sign in" are automatically redirected to their
+// dashboard/events home by /login.
+export const revalidate = 3600;
 
-export default async function HomePage() {
-  const ctx = await getCurrentMemberContext();
-
-  return (
-    <MainLandingClient
-      signedInRole={ctx.member?.role ?? null}
-      signedInName={
-        ctx.member ? ctx.member.full_name.trim() || ctx.member.email : null
-      }
-    />
-  );
+export default function HomePage() {
+  return <MainLandingClient signedInRole={null} signedInName={null} />;
 }

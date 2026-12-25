@@ -307,6 +307,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
                             fullName={entry.actor?.full_name ?? ""}
                             email={entry.actor?.email ?? ""}
                             hasPhoto={Boolean(entry.actor?.avatar_url)}
+                            photoPath={entry.actor?.avatar_url ?? null}
                             size="sm"
                           />
                           <div className="min-w-0">

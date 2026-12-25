@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   Check,
@@ -40,6 +41,7 @@ export function ProfileEditorClient({
   initialMember: MemberRecord;
   volunteering?: MemberVolunteeringStats | null;
 }) {
+  const router = useRouter();
   const [member, setMember] = React.useState(initialMember);
   const [fullName, setFullName] = React.useState(initialMember.full_name);
   const [department, setDepartment] = React.useState(initialMember.department);
@@ -56,6 +58,17 @@ export function ProfileEditorClient({
     initialMember.linkedin_url ?? ""
   );
   const [photoVersion, setPhotoVersion] = React.useState(0);
+
+  React.useEffect(() => {
+    setMember(initialMember);
+    setFullName(initialMember.full_name);
+    setDepartment(initialMember.department);
+    setYearOfStudy(initialMember.year_of_study);
+    setAbout(initialMember.about);
+    setSkills(initialMember.skills);
+    setGithubUrl(initialMember.github_url ?? "");
+    setLinkedinUrl(initialMember.linkedin_url ?? "");
+  }, [initialMember]);
 
   const [saving, setSaving] = React.useState(false);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
@@ -128,6 +141,7 @@ export function ProfileEditorClient({
       }));
       setPhotoVersion((v) => v + 1);
       setFeedback({ tone: "success", message: "Profile photo updated." });
+      router.refresh();
     } catch {
       setFeedback({
         tone: "danger",
@@ -150,6 +164,7 @@ export function ProfileEditorClient({
       }
       setMember((prev) => ({ ...prev, photo_path: null }));
       setFeedback({ tone: "success", message: "Profile photo removed." });
+      router.refresh();
     } finally {
       setUploadingPhoto(false);
     }
@@ -203,6 +218,7 @@ export function ProfileEditorClient({
 
       setMember(payload.member);
       setFeedback({ tone: "success", message: "Your profile has been saved." });
+      router.refresh();
     } catch {
       setFeedback({
         tone: "danger",
@@ -237,6 +253,7 @@ export function ProfileEditorClient({
                 fullName={fullName}
                 email={member.email}
                 hasPhoto={Boolean(member.photo_path)}
+                photoPath={member.photo_path}
                 size="lg"
               />
             </div>

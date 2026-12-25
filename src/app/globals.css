@@ -271,6 +271,10 @@
   }
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 @keyframes avFadeRise {
   from {
     opacity: 0;
@@ -282,12 +286,209 @@
   }
 }
 
+@keyframes dialogOriginPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(8px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes motionPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  65% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes motionAnticipate {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(0.94) rotate(-1.2deg);
+  }
+  70% {
+    transform: scale(1.06) rotate(0.4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes motionCelebrate {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+    transform: scale(0.985);
+  }
+  45% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+    transform: scale(1.012);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    transform: scale(1);
+  }
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes clubSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .av-enter {
-  animation: avFadeRise 550ms var(--ease-club) backwards;
+  animation: avFadeRise 380ms var(--ease-club) backwards;
 }
 
 .hero-enter {
-  animation: avFadeRise 550ms var(--ease-club) backwards;
+  animation: avFadeRise 380ms var(--ease-club) backwards;
+}
+
+/* Staggering: progressive cascade for KPI grids and list cards */
+.stagger-grid > * {
+  animation: avFadeRise 340ms var(--ease-club) backwards;
+}
+.stagger-grid > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-grid > *:nth-child(2) { animation-delay: 45ms; }
+.stagger-grid > *:nth-child(3) { animation-delay: 90ms; }
+.stagger-grid > *:nth-child(4) { animation-delay: 135ms; }
+.stagger-grid > *:nth-child(5) { animation-delay: 180ms; }
+.stagger-grid > *:nth-child(6) { animation-delay: 225ms; }
+.stagger-grid > *:nth-child(7) { animation-delay: 270ms; }
+.stagger-grid > *:nth-child(8) { animation-delay: 315ms; }
+
+/* Origin awareness: dialogs expand from the clicked/tapped trigger */
+.motion-origin {
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  animation: dialogOriginPop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+/* Exaggeration: overshoot pop when counters/badges update */
+.motion-pop {
+  animation: motionPop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Anticipation: brief wind-up before decisive motion */
+.motion-anticipate:active {
+  animation: motionAnticipate 240ms var(--ease-club);
+}
+
+/* Squash and stretch: squish wide on press, spring back cleanly (interruptible) */
+.motion-squash {
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 140ms ease-out,
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out,
+    box-shadow 180ms ease-out,
+    padding 200ms var(--ease-club),
+    border-radius 200ms var(--ease-club);
+}
+.motion-squash:active:not(:disabled) {
+  transform: scaleX(1.035) scaleY(0.935);
+}
+
+/* Peak-end rule: crisp completion halo on success banners & 100% milestones */
+.motion-celebrate {
+  animation: motionCelebrate 680ms var(--ease-club) both;
+}
+
+/* Von Restorff effect: primary CTA distinctly stands out from siblings */
+.von-restorff {
+  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 22px -8px rgba(255, 153, 0, 0.45);
+}
+.von-restorff:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--accent-primary), 0 10px 26px -6px rgba(255, 153, 0, 0.55);
+}
+
+/* Morph button spinner */
+.club-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: clubSpin 650ms linear infinite;
+}
+
+/* Skeleton screens: GPU-composited sliding shimmer */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-surface-2);
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+  animation: skeletonShimmer 1.25s ease-in-out infinite;
+}
+[data-theme="light"] .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+}
+
+/* Scroll snap + rubber banding for horizontal carousels & mobile tab strips */
+.scroll-snap-row {
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 1rem;
+}
+.scroll-snap-item {
+  scroll-snap-align: start;
+}
+
+/* Change blindness: floating pill travelling from trigger to counter */
+.fly-token {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  color: #ffffff;
+  background: #10b981;
+  box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.65);
+  will-change: transform, opacity;
 }
 
 .cv-auto {
@@ -296,8 +497,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
   .av-enter,
-  .hero-enter {
-    animation: none;
+  .hero-enter,
+  .stagger-grid > *,
+  .motion-origin,
+  .motion-pop,
+  .motion-anticipate:active,
+  .motion-celebrate,
+  .skeleton-shimmer::after,
+  .club-spinner {
+    animation: none !important;
+  }
+  .motion-squash,
+  .motion-squash:active:not(:disabled) {
+    transform: none !important;
+    transition: none !important;
   }
 }

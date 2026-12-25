@@ -38,15 +38,20 @@ import {
   Textarea,
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { TabSkeleton } from "@/components/ui/TabSkeleton";
+import { useOriginStyle } from "@/lib/motion/origin";
 import { getDefaultEventStatus } from "@/lib/utils/event-status";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import dynamic from "next/dynamic";
 import { AttendancePanel } from "./AttendancePanel";
 
 const TabFallback = () => (
-  <div
-    className="h-48 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] animate-pulse"
-    aria-busy="true"
+  <TabSkeleton
+    stages={[
+      "Preparing panel…",
+      "Loading live event data…",
+      "Ready in a moment…",
+    ]}
   />
 );
 
@@ -228,6 +233,7 @@ export function EventWorkspaceClient({
   } | null>(null);
   const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const deleteOriginStyle = useOriginStyle(deleteDialogOpen);
   const [deleteName, setDeleteName] = React.useState("");
   const [eventActionBusy, setEventActionBusy] = React.useState(false);
   const [fileImportBusyId, setFileImportBusyId] = React.useState<string | null>(
@@ -493,7 +499,10 @@ export function EventWorkspaceClient({
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="heading-3 text-[var(--text-primary)]">
+            <h1
+              style={{ viewTransitionName: `event-title-${event.id}` }}
+              className="heading-3 text-[var(--text-primary)]"
+            >
               {event.name}
             </h1>
             {event.archived_at ? (
@@ -520,11 +529,11 @@ export function EventWorkspaceClient({
         </div>
       </div>
 
-      {/* Quiet Underline Tab Strip (Airbnb / Linear discipline) */}
+      {/* Quiet Underline Tab Strip with scroll-snap & rubber banding */}
       <div
         role="tablist"
         aria-label="Event workspace sections"
-        className="flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+        className="scroll-snap-row flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
       >
         {tabs.map((tab) => {
           const selected = activeTab === tab.id;
@@ -536,7 +545,7 @@ export function EventWorkspaceClient({
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
               className={[
-                "pb-3 border-b-2 whitespace-nowrap title-4 club-transition",
+                "scroll-snap-item pb-3 min-h-[42px] border-b-2 whitespace-nowrap title-4 motion-squash",
                 selected
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]",
@@ -929,7 +938,11 @@ export function EventWorkspaceClient({
           aria-modal="true"
           aria-labelledby="delete-event-title"
         >
-          <Card surface={3} className="av-enter w-full max-w-md space-y-4">
+          <Card
+            surface={3}
+            style={deleteOriginStyle}
+            className="motion-origin w-full max-w-md space-y-4 shadow-2xl"
+          >
             <div>
               <h2
                 id="delete-event-title"

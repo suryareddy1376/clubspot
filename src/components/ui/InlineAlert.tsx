@@ -30,7 +30,8 @@ export function InlineAlert({
     <div
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       className={[
-        "rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3",
+        "rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 av-enter",
+        tone === "success" ? "motion-celebrate" : "",
         ALERT_STYLES[tone],
         className,
       ]

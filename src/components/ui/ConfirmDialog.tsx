@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useOriginStyle } from "@/lib/motion/origin";
 import { Button } from "./Button";
 
 interface ConfirmDialogProps {
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = React.useRef<HTMLButtonElement>(null);
+  const originStyle = useOriginStyle(open);
 
   React.useEffect(() => {
     if (!open) return;
@@ -51,7 +53,10 @@ export function ConfirmDialog({
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-desc"
     >
-      <div className="av-enter w-full max-w-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-2xl p-6 space-y-4">
+      <div
+        style={originStyle}
+        className="motion-origin w-full max-w-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-2xl p-6 space-y-4 shadow-2xl"
+      >
         <div className="space-y-1.5">
           <h2 id="confirm-dialog-title" className="heading-6 text-[var(--text-primary)]">
             {title}

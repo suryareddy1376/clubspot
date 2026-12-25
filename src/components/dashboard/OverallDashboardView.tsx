@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { formatDisplayDate } from "@/lib/utils/format";
 
 const STATUS_BADGE = {
@@ -38,7 +39,7 @@ export function OverallDashboardView({
         </div>
         <a
           href="/api/reports/overall"
-          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] motion-squash motion-anticipate von-restorff shrink-0"
         >
           <DownloadSimple size={17} weight="bold" aria-hidden="true" />
           <span>Export overall report</span>
@@ -46,7 +47,7 @@ export function OverallDashboardView({
       </div>
 
       {/* KPI Cards */}
-      <section aria-label="Club summary metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section aria-label="Club summary metrics" className="stagger-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <div className="flex items-center justify-between gap-2">
             <span className="caption-1 text-[var(--text-secondary)]">
@@ -55,7 +56,7 @@ export function OverallDashboardView({
             <Users size={18} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
           </div>
           <p className="heading-3 text-[var(--text-primary)] mt-3 font-mono tabular-nums">
-            {summary.totalParticipants}
+            <RollingNumber value={summary.totalParticipants} />
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5">
             Stored once by registration number
@@ -70,7 +71,7 @@ export function OverallDashboardView({
             <CalendarCheck size={18} weight="bold" className="text-[var(--accent-text)]" aria-hidden="true" />
           </div>
           <p className="heading-3 text-[var(--text-primary)] mt-3 font-mono tabular-nums">
-            {summary.totalEvents}
+            <RollingNumber value={summary.totalEvents} />
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5 tabular-nums">
             {summary.completedEvents} completed · {summary.ongoingEvents} ongoing · {summary.upcomingEvents} upcoming
@@ -85,7 +86,7 @@ export function OverallDashboardView({
             <Repeat size={18} weight="bold" className="text-[var(--success-text)]" aria-hidden="true" />
           </div>
           <p className="heading-3 text-[var(--text-primary)] mt-3 font-mono tabular-nums">
-            {summary.repeatAttendedParticipants}
+            <RollingNumber value={summary.repeatAttendedParticipants} />
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5 tabular-nums">
             {summary.repeatAttendedRate}% attended 2+ events ·{" "}
@@ -101,7 +102,7 @@ export function OverallDashboardView({
             <TrendUp size={18} weight="bold" className="text-[var(--success-text)]" aria-hidden="true" />
           </div>
           <p className="heading-3 text-[var(--text-primary)] mt-3 font-mono tabular-nums">
-            {summary.overallAttendanceRate}%
+            <RollingNumber value={summary.overallAttendanceRate} suffix="%" />
           </p>
           <p className="caption-5 text-[var(--text-muted)] mt-1.5 tabular-nums">
             {summary.totalAttended} of {summary.totalRegistrations} registrations present

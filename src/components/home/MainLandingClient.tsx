@@ -780,12 +780,12 @@ export function MainLandingClient({
           ) : null}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Step Rail */}
+            {/* Step Rail (scroll-snap + rubber banding on mobile) */}
             <div
               role="tablist"
               aria-label="Walkthrough steps"
               onKeyDown={handleTablistKeyDown}
-              className="lg:col-span-4 flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0"
+              className="scroll-snap-row lg:col-span-4 flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0"
             >
               {visibleSteps.map((step) => {
                 const selected = step.id === activeStep.id;
@@ -797,7 +797,7 @@ export function MainLandingClient({
                     aria-selected={selected}
                     onClick={() => setActiveStepId(step.id)}
                     className={[
-                      "shrink-0 lg:w-full min-h-[48px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
+                      "scroll-snap-item shrink-0 lg:w-full min-h-[48px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left motion-squash focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
                       selected
                         ? "border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--text-primary)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)]",

@@ -389,12 +389,12 @@ export function SessionAttendancePanel({
           <Badge tone="neutral">{sessions.length} session(s)</Badge>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="scroll-snap-row flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           <button
             type="button"
             onClick={() => onActiveSessionChange("overall")}
             className={[
-              "px-3 py-1.5 rounded-full caption-3 border club-transition",
+              "scroll-snap-item shrink-0 px-3 py-1.5 min-h-[38px] rounded-full caption-3 border motion-squash",
               activeSessionId === "overall"
                 ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",

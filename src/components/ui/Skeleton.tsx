@@ -1,23 +1,24 @@
 import * as React from "react";
 
+/** Base GPU-composited shimmer block for wireframe skeleton screens. */
 export function SkeletonBlock({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={["animate-pulse rounded-lg bg-[var(--bg-subtle)]", className]
+      className={["skeleton-shimmer rounded-lg", className]
         .filter(Boolean)
         .join(" ")}
     />
   );
 }
 
-/** Structured dark-surface table skeleton matching real list geometry. */
+/** Structured table skeleton matching real list geometry with staggered shimmer. */
 export function SkeletonTable({ rows = 5 }: { rows?: number }) {
   return (
     <div
       aria-label="Loading records"
       role="status"
-      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-3"
+      className="stagger-grid bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border-subtle)]">
         <SkeletonBlock className="h-5 w-40" />
@@ -39,12 +40,13 @@ export function SkeletonTable({ rows = 5 }: { rows?: number }) {
   );
 }
 
+/** Staggered KPI stat grid wireframe skeleton. */
 export function SkeletonStatGrid({ cards = 4 }: { cards?: number }) {
   return (
     <div
       aria-label="Loading summary metrics"
       role="status"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      className="stagger-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
     >
       {Array.from({ length: cards }).map((_, index) => (
         <div

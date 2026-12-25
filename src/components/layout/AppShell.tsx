@@ -113,8 +113,47 @@ export function AppShell({
   const router = useRouter();
   // Drawer starts closed across both mobile and laptop viewports for focused content space
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [drawerDragX, setDrawerDragX] = React.useState<number | null>(null);
+  const dragStartRef = React.useRef<{ x: number; time: number } | null>(null);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+
+  // Fling + rubber-banding gesture handlers for the slide-over navigation drawer
+  const handleDrawerPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (!drawerOpen) return;
+    dragStartRef.current = { x: e.clientX, time: performance.now() };
+    setDrawerDragX(0);
+  };
+
+  const handleDrawerPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragStartRef.current || !drawerOpen) return;
+    const rawDelta = e.clientX - dragStartRef.current.x;
+    // Rubber-banding when pulled past the left/right edge
+    const resisted =
+      rawDelta > 0
+        ? Math.sqrt(rawDelta) * 2.8
+        : rawDelta;
+    setDrawerDragX(resisted);
+  };
+
+  const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLElement>) => {
+    const start = dragStartRef.current;
+    dragStartRef.current = null;
+    if (!start || !drawerOpen) {
+      setDrawerDragX(null);
+      return;
+    }
+    const deltaX = e.clientX - start.x;
+    const elapsed = Math.max(1, performance.now() - start.time);
+    const velocity = deltaX / elapsed; // px/ms
+    // Fling rule: quick flick left closes even if barely moved (<= -0.45 px/ms & < -24px)
+    if (velocity <= -0.45 && deltaX < -24) {
+      setDrawerOpen(false);
+    } else if (deltaX < -96) {
+      setDrawerOpen(false);
+    }
+    setDrawerDragX(null);
+  };
 
   const navItems = React.useMemo(() => buildNavItems(member.role), [member.role]);
 
@@ -216,13 +255,25 @@ export function AppShell({
         />
       ) : null}
 
-      {/* Slide-over Navigation Drawer (closed by default on laptop & mobile) */}
+      {/* Slide-over Navigation Drawer (supports Fling close, Rubber banding & Interruptible motion) */}
       <aside
         id="clubspot-nav-drawer"
         aria-label="Navigation drawer"
         aria-hidden={!drawerOpen}
+        onPointerDown={handleDrawerPointerDown}
+        onPointerMove={handleDrawerPointerMove}
+        onPointerUp={handleDrawerPointerEnd}
+        onPointerCancel={handleDrawerPointerEnd}
+        style={
+          drawerDragX !== null && drawerOpen
+            ? { transform: `translateX(${Math.round(drawerDragX)}px)` }
+            : undefined
+        }
         className={[
-          "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-[transform,visibility] duration-200 ease-out",
+          "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] touch-pan-y",
+          drawerDragX !== null
+            ? "transition-none"
+            : "transition-[transform,visibility] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]",
           drawerOpen
             ? "translate-x-0 visible"
             : "-translate-x-full invisible pointer-events-none",
@@ -243,7 +294,7 @@ export function AppShell({
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close drawer"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] motion-squash"
             >
               <X size={16} weight="bold" aria-hidden="true" />
             </button>

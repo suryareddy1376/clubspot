@@ -18,7 +18,7 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)]",
+    "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] von-restorff",
   secondary:
     "bg-[var(--bg-surface-2)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)]",
   ghost:
@@ -31,11 +31,17 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: "px-3 py-1.5 min-h-[36px] button-sm rounded-lg",
-  md: "px-3.5 py-2 min-h-[40px] button-md rounded-lg",
+  md: "px-4 py-2 min-h-[42px] button-md rounded-lg",
   touch: "px-4 py-3 min-h-[48px] button-md rounded-xl",
 };
 
-/** Snappy sub-200ms interactive button with Framer-style tactile press feedback. */
+/**
+ * Tactile interactive button combining:
+ * - Morph: smoothly collapses into a circular spinner while loading
+ * - Squash & stretch + Anticipation on press
+ * - Interruptible CSS transitions (dragging off releases cleanly)
+ * - Fitts's law sizing & Von Restorff primary emphasis
+ */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -58,9 +64,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
+        data-loading={loading ? "true" : undefined}
         className={[
-          "inline-flex items-center justify-center gap-2 whitespace-nowrap select-none club-transition",
-          "active:scale-[0.975] disabled:opacity-45 disabled:pointer-events-none",
+          "relative inline-flex items-center justify-center gap-2 whitespace-nowrap select-none motion-squash",
+          variant === "primary" ? "motion-anticipate" : "",
+          "disabled:opacity-55 disabled:pointer-events-none",
+          loading ? "!rounded-full" : "",
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           className,
@@ -69,7 +78,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           .join(" ")}
         {...props}
       >
-        {children}
+        {loading ? (
+          <>
+            <span className="club-spinner shrink-0" aria-hidden="true" />
+            <span className="sr-only">{children}</span>
+          </>
+        ) : (
+          children
+        )}
       </button>
     );
   }

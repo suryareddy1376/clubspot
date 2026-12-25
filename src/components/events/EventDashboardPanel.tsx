@@ -3,6 +3,7 @@ import type { EventAnalyticsSummary } from "@/lib/domain/analytics";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 
 export function EventDashboardPanel({
   eventId,
@@ -25,7 +26,7 @@ export function EventDashboardPanel({
 
         <a
           href={`/api/reports/event/${eventId}`}
-          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975] shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] motion-squash motion-anticipate von-restorff shrink-0"
         >
           <DownloadSimple size={16} weight="bold" aria-hidden="true" />
           <span>Export event report (.xlsx)</span>
@@ -33,29 +34,33 @@ export function EventDashboardPanel({
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stagger-grid grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card padding="sm">
           <p className="caption-4 text-[var(--text-muted)]">Registered</p>
           <p className="heading-4 font-mono tabular-nums text-[var(--text-primary)] mt-1">
-            {analytics.registeredCount}
+            <RollingNumber value={analytics.registeredCount} />
           </p>
         </Card>
         <Card padding="sm">
           <p className="caption-4 text-[var(--text-muted)]">Attended</p>
           <p className="heading-4 font-mono tabular-nums text-[var(--success-text)] mt-1">
-            {analytics.attendedCount}
+            <RollingNumber value={analytics.attendedCount} />
           </p>
         </Card>
         <Card padding="sm">
           <p className="caption-4 text-[var(--text-muted)]">Attendance rate</p>
           <p className="heading-4 font-mono tabular-nums text-[var(--accent-text)] mt-1">
-            {analytics.attendanceRate}%
+            <RollingNumber value={analytics.attendanceRate} suffix="%" />
           </p>
         </Card>
         <Card padding="sm">
           <p className="caption-4 text-[var(--text-muted)]">Average marks</p>
           <p className="heading-4 font-mono tabular-nums text-[var(--text-primary)] mt-1">
-            {analytics.marksSummary.averageMarks ?? "N/A"}
+            {analytics.marksSummary.averageMarks !== null ? (
+              <RollingNumber value={analytics.marksSummary.averageMarks} decimals={1} />
+            ) : (
+              "N/A"
+            )}
           </p>
         </Card>
       </div>

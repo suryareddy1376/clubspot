@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { RollingNumber } from "@/components/ui/RollingNumber";
+import { flyToCounter } from "@/lib/motion/fly-to-target";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FieldWrapper, Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
@@ -428,17 +430,25 @@ export function AttendancePanel({
   return (
     <div className="space-y-6">
       {/* Live Counter Bar */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="stagger-grid grid grid-cols-3 gap-3">
         <Card padding="sm">
           <p className="caption-4 text-[var(--text-muted)]">Registered</p>
           <p className="heading-5 font-mono tabular-nums text-[var(--text-primary)] mt-1">
-            {roster.length}
+            <RollingNumber value={roster.length} />
           </p>
         </Card>
-        <Card padding="sm">
+        <Card
+          padding="sm"
+          data-counter-target="attendance-present"
+          className={
+            roster.length > 0 && presentCount === roster.length
+              ? "motion-celebrate border-[var(--success-border)]"
+              : ""
+          }
+        >
           <p className="caption-4 text-[var(--text-muted)]">Present</p>
           <p className="heading-5 font-mono tabular-nums text-[var(--success-text)] mt-1">
-            {presentCount}
+            <RollingNumber value={presentCount} />
           </p>
         </Card>
         <Card padding="sm">
@@ -621,7 +631,16 @@ export function AttendancePanel({
                       ? unmarkCheck.reason
                       : undefined
                   }
-                  onClick={() => handleToggle(row)}
+                  onClick={(e) => {
+                    if (!row.attended) {
+                      flyToCounter(
+                        e.currentTarget,
+                        '[data-counter-target="attendance-present"]',
+                        "+1"
+                      );
+                    }
+                    void handleToggle(row);
+                  }}
                   className="w-full sm:w-44 shrink-0"
                 >
                   <CheckCircle

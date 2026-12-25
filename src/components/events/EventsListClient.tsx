@@ -384,7 +384,7 @@ export function EventsListClient({
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="stagger-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredEvents.map((ev) => {
             const badge = STATUS_BADGE[ev.status];
             const rate =
@@ -409,7 +409,10 @@ export function EventsListClient({
                     </div>
 
                     <div className="space-y-1">
-                      <h2 className="title-2 text-[var(--text-primary)] group-hover:text-[var(--accent-text)] club-transition">
+                      <h2
+                        style={{ viewTransitionName: `event-title-${ev.id}` }}
+                        className="title-2 text-[var(--text-primary)] group-hover:text-[var(--accent-text)] club-transition"
+                      >
                         {ev.name}
                       </h2>
                       <p className="caption-2 text-[var(--text-secondary)] flex items-center gap-1.5">

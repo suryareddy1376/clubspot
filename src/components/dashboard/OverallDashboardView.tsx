@@ -29,7 +29,6 @@ export function OverallDashboardView({
       {/* Pentagram Tier-1 Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
         <div className="space-y-1.5">
-          <p className="kicker-index">/ 01 Overview</p>
           <h1 className="heading-3 text-[var(--text-primary)]">
             Club Overview
           </h1>
@@ -113,7 +112,6 @@ export function OverallDashboardView({
       {/* Event Attendance Trend */}
       <section aria-labelledby="trend-heading" className="space-y-4">
         <div className="space-y-1">
-          <p className="kicker-index">/ 02 Trend</p>
           <h2 id="trend-heading" className="heading-6 text-[var(--text-primary)]">
             Attendance trend across events
           </h2>
@@ -206,7 +204,6 @@ export function OverallDashboardView({
       {/* Department Participation Breakdown */}
       <section aria-labelledby="dept-heading" className="space-y-4">
         <div className="space-y-1">
-          <p className="kicker-index">/ 03 Departments</p>
           <h2 id="dept-heading" className="heading-6 text-[var(--text-primary)]">
             Department participation split
           </h2>

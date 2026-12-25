@@ -240,7 +240,6 @@ export function ParticipantDetailClient({
       {/* Event History */}
       <section aria-labelledby="history-heading" className="space-y-3">
         <div className="space-y-1">
-          <p className="kicker-index">/ Event Timeline</p>
           <h2 id="history-heading" className="heading-6 text-[var(--text-primary)]">
             Event participation history
           </h2>

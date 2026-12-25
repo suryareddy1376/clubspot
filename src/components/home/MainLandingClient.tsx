@@ -717,14 +717,13 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* / 01 STEP-BY-STEP WALKTHROUGH */}
+        {/* STEP-BY-STEP WALKTHROUGH */}
         <section
           id="walkthrough"
           className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
             <div className="space-y-2">
-              <p className="kicker-index">/ 01 STEP-BY-STEP WALKTHROUGH</p>
               <h2 className="heading-3 text-[var(--text-primary)]">
                 How to run an event from setup to export
               </h2>
@@ -950,13 +949,12 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* / 02 ACCESS MODEL */}
+        {/* ACCESS MODEL */}
         <section
           id="roles"
           className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="space-y-2">
-            <p className="kicker-index">/ 02 ACCESS MODEL</p>
             <h2 className="heading-3 text-[var(--text-primary)]">
               Two club roles, enforced in Postgres
             </h2>
@@ -1072,14 +1070,13 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* / 03 WORKSPACE PREVIEW */}
+        {/* WORKSPACE PREVIEW */}
         <section
           id="preview"
           className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-2">
-              <p className="kicker-index">/ 03 WORKSPACE PREVIEW</p>
               <h2 className="heading-3 text-[var(--text-primary)]">
                 See what each role sees
               </h2>
@@ -1187,13 +1184,12 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* / 04 EVENT-DAY RULES & FAQ */}
+        {/* EVENT-DAY RULES & FAQ */}
         <section
           id="faq"
           className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
         >
           <div className="space-y-2">
-            <p className="kicker-index">/ 04 EVENT-DAY RULES &amp; FAQ</p>
             <h2 className="heading-3 text-[var(--text-primary)]">
               Quick answers before event day
             </h2>

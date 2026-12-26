@@ -22,6 +22,41 @@ export function cellKey(regId: string, roundId: string): string {
   return `${regId}::${roundId}`;
 }
 
+export const UNASSIGNED_TEAM_FILTER = "__unassigned__";
+
+export function getTeamFilterKey(teamName: string | null | undefined): string {
+  const clean = (teamName ?? "").trim();
+  return clean ? clean.toLowerCase() : UNASSIGNED_TEAM_FILTER;
+}
+
+export function collectTeamFilterOptions(
+  roster: readonly EventMarkRow[]
+): { options: { key: string; label: string; count: number }[]; unassignedCount: number } {
+  const map = new Map<string, { label: string; count: number }>();
+  let unassignedCount = 0;
+
+  for (const row of roster) {
+    const clean = (row.team_name ?? "").trim();
+    if (!clean) {
+      unassignedCount += 1;
+      continue;
+    }
+    const key = clean.toLowerCase();
+    const existing = map.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      map.set(key, { label: clean, count: 1 });
+    }
+  }
+
+  const options = Array.from(map.entries())
+    .map(([key, value]) => ({ key, ...value }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return { options, unassignedCount };
+}
+
 export function buildTeamMarkGroups(params: {
   roster: readonly EventMarkRow[];
   eligibleIds: ReadonlySet<string>;

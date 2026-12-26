@@ -4,6 +4,9 @@ import {
   buildTeamMarkGroups,
   buildTeamRoundMarkEntries,
   cellKey,
+  collectTeamFilterOptions,
+  getTeamFilterKey,
+  UNASSIGNED_TEAM_FILTER,
 } from "./team-marks-utils";
 
 const baseRow = (overrides: Partial<EventMarkRow>): EventMarkRow => ({
@@ -155,5 +158,25 @@ describe("team-marks-utils", () => {
     });
     expect(overflow.error).toContain("exceed max marks (50)");
     expect(overflow.entries).toHaveLength(0);
+  });
+
+  it("collects sorted case-insensitive team filter options and maps unassigned rows", () => {
+    const roster: EventMarkRow[] = [
+      baseRow({ registration_id: "r1", team_name: "Team Beta" }),
+      baseRow({ registration_id: "r2", team_name: "Team Alpha" }),
+      baseRow({ registration_id: "r3", team_name: "team alpha" }),
+      baseRow({ registration_id: "r4", team_name: "" }),
+      baseRow({ registration_id: "r5", team_name: "   " }),
+    ];
+
+    const { options, unassignedCount } = collectTeamFilterOptions(roster);
+    expect(unassignedCount).toBe(2);
+    expect(options).toEqual([
+      { key: "team alpha", label: "Team Alpha", count: 2 },
+      { key: "team beta", label: "Team Beta", count: 1 },
+    ]);
+    expect(getTeamFilterKey("Team Alpha")).toBe("team alpha");
+    expect(getTeamFilterKey("")).toBe(UNASSIGNED_TEAM_FILTER);
+    expect(getTeamFilterKey(null)).toBe(UNASSIGNED_TEAM_FILTER);
   });
 });

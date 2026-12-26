@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { FloppyDisk, MagnifyingGlass, UsersThree } from "@phosphor-icons/react";
+import {
+  CaretDown,
+  CaretUp,
+  Check,
+  FloppyDisk,
+  MagnifyingGlass,
+  UsersThree,
+} from "@phosphor-icons/react";
 import type {
   EventMarkRow,
   EventRoundRecord,
@@ -51,16 +58,30 @@ export function TeamMarksPanel({
   onSwitchToMemberMode: () => void;
 }) {
   const [query, setQuery] = React.useState("");
+  const [teamFilter, setTeamFilter] = React.useState("all");
   const [sortMode, setSortMode] = React.useState<TeamSort>("total_desc");
   const [presenceFilter, setPresenceFilter] = React.useState<"eligible" | "all">(
     "eligible"
+  );
+  const [expandedTeams, setExpandedTeams] = React.useState<Set<string>>(
+    () => new Set()
   );
   const [roundDrafts, setRoundDrafts] = React.useState<Record<string, string>>({});
   const [baseDrafts, setBaseDrafts] = React.useState<
     Record<string, { marks: string; remarks: string }>
   >({});
+  const [memberRoundDrafts, setMemberRoundDrafts] = React.useState<
+    Record<string, string>
+  >({});
+  const [memberBaseDrafts, setMemberBaseDrafts] = React.useState<
+    Record<string, { marks: string; remarks: string }>
+  >({});
   const [dirtyTeams, setDirtyTeams] = React.useState<Set<string>>(() => new Set());
+  const [dirtyMembers, setDirtyMembers] = React.useState<Set<string>>(
+    () => new Set()
+  );
   const [savingKey, setSavingKey] = React.useState<string | null>(null);
+  const [savingMemberId, setSavingMemberId] = React.useState<string | null>(null);
   const [savingAll, setSavingAll] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
@@ -139,12 +160,57 @@ export function TeamMarksPanel({
       }
       return next;
     });
-  }, [groups, visibleRounds, roundMarks, dirtyTeams]);
+
+    setMemberRoundDrafts((prev) => {
+      const next: Record<string, string> = {};
+      for (const group of groups) {
+        for (const m of group.members) {
+          for (const r of visibleRounds) {
+            const mk = cellKey(m.registration_id, r.id);
+            if (dirtyMembers.has(mk) && prev[mk] !== undefined) {
+              next[mk] = prev[mk]!;
+            } else {
+              const saved = rmMap.get(mk);
+              next[mk] = saved ? String(saved.marks) : "";
+            }
+          }
+        }
+      }
+      return next;
+    });
+
+    setMemberBaseDrafts((prev) => {
+      const next: Record<string, { marks: string; remarks: string }> = {};
+      for (const group of groups) {
+        for (const m of group.members) {
+          const bk = `base::${m.registration_id}`;
+          if (dirtyMembers.has(bk) && prev[m.registration_id]) {
+            next[m.registration_id] = prev[m.registration_id]!;
+          } else {
+            next[m.registration_id] = {
+              marks: m.marks !== null ? String(m.marks) : "",
+              remarks: m.remarks ?? "",
+            };
+          }
+        }
+      }
+      return next;
+    });
+  }, [groups, visibleRounds, roundMarks, dirtyTeams, dirtyMembers]);
+
+  const teamOptions = React.useMemo(
+    () =>
+      [...groups].sort((a, b) => a.teamName.localeCompare(b.teamName)),
+    [groups]
+  );
 
   const filteredGroups = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = groups.filter((g) => {
-      if (presenceFilter === "eligible" && !g.isEligible) return false;
+      if (teamFilter !== "all" && g.teamKey !== teamFilter) return false;
+      if (teamFilter === "all" && presenceFilter === "eligible" && !g.isEligible) {
+        return false;
+      }
       if (!q) return true;
       return (
         g.teamName.toLowerCase().includes(q) ||
@@ -174,7 +240,7 @@ export function TeamMarksPanel({
       if (b.totalScore === null) return -1;
       return b.totalScore - a.totalScore;
     });
-  }, [groups, query, presenceFilter, sortMode]);
+  }, [groups, query, teamFilter, presenceFilter, sortMode]);
 
   async function saveRoundEntriesForGroups(
     targetGroups: TeamMarkGroup[],
@@ -225,6 +291,17 @@ export function TeamMarksPanel({
         for (const g of targetGroups) {
           for (const r of visibleRounds) {
             next.delete(cellKey(g.teamKey, r.id));
+          }
+        }
+        return next;
+      });
+      setDirtyMembers((prev) => {
+        const next = new Set(prev);
+        for (const g of targetGroups) {
+          for (const m of g.eligibleMembers) {
+            for (const r of visibleRounds) {
+              next.delete(cellKey(m.registration_id, r.id));
+            }
           }
         }
         return next;
@@ -301,6 +378,13 @@ export function TeamMarksPanel({
         next.delete(`base::${group.teamKey}`);
         return next;
       });
+      setDirtyMembers((prev) => {
+        const next = new Set(prev);
+        for (const m of group.eligibleMembers) {
+          next.delete(`base::${m.registration_id}`);
+        }
+        return next;
+      });
       setFeedback({
         tone: "success",
         message: `Applied ${num}/${defaultMaxMarks} to all ${group.eligibleMembers.length} member(s) in ${group.teamName}.`,
@@ -313,6 +397,177 @@ export function TeamMarksPanel({
       });
     } finally {
       setSavingKey(null);
+    }
+  }
+
+  function toggleTeamExpanded(teamKey: string) {
+    setExpandedTeams((prev) => {
+      const next = new Set(prev);
+      if (next.has(teamKey)) next.delete(teamKey);
+      else next.add(teamKey);
+      return next;
+    });
+  }
+
+  async function saveIndividualMemberMarks(
+    group: TeamMarkGroup,
+    member: EventMarkRow
+  ) {
+    const memberEligible = eligibleIds.has(member.registration_id);
+    if (!memberEligible) return;
+    setFeedback(null);
+
+    if (useBaseMarks) {
+      const draft = memberBaseDrafts[member.registration_id] ?? {
+        marks: "",
+        remarks: "",
+      };
+      const raw = draft.marks.trim();
+      const num = Number(raw);
+      if (raw === "" || !Number.isFinite(num) || num < 0) {
+        setFeedback({
+          tone: "danger",
+          message: `Enter a valid non-negative score for ${member.full_name}.`,
+        });
+        return;
+      }
+      if (num > defaultMaxMarks) {
+        setFeedback({
+          tone: "danger",
+          message: `Marks (${num}) exceed max marks (${defaultMaxMarks}) for ${member.full_name}.`,
+        });
+        return;
+      }
+
+      setSavingMemberId(member.registration_id);
+      try {
+        const res = await fetch(`/api/events/${eventId}/marks`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            registration_id: member.registration_id,
+            marks: num,
+            max_marks: defaultMaxMarks,
+            remarks: draft.remarks.trim(),
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (!res.ok) {
+          setFeedback({
+            tone: "danger",
+            message: payload.error ?? `Failed to save marks for ${member.full_name}.`,
+          });
+          return;
+        }
+        setDirtyMembers((prev) => {
+          const next = new Set(prev);
+          next.delete(`base::${member.registration_id}`);
+          return next;
+        });
+        setFeedback({
+          tone: "success",
+          message: `Saved ${num}/${defaultMaxMarks} for ${member.full_name} (${group.teamName}).`,
+        });
+        await onAnySaved();
+      } catch {
+        setFeedback({
+          tone: "danger",
+          message: "Network error while saving member marks.",
+        });
+      } finally {
+        setSavingMemberId(null);
+      }
+      return;
+    }
+
+    const entries: {
+      round_id: string;
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+      remarks: string;
+    }[] = [];
+    const savedKeys: string[] = [];
+
+    for (const r of visibleRounds) {
+      const mk = cellKey(member.registration_id, r.id);
+      const raw = (memberRoundDrafts[mk] ?? "").trim();
+      if (raw === "") continue;
+      const num = Number(raw);
+      const maxVal = Number(r.max_marks);
+      if (!Number.isFinite(num) || num < 0) {
+        setFeedback({
+          tone: "danger",
+          message: `Enter a valid non-negative score for ${r.name} (${member.full_name}).`,
+        });
+        return;
+      }
+      if (num > maxVal) {
+        setFeedback({
+          tone: "danger",
+          message: `${r.name} marks (${num}) exceed max marks (${maxVal}) for ${member.full_name}.`,
+        });
+        return;
+      }
+      const existing = roundMarks.find(
+        (rm) => rm.registration_id === member.registration_id && rm.round_id === r.id
+      );
+      entries.push({
+        round_id: r.id,
+        registration_id: member.registration_id,
+        marks: num,
+        max_marks: maxVal,
+        remarks: existing?.remarks ?? "",
+      });
+      savedKeys.push(mk);
+    }
+
+    if (entries.length === 0) {
+      setFeedback({
+        tone: "danger",
+        message: `Enter at least one score for ${member.full_name} before saving.`,
+      });
+      return;
+    }
+
+    setSavingMemberId(member.registration_id);
+    try {
+      const res = await fetch(`/api/events/${eventId}/rounds/marks`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries }),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        marks?: RoundMarkRecord[];
+      };
+      if (!res.ok || !payload.marks) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? `Failed to save marks for ${member.full_name}.`,
+        });
+        return;
+      }
+      onRoundMarksSaved(payload.marks);
+      setDirtyMembers((prev) => {
+        const next = new Set(prev);
+        for (const k of savedKeys) next.delete(k);
+        return next;
+      });
+      setFeedback({
+        tone: "success",
+        message: `Saved ${entries.length} round score(s) for ${member.full_name} (${group.teamName}).`,
+      });
+      void onAnySaved();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving member marks.",
+      });
+    } finally {
+      setSavingMemberId(null);
     }
   }
 
@@ -340,7 +595,7 @@ export function TeamMarksPanel({
       ) : null}
 
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-5 relative">
+        <div className="sm:col-span-4 relative">
           <MagnifyingGlass
             size={18}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
@@ -357,6 +612,30 @@ export function TeamMarksPanel({
         </div>
         <div className="sm:col-span-3">
           <Select
+            aria-label="Select team"
+            value={teamFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTeamFilter(val);
+              if (val !== "all") {
+                setExpandedTeams((prev) => {
+                  const next = new Set(prev);
+                  next.add(val);
+                  return next;
+                });
+              }
+            }}
+          >
+            <option value="all">All teams ({groups.length})</option>
+            {teamOptions.map((g) => (
+              <option key={g.teamKey} value={g.teamKey}>
+                {g.teamName} ({g.members.length})
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="sm:col-span-2">
+          <Select
             aria-label="Filter teams by eligibility"
             value={presenceFilter}
             onChange={(e) =>
@@ -367,7 +646,7 @@ export function TeamMarksPanel({
             <option value="all">All teams</option>
           </Select>
         </div>
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-3">
           <Select
             aria-label="Sort teams"
             value={sortMode}
@@ -383,7 +662,7 @@ export function TeamMarksPanel({
       {!useBaseMarks && filteredGroups.some((g) => g.isEligible) ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="caption-2 text-[var(--text-secondary)]">
-            Entering a score applies to all teammates automatically. You can override any individual score under <strong>By member</strong>.
+            Save a shared team score or expand <strong>Individual marks</strong> on any team to score members separately.
           </p>
           <Button
             type="button"
@@ -417,6 +696,8 @@ export function TeamMarksPanel({
         <div className="stagger-grid space-y-3">
           {filteredGroups.map((group) => {
             const isSaving = savingKey === group.teamKey;
+            const isExpanded =
+              teamFilter === group.teamKey || expandedTeams.has(group.teamKey);
             const liveTotal = useBaseMarks
               ? Number(baseDrafts[group.teamKey]?.marks || 0)
               : visibleRounds.reduce((sum, r) => {
@@ -593,6 +874,267 @@ export function TeamMarksPanel({
                     </Button>
                   </div>
                 )}
+
+                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-3">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleTeamExpanded(group.teamKey)}
+                    className="inline-flex items-center gap-2 min-h-[40px] px-2 -ml-2 rounded-lg caption-3 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-surface-2)] club-transition"
+                  >
+                    {isExpanded ? (
+                      <CaretUp size={15} weight="bold" aria-hidden="true" />
+                    ) : (
+                      <CaretDown size={15} weight="bold" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isExpanded ? "Hide" : "Add / edit"} individual marks (
+                      {group.members.length} members)
+                    </span>
+                  </button>
+
+                  {isExpanded ? (
+                    <div className="space-y-2.5">
+                      {group.members.map((member) => {
+                        const memberEligible = eligibleIds.has(
+                          member.registration_id
+                        );
+                        const memberDirectlyPresent = directlyPresentIds.has(
+                          member.registration_id
+                        );
+                        const isSavingMember =
+                          savingMemberId === member.registration_id;
+                        const memberTotal = useBaseMarks
+                          ? (memberBaseDrafts[member.registration_id]?.marks ??
+                            "")
+                          : visibleRounds.reduce((sum, r) => {
+                              const raw = (
+                                memberRoundDrafts[
+                                  cellKey(member.registration_id, r.id)
+                                ] ?? ""
+                              ).trim();
+                              const n = raw === "" ? 0 : Number(raw);
+                              return sum + (Number.isFinite(n) ? n : 0);
+                            }, 0);
+                        const hasMemberScore = useBaseMarks
+                          ? String(memberTotal).trim() !== ""
+                          : visibleRounds.some(
+                              (r) =>
+                                (
+                                  memberRoundDrafts[
+                                    cellKey(member.registration_id, r.id)
+                                  ] ?? ""
+                                ).trim() !== ""
+                            );
+
+                        return (
+                          <div
+                            key={member.registration_id}
+                            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/60 p-3 space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span className="font-mono caption-4 px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                                  {member.reg_no}
+                                </span>
+                                <span className="title-4 text-[var(--text-primary)] truncate">
+                                  {member.full_name}
+                                </span>
+                                <span className="caption-5 text-[var(--text-muted)]">
+                                  · {member.department}
+                                </span>
+                                {memberDirectlyPresent ? (
+                                  <Badge tone="success">Present</Badge>
+                                ) : memberEligible ? (
+                                  <Badge tone="accent">Team eligible</Badge>
+                                ) : (
+                                  <Badge tone="neutral">Absent</Badge>
+                                )}
+                              </div>
+                              <span className="caption-3 font-mono tabular-nums text-[var(--text-primary)]">
+                                {hasMemberScore
+                                  ? `${memberTotal} / ${liveMax}`
+                                  : `— / ${liveMax}`}
+                              </span>
+                            </div>
+
+                            {useBaseMarks ? (
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                <div className="sm:col-span-3 space-y-1">
+                                  <label
+                                    htmlFor={`team-member-base-${member.registration_id}`}
+                                    className="caption-5 text-[var(--text-secondary)]"
+                                  >
+                                    Marks (/ {defaultMaxMarks})
+                                  </label>
+                                  <Input
+                                    id={`team-member-base-${member.registration_id}`}
+                                    type="number"
+                                    min={0}
+                                    max={defaultMaxMarks}
+                                    step="0.5"
+                                    disabled={!memberEligible}
+                                    value={
+                                      memberBaseDrafts[member.registration_id]
+                                        ?.marks ?? ""
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setMemberBaseDrafts((prev) => ({
+                                        ...prev,
+                                        [member.registration_id]: {
+                                          marks: val,
+                                          remarks:
+                                            prev[member.registration_id]
+                                              ?.remarks ?? "",
+                                        },
+                                      }));
+                                      setDirtyMembers((prev) => {
+                                        const next = new Set(prev);
+                                        next.add(
+                                          `base::${member.registration_id}`
+                                        );
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder={`0–${defaultMaxMarks}`}
+                                  />
+                                </div>
+                                <div className="sm:col-span-7 space-y-1">
+                                  <label
+                                    htmlFor={`team-member-remarks-${member.registration_id}`}
+                                    className="caption-5 text-[var(--text-secondary)]"
+                                  >
+                                    Remarks (optional)
+                                  </label>
+                                  <Input
+                                    id={`team-member-remarks-${member.registration_id}`}
+                                    disabled={!memberEligible}
+                                    value={
+                                      memberBaseDrafts[member.registration_id]
+                                        ?.remarks ?? ""
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setMemberBaseDrafts((prev) => ({
+                                        ...prev,
+                                        [member.registration_id]: {
+                                          marks:
+                                            prev[member.registration_id]
+                                              ?.marks ?? "",
+                                          remarks: val,
+                                        },
+                                      }));
+                                      setDirtyMembers((prev) => {
+                                        const next = new Set(prev);
+                                        next.add(
+                                          `base::${member.registration_id}`
+                                        );
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="Individual notes"
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    loading={isSavingMember}
+                                    disabled={!memberEligible}
+                                    onClick={() =>
+                                      void saveIndividualMemberMarks(
+                                        group,
+                                        member
+                                      )
+                                    }
+                                    className="w-full min-h-[44px]"
+                                  >
+                                    <Check
+                                      size={15}
+                                      weight="bold"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Save</span>
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+                                <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                                  {visibleRounds.map((r) => {
+                                    const mk = cellKey(
+                                      member.registration_id,
+                                      r.id
+                                    );
+                                    const isDirty = dirtyMembers.has(mk);
+                                    return (
+                                      <div key={r.id} className="space-y-1">
+                                        <label
+                                          htmlFor={`team-member-${member.registration_id}-${r.id}`}
+                                          className="caption-5 text-[var(--text-secondary)] block truncate"
+                                        >
+                                          {r.name} (/ {r.max_marks})
+                                        </label>
+                                        <Input
+                                          id={`team-member-${member.registration_id}-${r.id}`}
+                                          type="number"
+                                          min={0}
+                                          max={Number(r.max_marks)}
+                                          step="0.5"
+                                          disabled={!memberEligible}
+                                          value={memberRoundDrafts[mk] ?? ""}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setMemberRoundDrafts((prev) => ({
+                                              ...prev,
+                                              [mk]: val,
+                                            }));
+                                            setDirtyMembers((prev) => {
+                                              const next = new Set(prev);
+                                              next.add(mk);
+                                              return next;
+                                            });
+                                          }}
+                                          placeholder={`0–${r.max_marks}`}
+                                          className={
+                                            isDirty
+                                              ? "border-[var(--accent-border)] font-mono"
+                                              : "font-mono"
+                                          }
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  loading={isSavingMember}
+                                  disabled={!memberEligible}
+                                  onClick={() =>
+                                    void saveIndividualMemberMarks(
+                                      group,
+                                      member
+                                    )
+                                  }
+                                  className="sm:w-28 shrink-0 min-h-[44px]"
+                                >
+                                  <Check
+                                    size={15}
+                                    weight="bold"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Save</span>
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </Card>
             );
           })}

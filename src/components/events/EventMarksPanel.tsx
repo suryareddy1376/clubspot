@@ -26,6 +26,11 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { TeamMarksPanel } from "./TeamMarksPanel";
+import {
+  collectTeamFilterOptions,
+  getTeamFilterKey,
+  UNASSIGNED_TEAM_FILTER,
+} from "./team-marks-utils";
 
 interface MarksDraft {
   marks: string;
@@ -114,6 +119,7 @@ export function EventMarksPanel({
   const [newRoundOpen, setNewRoundOpen] = React.useState(false);
 
   const [query, setQuery] = React.useState("");
+  const [teamFilter, setTeamFilter] = React.useState("all");
   const [deptFilter, setDeptFilter] = React.useState("all");
   const [sortMode, setSortMode] = React.useState<SortMode>(
     initialRounds.length > 0 ? "marks_desc" : "reg_asc"
@@ -274,6 +280,14 @@ export function EventMarksPanel({
     setDrafts(initial);
   }, [visibleBaseRoster, defaultMaxMarks, activeRound, roundMarksLookup]);
 
+  const teamFilterMeta = React.useMemo(
+    () =>
+      eventMode === "team"
+        ? collectTeamFilterOptions(visibleBaseRoster)
+        : { options: [], unassignedCount: 0 },
+    [eventMode, visibleBaseRoster]
+  );
+
   const departments = React.useMemo(() => {
     const set = new Set<string>();
     for (const r of visibleBaseRoster) {
@@ -285,6 +299,13 @@ export function EventMarksPanel({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = visibleBaseRoster.filter((r) => {
+      if (
+        eventMode === "team" &&
+        teamFilter !== "all" &&
+        getTeamFilterKey(r.team_name) !== teamFilter
+      ) {
+        return false;
+      }
       if (deptFilter !== "all" && r.department.trim() !== deptFilter) {
         return false;
       }
@@ -292,7 +313,8 @@ export function EventMarksPanel({
       return (
         r.reg_no.toLowerCase().includes(q) ||
         r.full_name.toLowerCase().includes(q) ||
-        r.department.toLowerCase().includes(q)
+        r.department.toLowerCase().includes(q) ||
+        (r.team_name ?? "").toLowerCase().includes(q)
       );
     });
 
@@ -329,6 +351,8 @@ export function EventMarksPanel({
     });
   }, [
     visibleBaseRoster,
+    eventMode,
+    teamFilter,
     query,
     deptFilter,
     sortMode,
@@ -677,9 +701,9 @@ export function EventMarksPanel({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          registrationId: row.registration_id,
+          registration_id: row.registration_id,
           marks: Number(draft.marks),
-          maxMarks: Number(draft.maxMarks) || defaultMaxMarks,
+          max_marks: Number(draft.maxMarks) || defaultMaxMarks,
           remarks: draft.remarks,
         }),
       });
@@ -1183,13 +1207,15 @@ export function EventMarksPanel({
         />
       ) : (
         <>
-          {/* Search, Presence, Department & Sort Controls */}
+          {/* Search, Team, Presence, Department & Sort Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
         <div
           className={
-            viewMode === "base"
-              ? "relative sm:col-span-6"
-              : "relative sm:col-span-4"
+            eventMode === "team"
+              ? "relative sm:col-span-4"
+              : viewMode === "base"
+                ? "relative sm:col-span-6"
+                : "relative sm:col-span-4"
           }
         >
           <MagnifyingGlass
@@ -1200,12 +1226,38 @@ export function EventMarksPanel({
           <Input
             type="search"
             aria-label="Filter participants for marks"
-            placeholder="Search by reg no or name"
+            placeholder={
+              eventMode === "team"
+                ? "Search reg no, name, or team"
+                : "Search by reg no or name"
+            }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-11 rounded-full bg-[var(--bg-surface)]"
           />
         </div>
+
+        {eventMode === "team" ? (
+          <div className={viewMode === "base" ? "sm:col-span-3" : "sm:col-span-2"}>
+            <Select
+              aria-label="Filter by team"
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+            >
+              <option value="all">All teams</option>
+              {teamFilterMeta.options.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label} ({t.count})
+                </option>
+              ))}
+              {teamFilterMeta.unassignedCount > 0 ? (
+                <option value={UNASSIGNED_TEAM_FILTER}>
+                  Unassigned ({teamFilterMeta.unassignedCount})
+                </option>
+              ) : null}
+            </Select>
+          </div>
+        ) : null}
 
         {viewMode !== "base" ? (
           <div className="sm:col-span-2">
@@ -1222,7 +1274,15 @@ export function EventMarksPanel({
           </div>
         ) : null}
 
-        <div className="sm:col-span-3">
+        <div
+          className={
+            eventMode === "team"
+              ? viewMode === "base"
+                ? "sm:col-span-3"
+                : "sm:col-span-2"
+              : "sm:col-span-3"
+          }
+        >
           <Select
             aria-label="Filter by department"
             value={deptFilter}
@@ -1237,7 +1297,7 @@ export function EventMarksPanel({
           </Select>
         </div>
 
-        <div className="sm:col-span-3">
+        <div className={eventMode === "team" ? "sm:col-span-2" : "sm:col-span-3"}>
           <Select
             aria-label="Sort participants"
             value={sortMode}
@@ -1353,6 +1413,11 @@ export function EventMarksPanel({
                             <span className="font-mono caption-5 text-[var(--text-muted)]">
                               {row.reg_no}
                             </span>
+                            {eventMode === "team" ? (
+                              <Badge tone={row.team_name?.trim() ? "neutral" : "warning"}>
+                                {row.team_name?.trim() || "Unassigned"}
+                              </Badge>
+                            ) : null}
                             <span className="caption-5 text-[var(--text-muted)]">
                               · {row.department}
                             </span>
@@ -1456,17 +1521,30 @@ export function EventMarksPanel({
             return (
               <Card key={row.registration_id} padding="sm" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="font-mono body-4 px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-subtle)]">
                       {row.reg_no}
                     </span>
                     <span className="title-4 text-[var(--text-primary)] truncate">
                       {row.full_name}
                     </span>
+                    {eventMode === "team" ? (
+                      <Badge tone={row.team_name?.trim() ? "neutral" : "warning"}>
+                        {row.team_name?.trim() || "Unassigned"}
+                      </Badge>
+                    ) : null}
                     <span className="caption-5 text-[var(--text-muted)]">
                       {row.department}
                     </span>
-                    {!row.attended ? <Badge tone="neutral">Absent</Badge> : null}
+                    {!row.attended &&
+                    eligibleInfo.teamEligibleOnlyIds.has(row.registration_id) ? (
+                      <Badge tone="accent">Team eligible</Badge>
+                    ) : !row.attended &&
+                      sessionPresentIds.has(row.registration_id) ? (
+                      <Badge tone="success">Session present</Badge>
+                    ) : !row.attended ? (
+                      <Badge tone="neutral">Absent</Badge>
+                    ) : null}
                   </div>
                   {activeRound ? (
                     activeRoundMark ? (

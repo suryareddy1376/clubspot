@@ -65,27 +65,116 @@ function styleHeaderRow(row: ExcelJS.Row): void {
   });
 }
 
-/** Generates a clean participant Excel template matching required columns. */
-export async function buildParticipantTemplateWorkbook(): Promise<Buffer> {
+export interface ParticipantTemplateOptions {
+  eventName?: string;
+  eventMode?: "individual" | "team";
+  teamSizeMin?: number;
+  teamSizeMax?: number;
+}
+
+/** Generates a clean participant Excel template tailored for individual or team events. */
+export async function buildParticipantTemplateWorkbook(
+  options?: ParticipantTemplateOptions
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
+  const isTeam = options?.eventMode === "team";
+  const minSize = Math.max(2, Math.min(6, options?.teamSizeMin ?? 2));
+  const maxSize = Math.max(minSize, Math.min(6, options?.teamSizeMax ?? 4));
+
   const sheet = workbook.addWorksheet("Participants");
-  sheet.columns = [
-    { header: "reg_no", key: "reg_no", width: 18 },
-    { header: "full_name", key: "full_name", width: 28 },
-    { header: "department", key: "department", width: 16 },
-    { header: "year_of_study", key: "year_of_study", width: 16 },
-    { header: "email", key: "email", width: 28 },
-    { header: "phone", key: "phone", width: 16 },
-  ];
-  styleHeaderRow(sheet.getRow(1));
-  sheet.addRow({
-    reg_no: "99220041001",
-    full_name: "Aarav Subramanian",
-    department: "CSE",
-    year_of_study: "3rd Year",
-    email: "aarav@klu.ac.in",
-    phone: "9876543210",
-  });
+  if (isTeam) {
+    sheet.columns = [
+      { header: "team_name", key: "team_name", width: 22 },
+      { header: "reg_no", key: "reg_no", width: 18 },
+      { header: "full_name", key: "full_name", width: 28 },
+      { header: "department", key: "department", width: 18 },
+      { header: "year_of_study", key: "year_of_study", width: 16 },
+      { header: "email", key: "email", width: 28 },
+      { header: "phone", key: "phone", width: 16 },
+    ];
+    styleHeaderRow(sheet.getRow(1));
+
+    const sampleNames = [
+      ["Aarav Subramanian", "CSE", "3rd Year", "aarav@klu.ac.in", "9876543210"],
+      ["Divya Krishnan", "IT", "3rd Year", "divya@klu.ac.in", "9876543211"],
+      ["Karthik Reddy", "ECE", "2nd Year", "karthik@klu.ac.in", "9876543212"],
+      ["Meera Nair", "AIDS", "2nd Year", "meera@klu.ac.in", "9876543213"],
+      ["Rohan Verma", "EEE", "4th Year", "rohan@klu.ac.in", "9876543214"],
+      ["Sneha Patel", "MECH", "1st Year", "sneha@klu.ac.in", "9876543215"],
+    ];
+
+    for (let i = 0; i < minSize; i += 1) {
+      const sample = sampleNames[i]!;
+      sheet.addRow({
+        team_name: "Team Alpha",
+        reg_no: `9922004100${i + 1}`,
+        full_name: sample[0],
+        department: sample[1],
+        year_of_study: sample[2],
+        email: sample[3],
+        phone: sample[4],
+      });
+    }
+
+    const instructions = workbook.addWorksheet("Instructions");
+    instructions.columns = [
+      { header: "Rule", key: "rule", width: 28 },
+      { header: "Details", key: "details", width: 72 },
+    ];
+    styleHeaderRow(instructions.getRow(1));
+    instructions.addRows([
+      {
+        rule: "Event",
+        details: sanitizeSpreadsheetCell(options?.eventName || "Team Event"),
+      },
+      {
+        rule: "Team size limit",
+        details: `${minSize} to ${maxSize} members per team (teams above ${maxSize} are blocked on import).`,
+      },
+      {
+        rule: "One row per student",
+        details:
+          "List every teammate on their own row and repeat the exact same team_name for teammates.",
+      },
+      {
+        rule: "Required columns",
+        details: "reg_no, full_name (or name), and department.",
+      },
+      {
+        rule: "Optional columns",
+        details:
+          "team_name (can also be assigned later in the Teams tab), year_of_study, email, phone.",
+      },
+      {
+        rule: "Departments",
+        details:
+          "Short forms like CSE, IT, AIDS, ECE, EEE, MECH, CIVIL, BIOTECH are normalized automatically.",
+      },
+      {
+        rule: "Re-uploading a sheet",
+        details:
+          "Existing registrations with a blank team_name are backfilled without overwriting manual team assignments.",
+      },
+    ]);
+  } else {
+    sheet.columns = [
+      { header: "reg_no", key: "reg_no", width: 18 },
+      { header: "full_name", key: "full_name", width: 28 },
+      { header: "department", key: "department", width: 16 },
+      { header: "year_of_study", key: "year_of_study", width: 16 },
+      { header: "email", key: "email", width: 28 },
+      { header: "phone", key: "phone", width: 16 },
+    ];
+    styleHeaderRow(sheet.getRow(1));
+    sheet.addRow({
+      reg_no: "99220041001",
+      full_name: "Aarav Subramanian",
+      department: "CSE",
+      year_of_study: "3rd Year",
+      email: "aarav@klu.ac.in",
+      phone: "9876543210",
+    });
+  }
 
   const raw = await workbook.xlsx.writeBuffer();
   return toNodeBuffer(raw);

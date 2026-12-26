@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseMarksMatrix, parseParticipantMatrix } from "./column-mapping";
+import {
+  computeTeamImportSummary,
+  parseMarksMatrix,
+  parseParticipantMatrix,
+} from "./column-mapping";
 
 describe("Excel column mapping and validation", () => {
   it("rejects files missing required columns and names them", () => {
@@ -62,5 +66,42 @@ describe("Excel column mapping and validation", () => {
       expect(parsed.validRows).toHaveLength(1);
       expect(parsed.errorRows).toHaveLength(2);
     }
+  });
+
+  it("parses team_name aliases and classifies valid, undersized, oversized, and unassigned teams", () => {
+    const parsed = parseParticipantMatrix([
+      ["Squad", "Reg No", "Name", "Dept"],
+      ["Team Alpha", "REG001", "Aarav", "CSE"],
+      ["team alpha", "REG002", "Divya", "IT"],
+      ["Team Beta", "REG003", "Karthik", "ECE"],
+      ["Team Gamma", "REG004", "Meera", "AIDS"],
+      ["Team Gamma", "REG005", "Rohan", "EEE"],
+      ["Team Gamma", "REG006", "Sneha", "MECH"],
+      ["", "REG007", "Solo Student", "CSE"],
+    ]);
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.validRows[0]?.team_name).toBe("Team Alpha");
+    expect(parsed.validRows[6]?.team_name).toBe("");
+
+    const summary = computeTeamImportSummary({
+      rows: parsed.validRows,
+      minSize: 2,
+      maxSize: 3,
+      existingTeamMembers: [
+        { reg_no: "REG001", team_name: "Team Alpha" }, // duplicate reg_no: not double counted
+        { reg_no: "REG099", team_name: "Team Gamma" }, // pushes Gamma from 3 -> 4 (oversized)
+      ],
+    });
+
+    expect(summary.totalTeams).toBe(3);
+    expect(summary.unassignedCount).toBe(1);
+    expect(summary.undersizedTeams.map((t) => t.teamName)).toEqual(["Team Beta"]);
+    expect(summary.oversizedTeams.map((t) => t.teamName)).toEqual(["Team Gamma"]);
+    const alpha = summary.teams.find((t) => t.teamName === "Team Alpha");
+    expect(alpha?.totalCount).toBe(2);
+    expect(alpha?.status).toBe("valid");
   });
 });

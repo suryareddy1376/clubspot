@@ -7,8 +7,13 @@ import {
   UploadSimple,
   WarningCircle,
 } from "@phosphor-icons/react";
-import type { ExcelRowError, ParsedParticipantRow } from "@/lib/excel/column-mapping";
-import type { ConfidentialFileRecord } from "@/lib/types/database";
+import type {
+  ExcelRowError,
+  ParsedParticipantRow,
+  TeamImportSummary,
+} from "@/lib/excel/column-mapping";
+import type { ConfidentialFileRecord, EventMode } from "@/lib/types/database";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/FormControls";
@@ -26,6 +31,7 @@ interface PreviewResponse {
   errorCount: number;
   errorRows: ExcelRowError[];
   sampleRows: ParsedParticipantRow[];
+  teamSummary?: TeamImportSummary | null;
 }
 
 interface CommitResultSummary {
@@ -40,13 +46,20 @@ interface CommitResultSummary {
 
 export function ImportParticipantsPanel({
   eventId,
+  eventMode = "individual",
+  teamSizeMin = 2,
+  teamSizeMax = 4,
   vaultParticipantSheets = [],
   onImported,
 }: {
   eventId: string;
+  eventMode?: EventMode;
+  teamSizeMin?: number;
+  teamSizeMax?: number;
   vaultParticipantSheets?: ConfidentialFileRecord[];
   onImported: () => Promise<void>;
 }) {
+  const isTeamEvent = eventMode === "team";
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [selectedVaultFileId, setSelectedVaultFileId] = React.useState(
@@ -232,13 +245,24 @@ export function ImportParticipantsPanel({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">
             <h2 className="heading-6 text-[var(--text-primary)]">
-              Import participant Excel sheet
+              {isTeamEvent
+                ? "Import team participant Excel sheet"
+                : "Import participant Excel sheet"}
             </h2>
             <p className="body-6 text-[var(--text-secondary)]">
-              Required columns: <code className="font-mono text-[var(--accent-text)]">reg_no</code>,{" "}
+              Required columns:{" "}
+              <code className="font-mono text-[var(--accent-text)]">reg_no</code>,{" "}
               <code className="font-mono text-[var(--accent-text)]">full_name</code> (or{" "}
               <code className="font-mono text-[var(--accent-text)]">name</code>), and{" "}
-              <code className="font-mono text-[var(--accent-text)]">department</code>. Optional:{" "}
+              <code className="font-mono text-[var(--accent-text)]">department</code>.{" "}
+              {isTeamEvent ? (
+                <>
+                  Recommended:{" "}
+                  <code className="font-mono text-[var(--accent-text)]">team_name</code>{" "}
+                  ({teamSizeMin}–{teamSizeMax} members/team, one row per student).{" "}
+                </>
+              ) : null}
+              Optional:{" "}
               <code className="font-mono">year_of_study</code>,{" "}
               <code className="font-mono">email</code>,{" "}
               <code className="font-mono">phone</code>.
@@ -247,10 +271,12 @@ export function ImportParticipantsPanel({
 
           <a
             href={`/api/events/${eventId}/import/template`}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] club-transition shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[42px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash shrink-0"
           >
             <DownloadSimple size={16} weight="bold" aria-hidden="true" />
-            <span>Download template</span>
+            <span>
+              {isTeamEvent ? "Download team template" : "Download template"}
+            </span>
           </a>
         </div>
 
@@ -330,6 +356,110 @@ export function ImportParticipantsPanel({
             </div>
           </div>
 
+          {isTeamEvent && preview.teamSummary ? (
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="title-4 text-[var(--text-primary)]">
+                  Team breakdown ({preview.teamSummary.totalTeams} team
+                  {preview.teamSummary.totalTeams === 1 ? "" : "s"} ·{" "}
+                  {preview.teamSummary.minSize}–{preview.teamSummary.maxSize} members)
+                </p>
+                {preview.teamSummary.unassignedCount > 0 ? (
+                  <Badge tone="neutral">
+                    {preview.teamSummary.unassignedCount} unassigned
+                  </Badge>
+                ) : null}
+              </div>
+
+              {preview.teamSummary.oversizedTeams.length > 0 ? (
+                <InlineAlert
+                  tone="danger"
+                  title="Team size limit exceeded"
+                  message={`Reduce these teams to at most ${preview.teamSummary.maxSize} members before committing: ${preview.teamSummary.oversizedTeams.map((t) => `${t.teamName} (${t.totalCount})`).join(", ")}.`}
+                />
+              ) : null}
+
+              {preview.teamSummary.undersizedTeams.length > 0 ? (
+                <InlineAlert
+                  tone="warning"
+                  title="Teams below minimum size"
+                  message={`These teams currently have fewer than ${preview.teamSummary.minSize} members (you can still import and add teammates in the Teams tab): ${preview.teamSummary.undersizedTeams.map((t) => `${t.teamName} (${t.totalCount})`).join(", ")}.`}
+                />
+              ) : null}
+
+              {preview.teamSummary.teams.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {preview.teamSummary.teams.map((team) => (
+                    <Badge
+                      key={team.teamName}
+                      tone={
+                        team.status === "oversized"
+                          ? "danger"
+                          : team.status === "undersized"
+                            ? "warning"
+                            : "success"
+                      }
+                    >
+                      {team.teamName} · {team.totalCount}/{preview.teamSummary?.maxSize}
+                      {team.existingCount > 0
+                        ? ` (+${team.existingCount} existing)`
+                        : ""}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {preview.sampleRows.length > 0 ? (
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
+                    {isTeamEvent ? (
+                      <th className="py-2.5 px-3 caption-3 text-[var(--text-secondary)]">
+                        Team
+                      </th>
+                    ) : null}
+                    <th className="py-2.5 px-3 caption-3 text-[var(--text-secondary)]">
+                      Reg No
+                    </th>
+                    <th className="py-2.5 px-3 caption-3 text-[var(--text-secondary)]">
+                      Name
+                    </th>
+                    <th className="py-2.5 px-3 caption-3 text-[var(--text-secondary)]">
+                      Department
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {preview.sampleRows.map((row) => (
+                    <tr key={`${row.rowNumber}-${row.reg_no}`}>
+                      {isTeamEvent ? (
+                        <td className="py-2 px-3 caption-2 text-[var(--text-primary)]">
+                          {row.team_name || (
+                            <span className="text-[var(--text-muted)]">
+                              Unassigned
+                            </span>
+                          )}
+                        </td>
+                      ) : null}
+                      <td className="py-2 px-3 font-mono caption-3 text-[var(--text-primary)]">
+                        {row.reg_no}
+                      </td>
+                      <td className="py-2 px-3 caption-2 text-[var(--text-primary)]">
+                        {row.full_name}
+                      </td>
+                      <td className="py-2 px-3 caption-2 text-[var(--text-secondary)]">
+                        {row.department}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
           {preview.errorRows.length > 0 ? (
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -367,6 +497,9 @@ export function ImportParticipantsPanel({
               <Button
                 variant="primary"
                 loading={committing}
+                disabled={
+                  Boolean(preview.teamSummary?.oversizedTeams.length)
+                }
                 onClick={() => handleCommit(true)}
               >
                 <UploadSimple size={16} weight="bold" aria-hidden="true" />
@@ -378,6 +511,9 @@ export function ImportParticipantsPanel({
               <Button
                 variant="primary"
                 loading={committing}
+                disabled={
+                  Boolean(preview.teamSummary?.oversizedTeams.length)
+                }
                 onClick={() => handleCommit(false)}
               >
                 <UploadSimple size={16} weight="bold" aria-hidden="true" />

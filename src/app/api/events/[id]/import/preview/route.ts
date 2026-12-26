@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { parseParticipantMatrix } from "@/lib/excel/column-mapping";
+import {
+  computeTeamImportSummary,
+  parseParticipantMatrix,
+  type TeamImportSummary,
+} from "@/lib/excel/column-mapping";
 import { extractSpreadsheetFromFormData } from "@/lib/excel/import-service";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import type { EventMode } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
 const IN_BATCH_SIZE = 200;
@@ -29,9 +34,14 @@ export async function POST(
 
   const { data: eventRow } = await auth.supabase
     .from("events")
-    .select("id")
+    .select("id, event_mode, team_size_min, team_size_max")
     .eq("id", eventId)
-    .maybeSingle();
+    .maybeSingle<{
+      id: string;
+      event_mode: EventMode;
+      team_size_min: number;
+      team_size_max: number;
+    }>();
 
   if (!eventRow) {
     return apiError("Event not found.", 404);
@@ -117,6 +127,38 @@ export async function POST(
   const skippedCount =
     parsed.duplicateInSheetSkipped + alreadyRegisteredSkipped;
 
+  let teamSummary: TeamImportSummary | null = null;
+  if (eventRow.event_mode === "team") {
+    const { data: existingTeamRegs } = await auth.supabase
+      .from("registrations")
+      .select("team_name, participants(reg_no)")
+      .eq("event_id", eventId)
+      .neq("team_name", "");
+
+    const existingTeamMembers: { reg_no: string; team_name: string }[] = [];
+    for (const r of (existingTeamRegs ?? []) as {
+      team_name: string;
+      participants: { reg_no: string } | { reg_no: string }[] | null;
+    }[]) {
+      const p = Array.isArray(r.participants)
+        ? r.participants[0]
+        : r.participants;
+      if (p?.reg_no && r.team_name) {
+        existingTeamMembers.push({
+          reg_no: p.reg_no,
+          team_name: r.team_name,
+        });
+      }
+    }
+
+    teamSummary = computeTeamImportSummary({
+      rows: parsed.validRows,
+      minSize: eventRow.team_size_min,
+      maxSize: eventRow.team_size_max,
+      existingTeamMembers,
+    });
+  }
+
   return apiOk({
     fileName: extracted.fileName,
     totalValidRows: parsed.validRows.length,
@@ -129,5 +171,6 @@ export async function POST(
     errorCount: parsed.errorRows.length,
     errorRows: parsed.errorRows,
     sampleRows: parsed.validRows.slice(0, 15),
+    teamSummary,
   });
 }

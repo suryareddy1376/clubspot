@@ -8,6 +8,25 @@ export interface ParsedParticipantRow {
   year_of_study: string;
   email: string;
   phone: string;
+  team_name: string;
+}
+
+export interface TeamImportBucket {
+  teamName: string;
+  count: number;
+  existingCount: number;
+  totalCount: number;
+  status: "valid" | "undersized" | "oversized";
+}
+
+export interface TeamImportSummary {
+  totalTeams: number;
+  unassignedCount: number;
+  minSize: number;
+  maxSize: number;
+  teams: TeamImportBucket[];
+  undersizedTeams: TeamImportBucket[];
+  oversizedTeams: TeamImportBucket[];
 }
 
 export interface ExcelRowError {
@@ -134,6 +153,14 @@ const PARTICIPANT_HEADER_ALIASES = {
     "contact",
     "contact number",
   ]),
+  team_name: new Set([
+    "team name",
+    "team",
+    "teamname",
+    "group name",
+    "group",
+    "squad",
+  ]),
 } as const;
 
 const MARKS_HEADER_ALIASES = {
@@ -250,6 +277,10 @@ export function parseParticipantMatrix(
         : "";
     const phone =
       colIndex.phone !== undefined ? (cellsAsText[colIndex.phone] ?? "") : "";
+    const teamName =
+      colIndex.team_name !== undefined
+        ? (cellsAsText[colIndex.team_name] ?? "").replace(/\s+/g, " ")
+        : "";
 
     const reasons: string[] = [];
     if (!regNo) {
@@ -265,6 +296,10 @@ export function parseParticipantMatrix(
     }
     if (email && !EMAIL_REGEX.test(email)) {
       reasons.push("Invalid email format");
+    }
+
+    if (teamName.length > 100) {
+      reasons.push("Team name must be 100 characters or fewer");
     }
 
     if (reasons.length > 0) {
@@ -292,6 +327,7 @@ export function parseParticipantMatrix(
       year_of_study: yearOfStudy,
       email,
       phone,
+      team_name: teamName,
     });
   }
 
@@ -301,6 +337,87 @@ export function parseParticipantMatrix(
     errorRows,
     duplicateInSheetSkipped,
     duplicateRegNos,
+  };
+}
+
+/**
+ * Computes per-team counts (sheet + existing event registrations not duplicated
+ * by reg_no) and classifies each team against [minSize, maxSize].
+ */
+export function computeTeamImportSummary(params: {
+  rows: readonly ParsedParticipantRow[];
+  minSize: number;
+  maxSize: number;
+  existingTeamMembers?: readonly { reg_no: string; team_name: string }[];
+}): TeamImportSummary {
+  const minSize = Math.max(2, Math.min(6, params.minSize));
+  const maxSize = Math.max(minSize, Math.min(6, params.maxSize));
+
+  const teamMap = new Map<
+    string,
+    { displayName: string; sheetRegNos: Set<string>; existingRegNos: Set<string> }
+  >();
+  let unassignedCount = 0;
+
+  for (const row of params.rows) {
+    const clean = row.team_name.trim();
+    if (!clean) {
+      unassignedCount += 1;
+      continue;
+    }
+    const key = clean.toLowerCase();
+    let bucket = teamMap.get(key);
+    if (!bucket) {
+      bucket = {
+        displayName: clean,
+        sheetRegNos: new Set(),
+        existingRegNos: new Set(),
+      };
+      teamMap.set(key, bucket);
+    }
+    bucket.sheetRegNos.add(row.reg_no);
+  }
+
+  for (const existing of params.existingTeamMembers ?? []) {
+    const clean = existing.team_name.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    const bucket = teamMap.get(key);
+    if (!bucket) continue;
+    if (!bucket.sheetRegNos.has(existing.reg_no.toUpperCase())) {
+      bucket.existingRegNos.add(existing.reg_no.toUpperCase());
+    }
+  }
+
+  const teams: TeamImportBucket[] = Array.from(teamMap.values())
+    .map((bucket) => {
+      const count = bucket.sheetRegNos.size;
+      const existingCount = bucket.existingRegNos.size;
+      const totalCount = count + existingCount;
+      const status: TeamImportBucket["status"] =
+        totalCount > maxSize
+          ? "oversized"
+          : totalCount < minSize
+            ? "undersized"
+            : "valid";
+      return {
+        teamName: bucket.displayName,
+        count,
+        existingCount,
+        totalCount,
+        status,
+      };
+    })
+    .sort((a, b) => a.teamName.localeCompare(b.teamName));
+
+  return {
+    totalTeams: teams.length,
+    unassignedCount,
+    minSize,
+    maxSize,
+    teams,
+    undersizedTeams: teams.filter((t) => t.status === "undersized"),
+    oversizedTeams: teams.filter((t) => t.status === "oversized"),
   };
 }
 

@@ -619,6 +619,9 @@ export function EventWorkspaceClient({
       {activeTab === "import" && isSuperior ? (
         <ImportParticipantsPanel
           eventId={event.id}
+          eventMode={event.event_mode}
+          teamSizeMin={event.team_size_min}
+          teamSizeMax={event.team_size_max}
           vaultParticipantSheets={vaultParticipantSheets}
           onImported={refreshEvent}
         />

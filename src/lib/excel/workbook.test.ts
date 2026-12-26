@@ -8,7 +8,10 @@ import {
   buildParticipantTemplateWorkbook,
   readSpreadsheetMatrix,
 } from "./workbook";
-import { parseParticipantMatrix } from "./column-mapping";
+import {
+  computeTeamImportSummary,
+  parseParticipantMatrix,
+} from "./column-mapping";
 
 describe("ExcelJS workbook generation and parsing round-trips", () => {
   it("generates a participant template that parses cleanly back through parseParticipantMatrix", async () => {
@@ -286,5 +289,39 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     expect(row2).toContain(98);
     expect(row2).toContain(56);
     expect(row2).toContain(154);
+  });
+
+  it("generates a team-wise participant template with Instructions sheet and valid sample team", async () => {
+    const buffer = await buildParticipantTemplateWorkbook({
+      eventName: "Buildathon 2027",
+      eventMode: "team",
+      teamSizeMin: 3,
+      teamSizeMax: 5,
+    });
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.read(
+      (await import("node:stream")).Readable.from(buffer)
+    );
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Participants",
+      "Instructions",
+    ]);
+
+    const matrix = await readSpreadsheetMatrix(buffer, "team-template.xlsx");
+    const parsed = parseParticipantMatrix(matrix);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.validRows).toHaveLength(3);
+    expect(parsed.validRows.every((r) => r.team_name === "Team Alpha")).toBe(true);
+    const summary = computeTeamImportSummary({
+      rows: parsed.validRows,
+      minSize: 3,
+      maxSize: 5,
+    });
+    expect(summary.totalTeams).toBe(1);
+    expect(summary.teams[0]?.status).toBe("valid");
+    expect(summary.oversizedTeams).toHaveLength(0);
   });
 });

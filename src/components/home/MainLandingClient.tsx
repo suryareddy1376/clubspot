@@ -21,8 +21,8 @@ import {
 } from "@phosphor-icons/react";
 import type { MemberRole } from "@/lib/types/database";
 import { BrandLockup } from "@/components/shared/BrandLockup";
-import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
 
 export interface MainLandingClientProps {
   signedInRole: MemberRole | null;
@@ -72,7 +72,7 @@ const WALKTHROUGH_STEPS: readonly [WalkthroughStep, ...WalkthroughStep[]] = [
     badge: "Superior only",
     portalPath: "Event → Import Excel (or Import from Vault)",
     summary:
-      "Upload a .xlsx or .csv registration sheet once—or pull a saved sheet directly from the confidential Files Vault.",
+      "Upload a .xlsx or .csv registration sheet once, or pull a saved sheet directly from the confidential Files Vault.",
     subSteps: [
       "Click Download template if you need the starter headers (reg_no, full_name, department; optional year_of_study, email, phone, team_name).",
       "Upload the file or select a sheet under Import from Vault.",
@@ -111,7 +111,7 @@ const WALKTHROUGH_STEPS: readonly [WalkthroughStep, ...WalkthroughStep[]] = [
       "Track attendance across one or multiple sessions (Session 1, Session 2, …) for individuals or entire teams in one tap.",
     subSteps: [
       "(Superior) Add one or more sessions under Attendance sessions (e.g., Session 1, Session 2), or use Overall (Event).",
-      "(Superior or Permitted Member) Search a student's reg_no and tap the 48px Mark present button—or on team events, use Bulk mark team present to check in an entire team at once.",
+      "(Superior or Permitted Member) Search a student's reg_no and tap the 48px Mark present button, or on team events, use Bulk mark team present to check in an entire team at once.",
       "Every mark and undo is written to the Attendance Audit Log with actor and timestamp. Members can only undo their own same-day markings; Superiors can override anytime.",
     ],
     guardrail:
@@ -128,12 +128,12 @@ const WALKTHROUGH_STEPS: readonly [WalkthroughStep, ...WalkthroughStep[]] = [
     summary:
       "Create unlimited scoring rounds, enter scores side-by-side in the All Rounds Matrix, and sort participants ascending or descending.",
     subSteps: [
-      "Click + Add round to add rounds with custom max marks (e.g., Round 1 / 100, Round 2 / 100)—or use Base marks (Single score) for single-score events.",
+      "Click + Add round to add rounds with custom max marks (e.g., Round 1 / 100, Round 2 / 100), or use Base marks (Single score) for single-score events.",
       "Switch to All Rounds (Matrix) to enter scores side-by-side and batch-save, or filter by Eligible (any session / team), department, and Marks: High → Low / Low → High.",
       "On team events, open Teams to inspect each team's combined total, average per member, and individual round scores side by side.",
     ],
     guardrail:
-      "Any-Session & Team Eligibility Rule — anyone present in any session (or any teammate in a team where at least one member attended a session) is automatically eligible for marks, while absent teammates remain accurately marked absent in attendance analytics.",
+      "Any-Session & Team Eligibility Rule: anyone present in any session (or any teammate in a team where at least one member attended a session) is automatically eligible for marks, while absent teammates remain accurately marked absent in attendance analytics.",
   },
   {
     id: 6,
@@ -267,7 +267,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How does marks eligibility work with multiple sessions and teams?",
-    a: "Any participant marked present in any session is eligible for marks. In team-based events, if at least one teammate attends any session, the entire team is eligible for marks—without falsely marking absent teammates as present in attendance stats.",
+    a: "Any participant marked present in any session is eligible for marks. In team-based events, if at least one teammate attends any session, the entire team is eligible for marks without falsely marking absent teammates as present in attendance stats.",
   },
   {
     q: "What happens if the same student appears twice in an Excel import?",
@@ -282,6 +282,7 @@ const FAQ_ITEMS = [
 const NAV_LINKS = [
   { href: "#walkthrough", label: "Walkthrough" },
   { href: "#roles", label: "Roles & Access" },
+  { href: "#permissions", label: "Permissions" },
   { href: "#preview", label: "Preview" },
   { href: "#faq", label: "Rules & FAQ" },
 ] as const;
@@ -290,57 +291,53 @@ function StepMockup({ stepId }: { stepId: number }) {
   switch (stepId) {
     case 1:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B7280] mr-1">
               Create Event Preview
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)]">
-              Ongoing
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)]">
+            <span className="px-2.5 py-1 rounded-full bg-white text-[#4B5563] border border-[#F1E3D7]">
               Individual
             </span>
-            <span className="px-2.5 py-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)] font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white font-medium">
               Team (2–6)
             </span>
-            <span className="ml-auto font-mono text-[var(--text-secondary)]">
-              Venue: TIFAC Core
-            </span>
           </div>
+          <span className="font-mono text-[#111827] font-medium">
+            Venue: TIFAC Core · Ongoing
+          </span>
         </div>
       );
     case 2:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] font-mono">
-            <Check size={12} weight="bold" aria-hidden="true" />
+        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono border border-[#F1E3D7]">
+          <span className="inline-flex items-center gap-1.5 text-[#047857] font-medium">
+            <Check size={13} weight="bold" aria-hidden="true" />
             Required columns: PASS
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-surface)] text-[var(--accent-text)] border border-[var(--accent-border)] font-mono">
+          <span className="text-[#C2410C] font-medium">
             Departments: Normalized
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)] font-mono">
-            Duplicates merged: 0 dupes
-          </span>
+          <span className="text-[#4B5563]">Duplicates merged: 0 dupes</span>
         </div>
       );
     case 3:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 space-y-2.5 text-xs">
+        <div className="rounded-xl bg-[#FFF7ED] p-4 space-y-2.5 text-xs border border-[#F1E3D7]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[var(--text-primary)] font-medium">
-              Volunteer Access · <span className="text-[var(--text-secondary)] font-normal">Can mark attendance</span>
+            <span className="text-[#111827] font-medium">
+              Volunteer Access ·{" "}
+              <span className="text-[#4B5563] font-normal">
+                Can mark attendance
+              </span>
             </span>
-            <span className="px-2.5 py-1 rounded-full border border-[var(--border-strong)] text-[var(--text-secondary)]">
+            <span className="px-2.5 py-1 rounded-full bg-white border border-[#FED7AA] text-[#111827] font-medium">
               Revoke
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-            <span className="font-mono text-[var(--text-primary)]">TeamK</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#F1E3D7]">
+            <span className="font-mono text-[#111827] font-medium">TeamK</span>
+            <span className="font-mono text-[#047857] font-medium">
               4 / 2–5 members · Valid
             </span>
           </div>
@@ -348,25 +345,25 @@ function StepMockup({ stepId }: { stepId: number }) {
       );
     case 4:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 space-y-3 text-xs">
+        <div className="rounded-xl bg-[#FFF7ED] p-4 space-y-3 text-xs border border-[#F1E3D7]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)]">
+            <span className="px-2.5 py-1 rounded-full bg-white border border-[#F1E3D7] text-[#4B5563]">
               Overall
             </span>
-            <span className="px-2.5 py-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)] font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white font-medium">
               Session 1
             </span>
-            <span className="px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)]">
+            <span className="px-2.5 py-1 rounded-full bg-white border border-[#F1E3D7] text-[#4B5563]">
               Session 2
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-            <div className="font-mono text-[var(--text-primary)]">
-              KARE2026001 <span className="text-[var(--text-muted)]">·</span>{" "}
-              <span className="font-sans font-medium">Aarav Kumar</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#F1E3D7]">
+            <div className="font-mono text-[#111827]">
+              KARE2026001 <span className="text-[#6B7280]">·</span>{" "}
+              <span className="font-sans font-semibold">Aarav Kumar</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-[var(--success-cta)] text-white font-semibold">
-              <CheckCircle size={15} weight="bold" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#047857] text-white font-semibold">
+              <CheckCircle size={14} weight="bold" aria-hidden="true" />
               Present
             </span>
           </div>
@@ -374,30 +371,29 @@ function StepMockup({ stepId }: { stepId: number }) {
       );
     case 5:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
           <div className="space-y-0.5">
-            <p className="font-medium text-[var(--text-primary)]">Aarav Kumar</p>
-            <p className="font-mono text-[var(--text-secondary)] tabular-nums">
+            <p className="font-semibold text-[#111827]">Aarav Kumar</p>
+            <p className="font-mono text-[#4B5563] tabular-nums">
               R1: 98 · R2: 92 · Total: 190 / 200
             </p>
           </div>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] font-medium">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#047857]">
+            <CheckCircle size={14} weight="bold" aria-hidden="true" />
             Session present
           </span>
         </div>
       );
     default:
       return (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
           <div className="space-y-0.5">
-            <p className="font-mono text-[var(--text-primary)] tabular-nums">
+            <p className="font-mono font-medium text-[#111827] tabular-nums">
               Average marks: 190 / 200
             </p>
-            <p className="text-[var(--text-secondary)]">
-              Team + Round columns included
-            </p>
+            <p className="text-[#4B5563]">Team + Round columns included</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-cta)] text-[var(--accent-fg)] font-semibold">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#C2410C] text-white font-semibold">
             <FileXls size={15} weight="bold" aria-hidden="true" />
             Export event report (.xlsx)
           </span>
@@ -417,6 +413,45 @@ export function MainLandingClient({
   );
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+  // Section 7: scroll-driven flatten for tilted dashboard frame (pure CSS transform)
+  const previewWrapRef = React.useRef<HTMLDivElement | null>(null);
+  const [previewProgress, setPreviewProgress] = React.useState(0.2);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setPreviewProgress(1);
+      return;
+    }
+
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = previewWrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const raw = (vh * 0.94 - rect.top) / (vh * 0.58);
+      setPreviewProgress(Math.max(0, Math.min(1, raw)));
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
 
   const portalHref = signedInRole ? getRoleHome(signedInRole) : "/login";
   const isElevatedSession = signedInRole
@@ -468,8 +503,7 @@ export function MainLandingClient({
   function handleJumpToGuide(role: "superior" | "member") {
     setRoleFilter(role);
     setActiveStepId(role === "member" ? 4 : 1);
-    const el = document.getElementById("walkthrough");
-    el?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("walkthrough")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -489,12 +523,14 @@ export function MainLandingClient({
   }
 
   const activePreview = PREVIEW_DATA[previewRole];
+  const frameRotateX = (1 - previewProgress) * 13;
+  const frameScale = 0.95 + previewProgress * 0.05;
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Sticky Translucent Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 sm:bg-[var(--bg-canvas)]/85 sm:backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#4B5563]">
+      {/* 1. NAVBAR: Frosted white with clean slide-down mobile menu */}
+      <header className="sticky top-0 z-40 border-b border-[#F1E3D7] bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <BrandLockup />
 
           <nav
@@ -505,7 +541,7 @@ export function MainLandingClient({
               <a
                 key={link.href}
                 href={link.href}
-                className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors motion-reduce:transition-none rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                className="home-focus text-sm font-medium text-[#4B5563] hover:text-[#111827] transition-colors rounded-md px-1 py-1 whitespace-nowrap"
               >
                 {link.label}
               </a>
@@ -513,11 +549,9 @@ export function MainLandingClient({
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeSwitcher />
-
             <Link
               href={portalHref}
-              className="hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+              className="home-btn-primary home-focus hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap"
             >
               <span>{primaryCtaLabel}</span>
               <ArrowRight size={15} weight="bold" aria-hidden="true" />
@@ -525,10 +559,12 @@ export function MainLandingClient({
 
             <button
               type="button"
-              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={
+                mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+              }
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              className="home-focus inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#FED7AA] bg-[#FFF7ED] text-[#111827]"
             >
               {mobileMenuOpen ? (
                 <X size={20} weight="bold" aria-hidden="true" />
@@ -539,525 +575,763 @@ export function MainLandingClient({
           </div>
         </div>
 
-        {/* Mobile Drawer */}
-        {mobileMenuOpen ? (
-          <nav
-            aria-label="Mobile sections"
-            className="md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 space-y-2"
-          >
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
-              >
-                {link.label}
-              </a>
-            ))}
-            <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-2">
-              <Link
-                href={portalHref}
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)]"
-              >
-                <span>{primaryCtaLabel}</span>
-                <ArrowRight size={15} weight="bold" aria-hidden="true" />
-              </Link>
-              {signedInRole ? (
-                <Link
-                  href="/login"
+        {/* Clean animated slide-down mobile menu */}
+        <div
+          className="home-mobile-menu md:hidden"
+          data-open={mobileMenuOpen}
+          aria-hidden={!mobileMenuOpen}
+        >
+          <div className="home-mobile-menu-inner">
+            <nav
+              aria-label="Mobile sections"
+              className="border-t border-[#F1E3D7] bg-white/95 backdrop-blur-md px-4 py-4 space-y-1.5"
+            >
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  tabIndex={mobileMenuOpen ? 0 : -1}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border-strong)] px-4 text-sm font-medium text-[var(--text-primary)]"
+                  className="home-focus flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
                 >
-                  Switch account
+                  {link.label}
+                </a>
+              ))}
+              <div className="pt-3 mt-1 border-t border-[#F1E3D7] flex flex-col gap-2">
+                <Link
+                  href={portalHref}
+                  tabIndex={mobileMenuOpen ? 0 : -1}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="home-btn-primary home-focus inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold"
+                >
+                  <span>{primaryCtaLabel}</span>
+                  <ArrowRight size={15} weight="bold" aria-hidden="true" />
                 </Link>
-              ) : null}
-            </div>
-          </nav>
-        ) : null}
+                {signedInRole ? (
+                  <Link
+                    href="/login"
+                    tabIndex={mobileMenuOpen ? 0 : -1}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#FED7AA] px-4 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
+                  >
+                    Switch account
+                  </Link>
+                ) : null}
+              </div>
+            </nav>
+          </div>
+        </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* HERO SECTION */}
-        <section className="py-16 sm:py-20 lg:py-24 space-y-10">
-          <div className="max-w-3xl space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] font-mono text-[12px] tracking-[0.04em] text-[var(--accent-text)]">
-              <span className="w-[6px] h-[6px] rounded-full bg-[#FF9900]" />
-              AWS Club Portal
-            </div>
+      <main id="main-content">
+        {/* 2. HERO (#FFF7ED warm wash) */}
+        <section
+          id="hero"
+          className="home-hero-backdrop border-b border-[#F1E3D7]"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-16 sm:pb-20 lg:pt-20 lg:pb-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 sm:gap-10 lg:gap-10">
+              <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+                <p className="inline-flex items-center gap-2 font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                  <span
+                    className="h-[7px] w-[7px] rounded-full bg-[#EA580C]"
+                    aria-hidden="true"
+                  />
+                  AWS Club Portal
+                </p>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.03em] leading-[1.08] text-[var(--text-primary)]">
-              Build events, track builders, run the club in one place.
-            </h1>
+                <h1 className="home-display text-[2.25rem] sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.03em] leading-[1.06] text-[#111827]">
+                  Build events, track builders, run the club in one place.
+                </h1>
 
-            <p className="text-base sm:text-lg leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-              The private AWS Student Builder Group portal for{" "}
-              <strong className="font-semibold text-[var(--text-primary)]">
-                Superiors
-              </strong>{" "}
-              and{" "}
-              <strong className="font-semibold text-[var(--text-primary)]">
-                Members
-              </strong>
-              —keyed by{" "}
-              <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                reg_no
-              </code>
-              , structured around sessions and teams, and enforced by Postgres
-              Row-Level Security.
-            </p>
+                <p className="text-base sm:text-lg leading-relaxed text-[#4B5563] max-w-xl">
+                  The private AWS Student Builder Group portal for{" "}
+                  <strong className="font-semibold text-[#111827]">
+                    Superiors
+                  </strong>{" "}
+                  and{" "}
+                  <strong className="font-semibold text-[#111827]">
+                    Members
+                  </strong>
+                  , keyed by{" "}
+                  <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded-md bg-white border border-[#FED7AA] text-[#C2410C]">
+                    reg_no
+                  </code>
+                  , structured around sessions and teams, and enforced by Postgres
+                  Row-Level Security.
+                </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href="#walkthrough"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent-cta)] px-6 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
-              >
-                <span>Start Step-by-Step Guide</span>
-                <ArrowRight size={16} weight="bold" aria-hidden="true" />
-              </a>
+                {/* Full-width stacked buttons on mobile, inline on sm+ */}
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                  <a
+                    href="#walkthrough"
+                    className="home-btn-primary home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold"
+                  >
+                    <span>Start Step-by-Step Guide</span>
+                    <ArrowRight size={16} weight="bold" aria-hidden="true" />
+                  </a>
 
-              <Link
-                href={portalHref}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
-              >
-                <span>
-                  {signedInRole
-                    ? firstName
-                      ? `Open Workspace (${firstName})`
-                      : "Open Workspace"
-                    : "Sign in to Portal"}
-                </span>
-              </Link>
+                  <Link
+                    href={portalHref}
+                    className="home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#FED7AA] bg-white px-6 text-sm font-semibold text-[#111827] hover:bg-[#FFF7ED] hover:border-[#FDBA74] transition-colors shadow-[0_4px_0_0_#FED7AA,0_10px_20px_-14px_rgba(194,65,12,0.28)]"
+                  >
+                    <span>
+                      {signedInRole
+                        ? firstName
+                          ? `Open Workspace (${firstName})`
+                          : "Open Workspace"
+                        : "Sign in to Portal"}
+                    </span>
+                  </Link>
 
-              {signedInRole ? (
-                <Link
-                  href="/login"
-                  className="inline-flex min-h-[44px] items-center px-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-md"
-                >
-                  Switch account
-                </Link>
-              ) : null}
-            </div>
-          </div>
+                  {signedInRole ? (
+                    <Link
+                      href="/login"
+                      className="home-focus inline-flex min-h-[44px] items-center justify-center sm:justify-start px-3 text-sm font-medium text-[#4B5563] hover:text-[#111827] underline underline-offset-4 rounded-md"
+                    >
+                      Switch account
+                    </Link>
+                  ) : null}
+                </div>
 
-          {/* Quick Role Jump Strip */}
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-muted)] shrink-0">
-              Choose your guide:
-            </span>
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleJumpToGuide("superior")}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] px-4 text-sm font-medium text-[var(--accent-text)] hover:brightness-110 transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-              >
-                <ShieldCheck size={16} weight="bold" aria-hidden="true" />
-                <span>Superior Guide (6 steps)</span>
-                <ArrowRight size={14} weight="bold" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleJumpToGuide("member")}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)] transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-              >
-                <UserCircle size={16} weight="bold" aria-hidden="true" />
-                <span>Member Volunteer Guide</span>
-                <ArrowRight size={14} weight="bold" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+                {/* Single segmented control for guide options */}
+                <div className="pt-2 space-y-2">
+                  <span className="block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+                    Choose your guide
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Choose your guide"
+                    className="inline-flex w-full sm:w-auto rounded-full border border-[#FED7AA] bg-white p-1 shadow-[0_8px_18px_-14px_rgba(194,65,12,0.25)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToGuide("superior")}
+                      className={[
+                        "home-focus flex-1 sm:flex-initial inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
+                        roleFilter === "superior"
+                          ? "bg-[#C2410C] text-white"
+                          : "text-[#C2410C] hover:bg-[#FFF7ED]",
+                      ].join(" ")}
+                    >
+                      <ShieldCheck size={15} weight="bold" aria-hidden="true" />
+                      <span>Superior (6)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToGuide("member")}
+                      className={[
+                        "home-focus flex-1 sm:flex-initial inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
+                        roleFilter === "member"
+                          ? "bg-[#C2410C] text-white"
+                          : "text-[#111827] hover:bg-[#FFF7ED]",
+                      ].join(" ")}
+                    >
+                      <UserCircle size={15} weight="bold" aria-hidden="true" />
+                      <span>Member</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-          {/* 3 Compact Capability Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
-              <UsersThree
-                size={20}
-                weight="bold"
-                className="text-[var(--accent-text)]"
-                aria-hidden="true"
-              />
-              <h2 className="title-4 text-[var(--text-primary)]">
-                Reg No Keyed
-              </h2>
-              <p className="body-6 text-[var(--text-secondary)]">
-                0 duplicate student rows across imports
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
-              <CalendarPlus
-                size={20}
-                weight="bold"
-                className="text-[var(--accent-text)]"
-                aria-hidden="true"
-              />
-              <h2 className="title-4 text-[var(--text-primary)]">
-                Session &amp; Team Ready
-              </h2>
-              <p className="body-6 text-[var(--text-secondary)]">
-                Individual or 2–6 teams · 48px mobile check-in
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
-              <LockKey
-                size={20}
-                weight="bold"
-                className="text-[var(--accent-text)]"
-                aria-hidden="true"
-              />
-              <h2 className="title-4 text-[var(--text-primary)]">
-                Postgres RLS Enforced
-              </h2>
-              <p className="body-6 text-[var(--text-secondary)]">
-                Marks &amp; Files Vault locked to Superiors
-              </p>
+              {/* 3D Holographic Member Pass (tight gap on mobile) */}
+              <div className="lg:col-span-5">
+                <HolographicMemberPass />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* STEP-BY-STEP WALKTHROUGH */}
+        {/* 3. STATS (#FFFFFF): Raised 3D tiles with icons */}
         <section
-          id="walkthrough"
-          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
+          id="stats"
+          aria-label="Key portal guarantees"
+          className="bg-white py-16 sm:py-24"
         >
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-            <div className="space-y-2">
-              <h2 className="heading-3 text-[var(--text-primary)]">
-                How to run an event from setup to export
-              </h2>
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="Filter walkthrough by role"
-              className="inline-flex flex-wrap items-center p-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] self-start"
-            >
-              {(
-                [
-                  { id: "all", label: "All Steps (6)" },
-                  { id: "superior", label: "Superior (6)" },
-                  { id: "member", label: "Member (1)" },
-                ] as const
-              ).map((tab) => {
-                const selected = roleFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => handleRoleFilterChange(tab.id)}
-                    className={[
-                      "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
-                      selected
-                        ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
-                        : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                    ].join(" ")}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {roleFilter === "member" ? (
-            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-surface)] p-4 text-sm text-[var(--text-primary)]">
-              As a <strong className="font-semibold">Member</strong> volunteer,
-              you have access to: (1) Events where a Superior grants you{" "}
-              <code className="font-mono text-[0.9em] px-1 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-                Allow attendance
-              </code>
-              , (2) the Club Members directory showing Volunteered Events, and
-              (3) Participant History lookup by{" "}
-              <code className="font-mono text-[0.9em] px-1 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-                reg_no
-              </code>
-              .
-            </div>
-          ) : null}
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Step Rail (scroll-snap + rubber banding on mobile) */}
-            <div
-              role="tablist"
-              aria-label="Walkthrough steps"
-              onKeyDown={handleTablistKeyDown}
-              className="scroll-snap-row lg:col-span-4 flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0"
-            >
-              {visibleSteps.map((step) => {
-                const selected = step.id === activeStep.id;
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setActiveStepId(step.id)}
-                    className={[
-                      "scroll-snap-item shrink-0 lg:w-full min-h-[48px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left motion-squash focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
-                      selected
-                        ? "border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--text-primary)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)]",
-                    ].join(" ")}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={[
-                          "font-mono text-xs font-semibold px-2 py-0.5 rounded-md",
-                          selected
-                            ? "bg-[var(--accent-cta)] text-[var(--accent-fg)]"
-                            : "bg-[var(--bg-surface-2)] text-[var(--text-muted)]",
-                        ].join(" ")}
-                      >
-                        {step.code}
-                      </span>
-                      <span className="text-sm font-medium whitespace-nowrap lg:truncate">
-                        {step.shortTitle}
-                      </span>
-                    </div>
-                    <span className="hidden xl:inline-flex text-[11px] font-mono text-[var(--text-muted)] shrink-0">
-                      {step.access === "both" ? "Shared" : "Superior"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active Step Detail Card */}
-            <div className="lg:col-span-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 flex flex-col justify-between gap-6">
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                    Step {activeStep.code}
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="home-stat-tile p-7 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                    <UsersThree size={24} weight="bold" aria-hidden="true" />
                   </span>
-                  <span
-                    className={[
-                      "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border",
-                      activeStep.access === "both"
-                        ? "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]"
-                        : "bg-[var(--accent-surface)] text-[var(--accent-text)] border-[var(--accent-border)]",
-                    ].join(" ")}
-                  >
-                    {activeStep.badge}
-                  </span>
-                  <span className="font-mono text-xs text-[var(--text-muted)]">
-                    {activeStep.portalPath}
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827] tabular-nums">
+                    0
                   </span>
                 </div>
-
-                <div className="space-y-2">
-                  <h3 className="heading-5 text-[var(--text-primary)]">
-                    {activeStep.title}
-                  </h3>
-                  <p className="body-6 text-[var(--text-secondary)]">
-                    {activeStep.summary}
+                <div className="space-y-1">
+                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                    Reg No Keyed
+                  </h2>
+                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                    0 duplicate student rows across imports
                   </p>
                 </div>
-
-                <ol className="space-y-3">
-                  {activeStep.subSteps.map((line, idx) => (
-                    <li
-                      key={line}
-                      className="flex items-start gap-3 text-sm leading-relaxed text-[var(--text-primary)]"
-                    >
-                      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-2)] font-mono text-xs text-[var(--text-secondary)]">
-                        {idx + 1}
-                      </span>
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ol>
-
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 p-4 flex items-start gap-3">
-                  <ShieldCheck
-                    size={18}
-                    weight="bold"
-                    className="mt-0.5 shrink-0 text-[var(--accent-text)]"
-                    aria-hidden="true"
-                  />
-                  <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
-                    <strong className="font-semibold text-[var(--text-primary)]">
-                      Built-in guardrail:{" "}
-                    </strong>
-                    {activeStep.guardrail}
-                  </p>
-                </div>
-
-                <StepMockup stepId={activeStep.id} />
               </div>
 
-              {/* Bottom Stepper Controls */}
-              <div className="pt-5 border-t border-[var(--border-subtle)] space-y-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between font-mono text-xs text-[var(--text-muted)]">
+              <div className="home-stat-tile p-7 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                    <CalendarPlus size={24} weight="bold" aria-hidden="true" />
+                  </span>
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827] tabular-nums">
+                    48px
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                    Session &amp; Team Ready
+                  </h2>
+                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                    Individual or 2–6 teams · 48px mobile check-in
+                  </p>
+                </div>
+              </div>
+
+              <div className="home-stat-tile p-7 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                    <LockKey size={24} weight="bold" aria-hidden="true" />
+                  </span>
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827]">
+                    RLS
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                    Postgres RLS Enforced
+                  </h2>
+                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                    Marks &amp; Files Vault locked to Superiors
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. WALKTHROUGH (#FFF7ED): Sticky stacked cards (desktop), numbered timeline (mobile) */}
+        <section
+          id="walkthrough"
+          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+              <div className="space-y-2 max-w-2xl">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                  Step-by-step walkthrough
+                </p>
+                <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+                  How to run an event from setup to export
+                </h2>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Filter walkthrough by role"
+                className="inline-flex flex-wrap items-center p-1 rounded-full border border-[#FED7AA] bg-white self-start shadow-[0_6px_16px_-12px_rgba(194,65,12,0.22)]"
+              >
+                {(
+                  [
+                    { id: "all", label: "All Steps (6)" },
+                    { id: "superior", label: "Superior (6)" },
+                    { id: "member", label: "Member (1)" },
+                  ] as const
+                ).map((tab) => {
+                  const selected = roleFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => handleRoleFilterChange(tab.id)}
+                      className={[
+                        "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
+                        selected
+                          ? "bg-[#C2410C] text-white"
+                          : "text-[#4B5563] hover:text-[#111827]",
+                      ].join(" ")}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {roleFilter === "member" ? (
+              <div className="rounded-2xl border border-[#FDBA74] bg-white px-5 py-4 text-sm text-[#111827] leading-relaxed shadow-[0_6px_18px_-14px_rgba(194,65,12,0.2)]">
+                As a <strong className="font-semibold">Member</strong> volunteer,
+                you have access to: (1) Events where a Superior grants you{" "}
+                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C]">
+                  Allow attendance
+                </code>
+                , (2) the Club Members directory showing Volunteered Events, and
+                (3) Participant History lookup by{" "}
+                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C]">
+                  reg_no
+                </code>
+                .
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Desktop sticky tab rail + mobile quick selector */}
+              <div className="lg:col-span-4 lg:sticky lg:top-[104px] space-y-4">
+                <div
+                  role="tablist"
+                  aria-label="Walkthrough steps"
+                  onKeyDown={handleTablistKeyDown}
+                  className="hidden lg:flex flex-col gap-2"
+                >
+                  {visibleSteps.map((step) => {
+                    const selected = step.id === activeStep.id;
+                    return (
+                      <button
+                        key={step.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setActiveStepId(step.id)}
+                        className={[
+                          "home-focus w-full min-h-[48px] flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left transition-colors",
+                          selected
+                            ? "bg-white border border-[#FDBA74] text-[#111827] shadow-[0_4px_0_0_#FED7AA,0_10px_20px_-14px_rgba(194,65,12,0.28)]"
+                            : "border border-transparent text-[#4B5563] hover:bg-white/70 hover:text-[#111827]",
+                        ].join(" ")}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={[
+                              "font-mono text-xs font-semibold tabular-nums px-2 py-0.5 rounded-md",
+                              selected
+                                ? "bg-[#C2410C] text-white"
+                                : "bg-[#FFEDD5] text-[#9A3412]",
+                            ].join(" ")}
+                          >
+                            {step.code}
+                          </span>
+                          <span className="text-sm font-medium truncate">
+                            {step.shortTitle}
+                          </span>
+                        </div>
+                        <span className="hidden xl:inline text-[11px] font-mono text-[#6B7280] shrink-0">
+                          {step.access === "both" ? "Shared" : "Superior"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop stepper controls */}
+                <div className="hidden lg:block pt-4 border-t border-[#FED7AA]/70 space-y-3">
+                  <div className="flex items-center justify-between font-mono text-xs text-[#6B7280] tabular-nums">
                     <span>
                       Step {activeIndex + 1} of {visibleSteps.length}
                     </span>
                     <span>{progressPercent}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface-2)] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[#FFEDD5] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#FF9900] transition-all duration-300 motion-reduce:transition-none"
+                      className="h-full rounded-full bg-[#EA580C] transition-[width] duration-300"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    disabled={isFirstVisible}
-                    onClick={() => {
-                      const prev = visibleSteps[activeIndex - 1];
-                      if (prev) setActiveStepId(prev.id);
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-                  >
-                    <ArrowLeft size={15} weight="bold" aria-hidden="true" />
-                    <span>Previous step</span>
-                  </button>
-
-                  {isLastVisible ? (
-                    <Link
-                      href={portalHref}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-                    >
-                      <span>
-                        {signedInRole ? "Open workspace" : "Sign in to start"}
-                      </span>
-                      <ArrowRight size={15} weight="bold" aria-hidden="true" />
-                    </Link>
-                  ) : (
+                  <div className="flex items-center justify-between gap-2 pt-1">
                     <button
                       type="button"
+                      disabled={isFirstVisible}
                       onClick={() => {
-                        const next = visibleSteps[activeIndex + 1];
-                        if (next) setActiveStepId(next.id);
+                        const prev = visibleSteps[activeIndex - 1];
+                        if (prev) setActiveStepId(prev.id);
                       }}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-cta)] px-5 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-primary-hover)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                      className="home-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#FED7AA] bg-white px-3.5 text-xs font-semibold text-[#111827] hover:bg-[#FFF7ED] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
-                      <span>Next step</span>
-                      <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                      <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+                      <span>Previous step</span>
                     </button>
-                  )}
+
+                    {isLastVisible ? (
+                      <Link
+                        href={portalHref}
+                        className="home-btn-primary home-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                      >
+                        <span>
+                          {signedInRole ? "Open workspace" : "Sign in to start"}
+                        </span>
+                        <ArrowRight size={14} weight="bold" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = visibleSteps[activeIndex + 1];
+                          if (next) setActiveStepId(next.id);
+                        }}
+                        className="home-btn-primary home-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                      >
+                        <span>Next step</span>
+                        <ArrowRight size={14} weight="bold" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+              </div>
+
+              {/* Mobile vertical numbered timeline (< lg) */}
+              <ol className="lg:hidden relative space-y-5 pl-11 before:absolute before:left-[17px] before:top-3 before:bottom-3 before:w-[2px] before:bg-[#FDBA74]">
+                {visibleSteps.map((step) => {
+                  const isActive = step.id === activeStep.id;
+                  return (
+                    <li key={step.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStepId(step.id)}
+                        aria-expanded={isActive}
+                        className={[
+                          "home-focus absolute -left-11 top-2 flex h-9 w-9 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums border-2 transition-colors",
+                          isActive
+                            ? "bg-[#C2410C] border-[#C2410C] text-white shadow-[0_6px_14px_-6px_rgba(194,65,12,0.55)]"
+                            : "bg-white border-[#FDBA74] text-[#C2410C]",
+                        ].join(" ")}
+                      >
+                        {step.code}
+                      </button>
+
+                      <div className="home-stack-card p-5 space-y-4">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={[
+                                "text-[11px] font-semibold",
+                                step.access === "both"
+                                  ? "text-[#047857]"
+                                  : "text-[#9A3412]",
+                              ].join(" ")}
+                            >
+                              {step.badge}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#6B7280]">
+                              {step.portalPath}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveStepId(step.id)}
+                            className="home-focus text-left w-full"
+                          >
+                            <p className="home-display text-lg font-bold text-[#111827] leading-snug">
+                              {step.title}
+                            </p>
+                          </button>
+                          <p className="text-sm text-[#4B5563] leading-relaxed">
+                            {step.summary}
+                          </p>
+                        </div>
+
+                        {isActive ? (
+                          <div className="space-y-4 pt-3 border-t border-[#F1E3D7]">
+                            <ol className="space-y-2.5">
+                              {step.subSteps.map((line, idx) => (
+                                <li
+                                  key={line}
+                                  className="flex items-start gap-2.5 text-sm leading-relaxed text-[#111827]"
+                                >
+                                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] font-mono text-[11px] font-semibold text-[#C2410C] tabular-nums">
+                                    {idx + 1}
+                                  </span>
+                                  <span>{line}</span>
+                                </li>
+                              ))}
+                            </ol>
+                            <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#4B5563]">
+                              <ShieldCheck
+                                size={16}
+                                weight="bold"
+                                className="mt-0.5 shrink-0 text-[#EA580C]"
+                                aria-hidden="true"
+                              />
+                              <p>
+                                <strong className="font-semibold text-[#111827]">
+                                  Built-in guardrail:{" "}
+                                </strong>
+                                {step.guardrail}
+                              </p>
+                            </div>
+                            <StepMockup stepId={step.id} />
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveStepId(step.id)}
+                            className="home-focus inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C]"
+                          >
+                            Open step details
+                            <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {/* Desktop sticky stacked cards deck (lg+) */}
+              <div className="hidden lg:block lg:col-span-8 space-y-6">
+                <div
+                  className="home-stack-card home-stack-card-sticky p-8 space-y-6"
+                  style={{ ["--stack-index" as string]: 0 }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-xs font-bold text-[#C2410C] tabular-nums">
+                        STEP {activeStep.code}
+                      </span>
+                      <span className="text-[#D1D5DB]" aria-hidden="true">
+                        /
+                      </span>
+                      <span
+                        className={[
+                          "text-xs font-semibold",
+                          activeStep.access === "both"
+                            ? "text-[#047857]"
+                            : "text-[#9A3412]",
+                        ].join(" ")}
+                      >
+                        {activeStep.badge}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-[#6B7280]">
+                      {activeStep.portalPath}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="home-display text-[1.75rem] font-bold tracking-[-0.02em] leading-[1.2] text-[#111827]">
+                      {activeStep.title}
+                    </h3>
+                    <p className="text-base leading-relaxed text-[#4B5563]">
+                      {activeStep.summary}
+                    </p>
+                  </div>
+
+                  <ol className="space-y-3">
+                    {activeStep.subSteps.map((line, idx) => (
+                      <li
+                        key={line}
+                        className="flex items-start gap-3 text-sm leading-relaxed text-[#111827]"
+                      >
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] font-mono text-xs font-semibold text-[#C2410C] tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="flex items-start gap-3 pt-4 border-t border-[#F1E3D7]">
+                    <ShieldCheck
+                      size={18}
+                      weight="bold"
+                      className="mt-0.5 shrink-0 text-[#EA580C]"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm leading-relaxed text-[#4B5563]">
+                      <strong className="font-semibold text-[#111827]">
+                        Built-in guardrail:{" "}
+                      </strong>
+                      {activeStep.guardrail}
+                    </p>
+                  </div>
+
+                  <StepMockup stepId={activeStep.id} />
+                </div>
+
+                {visibleSteps.length > 1 ? (
+                  <div className="space-y-4">
+                    {visibleSteps
+                      .filter((s) => s.id !== activeStep.id)
+                      .map((step, i) => (
+                        <button
+                          key={step.id}
+                          type="button"
+                          onClick={() => setActiveStepId(step.id)}
+                          style={{ ["--stack-index" as string]: i + 1 }}
+                          className="home-stack-card home-stack-card-sticky home-focus w-full p-6 text-left hover:border-[#FDBA74] flex items-center justify-between gap-4"
+                        >
+                          <div className="flex items-start gap-4 min-w-0">
+                            <span className="font-mono text-sm font-bold text-[#C2410C] tabular-nums pt-0.5 shrink-0">
+                              {step.code}
+                            </span>
+                            <div className="space-y-1 min-w-0">
+                              <p className="home-display text-lg font-semibold text-[#111827] truncate">
+                                {step.title}
+                              </p>
+                              <p className="text-sm text-[#4B5563] line-clamp-1">
+                                {step.summary}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C] shrink-0">
+                            View
+                            <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
         </section>
 
-        {/* ACCESS MODEL */}
+        {/* 5. ROLES (#FFFFFF): Two layered 3D cards (Superior solid orange, Member white) */}
         <section
           id="roles"
-          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
+          className="scroll-mt-20 bg-white py-16 sm:py-24"
         >
-          <div className="space-y-2">
-            <h2 className="heading-3 text-[var(--text-primary)]">
-              Two club roles, enforced in Postgres
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="heading-6 text-[var(--text-primary)]">
-                  Superior
-                </h3>
-                <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-[var(--accent-surface)] text-[var(--accent-text)] border border-[var(--accent-border)]">
-                  Office Bearer / Faculty
-                </span>
-              </div>
-              <p className="body-6 text-[var(--text-secondary)]">
-                Full operational ownership across events, volunteers, scoring
-                rounds, confidential letters, and club-wide reports.
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="space-y-2 max-w-2xl">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                Roles &amp; access
               </p>
-              <ul className="space-y-2 text-sm text-[var(--text-primary)]">
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Create Individual &amp; Team (2–6) events</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Import rosters directly or from the Files Vault</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Assign event volunteers &amp; toggle Allow attendance</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Grade multi-round marks &amp; manage teams</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span>Export .xlsx event &amp; overall analytics reports</span>
-                </li>
-              </ul>
+              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+                Two club roles, enforced in Postgres
+              </h2>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="heading-6 text-[var(--text-primary)]">Member</h3>
-                <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-                  Club Volunteer
-                </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+              {/* Superior: solid orange 3D card */}
+              <div className="home-role-card-orange p-7 sm:p-8 space-y-5 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="home-display text-2xl font-bold !text-white">
+                    Superior
+                  </h3>
+                  <span className="rounded-full bg-white/18 border border-white/30 px-3 py-1 font-mono text-xs font-medium text-white">
+                    Office Bearer / Faculty
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-white/90">
+                  Full operational ownership across events, volunteers, scoring
+                  rounds, confidential letters, and club-wide reports.
+                </p>
+                <ul className="space-y-2.5 text-sm text-white">
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#FFEDD5]" aria-hidden="true" />
+                    <span>Create Individual &amp; Team (2–6) events</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#FFEDD5]" aria-hidden="true" />
+                    <span>Import rosters directly or from the Files Vault</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#FFEDD5]" aria-hidden="true" />
+                    <span>Assign event volunteers &amp; toggle Allow attendance</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#FFEDD5]" aria-hidden="true" />
+                    <span>Grade multi-round marks &amp; manage teams</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#FFEDD5]" aria-hidden="true" />
+                    <span>Export .xlsx event &amp; overall analytics reports</span>
+                  </li>
+                </ul>
               </div>
-              <p className="body-6 text-[var(--text-secondary)]">
-                Focused event-day desk for fast phone check-in and student
-                lookup—without exposing marks or private club letters.
-              </p>
-              <ul className="space-y-2 text-sm text-[var(--text-primary)]">
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
-                  <span>Volunteered Events shown automatically on profile</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
-                  <span>Attendance enabled only on Superior-assigned events</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
-                  <span>Undo own attendance marks on the same day</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
-                  <span>Look up Club Members &amp; Participant History by reg_no</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <LockKey size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>Marks &amp; Files Vault strictly locked by RLS</span>
-                </li>
-              </ul>
+
+              {/* Member: crisp white 3D card */}
+              <div className="home-role-card-white p-7 sm:p-8 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="home-display text-2xl font-bold text-[#111827]">
+                    Member
+                  </h3>
+                  <span className="rounded-full bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1 font-mono text-xs font-medium text-[#9A3412]">
+                    Club Volunteer
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-[#4B5563]">
+                  Focused event-day desk for fast phone check-in and student
+                  lookup, without exposing marks or private club letters.
+                </p>
+                <ul className="space-y-2.5 text-sm text-[#111827]">
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <span>Volunteered Events shown automatically on profile</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <span>Attendance enabled only on Superior-assigned events</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <span>Undo own attendance marks on the same day</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <span>Look up Club Members &amp; Participant History by reg_no</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <LockKey size={16} weight="bold" className="mt-0.5 shrink-0 text-[#6B7280]" aria-hidden="true" />
+                    <span>Marks &amp; Files Vault strictly locked by RLS</span>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
+        </section>
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[560px]">
+        {/* 6. PERMISSIONS TABLE (#FFF7ED): Desktop table, stacked rows on mobile */}
+        <section
+          id="permissions"
+          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="space-y-2 max-w-2xl">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                Permissions matrix
+              </p>
+              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+                Exact access by role
+              </h2>
+            </div>
+
+            {/* Desktop table (md+) */}
+            <div className="hidden md:block home-table-shell overflow-hidden">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
-                    <th className="py-3.5 px-5 caption-3 text-[var(--text-secondary)]">
+                  <tr className="border-b border-[#FED7AA] bg-[#FFF7ED]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#4B5563]">
                       Capability
                     </th>
-                    <th className="py-3.5 px-5 caption-3 text-[var(--accent-text)]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#C2410C]">
                       Superior
                     </th>
-                    <th className="py-3.5 px-5 caption-3 text-[var(--text-secondary)]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#4B5563]">
                       Member
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
+                <tbody className="divide-y divide-[#F1E3D7] text-sm">
                   {PERMISSION_ROWS.map((row) => (
-                    <tr key={row.capability}>
-                      <td className="py-3 px-5 text-[var(--text-primary)]">
+                    <tr
+                      key={row.capability}
+                      className="hover:bg-[#FFF7ED]/60 transition-colors"
+                    >
+                      <td className="py-3.5 px-6 text-[#111827]">
                         {row.capability}
                       </td>
-                      <td className="py-3 px-5 font-medium text-[var(--text-primary)]">
+                      <td className="py-3.5 px-6 font-semibold text-[#111827]">
                         {row.superior}
                       </td>
-                      <td className="py-3 px-5 text-[var(--text-secondary)]">
+                      <td
+                        className={[
+                          "py-3.5 px-6",
+                          row.member.startsWith("Locked")
+                            ? "text-[#6B7280]"
+                            : "text-[#4B5563]",
+                        ].join(" ")}
+                      >
                         {row.member}
                       </td>
                     </tr>
@@ -1065,196 +1339,294 @@ export function MainLandingClient({
                 </tbody>
               </table>
             </div>
+
+            {/* Mobile stacked rows (< md) - zero horizontal scroll */}
+            <div className="md:hidden space-y-3">
+              {PERMISSION_ROWS.map((row) => (
+                <div
+                  key={row.capability}
+                  className="home-table-shell p-4 space-y-3"
+                >
+                  <p className="text-sm font-semibold text-[#111827] leading-snug">
+                    {row.capability}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F1E3D7] text-xs">
+                    <div className="space-y-0.5">
+                      <span className="block font-mono uppercase tracking-[0.06em] text-[#C2410C] text-[10px]">
+                        Superior
+                      </span>
+                      <span className="font-semibold text-[#111827]">
+                        {row.superior}
+                      </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      <span className="block font-mono uppercase tracking-[0.06em] text-[#6B7280] text-[10px]">
+                        Member
+                      </span>
+                      <span
+                        className={
+                          row.member.startsWith("Locked")
+                            ? "text-[#6B7280]"
+                            : "text-[#4B5563] font-medium"
+                        }
+                      >
+                        {row.member}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* WORKSPACE PREVIEW */}
+        {/* 7. PREVIEW (#FFFFFF): Tilted dashboard frame that flattens on scroll */}
         <section
           id="preview"
-          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
+          className="scroll-mt-20 bg-white py-16 sm:py-24"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
+              <div className="space-y-2">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                  Workspace preview
+                </p>
+                <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+                  See what each role sees
+                </h2>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Preview workspace role"
+                className="inline-flex items-center p-1 rounded-full border border-[#FED7AA] bg-[#FFF7ED] self-start"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewRole === "superior"}
+                  onClick={() => setPreviewRole("superior")}
+                  className={[
+                    "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors",
+                    previewRole === "superior"
+                      ? "bg-[#C2410C] text-white"
+                      : "text-[#4B5563] hover:text-[#111827]",
+                  ].join(" ")}
+                >
+                  Superior view
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewRole === "member"}
+                  onClick={() => setPreviewRole("member")}
+                  className={[
+                    "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors",
+                    previewRole === "member"
+                      ? "bg-[#C2410C] text-white"
+                      : "text-[#4B5563] hover:text-[#111827]",
+                  ].join(" ")}
+                >
+                  Member view
+                </button>
+              </div>
+            </div>
+
+            <div ref={previewWrapRef} className="home-browser-perspective">
+              <div
+                className="home-browser-frame overflow-hidden"
+                style={{
+                  transform: `rotateX(${frameRotateX.toFixed(2)}deg) scale(${frameScale.toFixed(3)})`,
+                }}
+              >
+                <div className="flex items-center gap-3 border-b border-[#F1E3D7] bg-[#FFF7ED] px-4 sm:px-5 py-3">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#EA580C]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FDBA74]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FED7AA]" />
+                  </div>
+                  <div className="mx-auto max-w-xs flex-1 rounded-md bg-white border border-[#F1E3D7] px-3 py-1 text-center font-mono text-[11px] text-[#6B7280] truncate">
+                    {previewRole === "superior"
+                      ? "clubspot.amplify.app/dashboard"
+                      : "clubspot.amplify.app/events"}
+                  </div>
+                  <span className="w-10 shrink-0 hidden sm:block" aria-hidden="true" />
+                </div>
+
+                <div className="p-6 sm:p-8 lg:p-10 space-y-8 bg-white">
+                  <div className="space-y-2.5 max-w-2xl">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#C2410C]">
+                      {previewRole === "superior" ? (
+                        <Trophy size={14} weight="bold" aria-hidden="true" />
+                      ) : (
+                        <ChartBar size={14} weight="bold" aria-hidden="true" />
+                      )}
+                      {activePreview.badge}
+                    </span>
+                    <h3 className="home-display text-2xl font-bold tracking-[-0.02em] text-[#111827]">
+                      {activePreview.headline}
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-y border-[#F1E3D7] py-5">
+                    {activePreview.metrics.map((metric) => (
+                      <div key={metric.label} className="space-y-1">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#6B7280]">
+                          {metric.label}
+                        </p>
+                        <p className="font-mono text-xl font-bold tabular-nums text-[#111827]">
+                          {metric.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="divide-y divide-[#F1E3D7]">
+                    {activePreview.items.map((item) => (
+                      <div
+                        key={item.title}
+                        className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <h4 className="home-display text-base font-semibold text-[#111827]">
+                            {item.title}
+                          </h4>
+                          <p className="text-sm text-[#4B5563]">{item.meta}</p>
+                        </div>
+                        <span className="self-start sm:self-center shrink-0 rounded-full bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1 font-mono text-[11px] font-medium text-[#C2410C]">
+                          {item.tag}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <Link
+                      href={portalHref}
+                      className="home-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#FED7AA] bg-[#FFF7ED] px-5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFEDD5] transition-colors"
+                    >
+                      <span>
+                        {signedInRole ? primaryCtaLabel : "Sign in to explore"}
+                      </span>
+                      <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. FAQ (#FFF7ED): Rounded accordion */}
+        <section
+          id="faq"
+          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="space-y-2">
-              <h2 className="heading-3 text-[var(--text-primary)]">
-                See what each role sees
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                Rules &amp; FAQ
+              </p>
+              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+                Quick answers before event day
               </h2>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Preview workspace role"
-              className="inline-flex items-center p-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] self-start"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewRole === "superior"}
-                onClick={() => setPreviewRole("superior")}
-                className={[
-                  "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
-                  previewRole === "superior"
-                    ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
-                    : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
-              >
-                Superior view
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={previewRole === "member"}
-                onClick={() => setPreviewRole("member")}
-                className={[
-                  "min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
-                  previewRole === "member"
-                    ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]"
-                    : "border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
-              >
-                Member view
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] font-mono text-xs text-[var(--accent-text)]">
-                {previewRole === "superior" ? (
-                  <Trophy size={13} weight="bold" aria-hidden="true" />
-                ) : (
-                  <ChartBar size={13} weight="bold" aria-hidden="true" />
-                )}
-                {activePreview.badge}
-              </span>
-              <h3 className="heading-5 text-[var(--text-primary)]">
-                {activePreview.headline}
-              </h3>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {activePreview.metrics.map((metric) => (
-                <div
-                  key={metric.label}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-4 space-y-1"
-                >
-                  <p className="caption-5 text-[var(--text-muted)]">
-                    {metric.label}
-                  </p>
-                  <p className="font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
-                    {metric.value}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {activePreview.items.map((item) => (
-                <div
-                  key={item.title}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/40 p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <h4 className="title-4 text-[var(--text-primary)]">
-                      {item.title}
-                    </h4>
-                    <p className="body-6 text-[var(--text-secondary)]">
-                      {item.meta}
-                    </p>
+            <div className="space-y-3.5">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div
+                    key={item.q}
+                    data-open={isOpen}
+                    className="home-faq-item overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenFaqIndex((prev) => (prev === idx ? null : idx))
+                      }
+                      className="home-focus w-full min-h-[60px] flex items-center justify-between gap-4 px-5 sm:px-6 py-4 text-left text-sm sm:text-base font-semibold text-[#111827] hover:text-[#C2410C] transition-colors"
+                    >
+                      <span>{item.q}</span>
+                      <CaretDown
+                        size={18}
+                        weight="bold"
+                        aria-hidden="true"
+                        className={[
+                          "shrink-0 text-[#EA580C] transition-transform duration-200",
+                          isOpen ? "rotate-180" : "",
+                        ].join(" ")}
+                      />
+                    </button>
+                    {isOpen ? (
+                      <div className="px-5 sm:px-6 pb-5 pt-1 text-sm sm:text-base leading-relaxed text-[#4B5563] border-t border-[#F1E3D7]">
+                        {item.a}
+                      </div>
+                    ) : null}
                   </div>
-                  <span className="self-start font-mono text-[11px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]">
-                    {item.tag}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <Link
-                href={portalHref}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-strong)] px-5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-              >
-                <span>
-                  {signedInRole ? primaryCtaLabel : "Sign in to explore"}
-                </span>
-                <ArrowRight size={15} weight="bold" aria-hidden="true" />
-              </Link>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* EVENT-DAY RULES & FAQ */}
-        <section
-          id="faq"
-          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
-        >
-          <div className="space-y-2">
-            <h2 className="heading-3 text-[var(--text-primary)]">
-              Quick answers before event day
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            {FAQ_ITEMS.map((item, idx) => {
-              const isOpen = openFaqIndex === idx;
-              return (
-                <div
-                  key={item.q}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() =>
-                      setOpenFaqIndex((prev) => (prev === idx ? null : idx))
-                    }
-                    className="w-full min-h-[56px] flex items-center justify-between gap-4 px-5 py-4 text-left text-sm sm:text-base font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-primary)]"
-                  >
-                    <span>{item.q}</span>
-                    <CaretDown
-                      size={18}
-                      weight="bold"
-                      aria-hidden="true"
-                      className={[
-                        "shrink-0 text-[var(--text-muted)] transition-transform motion-reduce:transition-none",
-                        isOpen ? "rotate-180" : "",
-                      ].join(" ")}
-                    />
-                  </button>
-                  {isOpen ? (
-                    <div className="px-5 pb-5 pt-1 text-sm leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border-subtle)]">
-                      {item.a}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
+        {/* 9. CLOSING CALL TO ACTION: Deep orange band */}
+        <section className="home-closing-band text-white">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] !text-white">
+                Open the ClubSpot portal
+              </h2>
+              <p className="text-base leading-relaxed text-white/90">
+                Private portal for AWS Student Builder Group members.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <Link
+                href={portalHref}
+                className="home-focus-light inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] transition-colors shadow-[0_4px_0_0_rgba(124,45,18,0.45),0_14px_28px_-14px_rgba(67,20,7,0.6)]"
+              >
+                <span>
+                  {signedInRole ? primaryCtaLabel : "Sign in to start"}
+                </span>
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </Link>
+              <a
+                href="#walkthrough"
+                className="home-focus-light inline-flex min-h-[48px] items-center justify-center rounded-full border border-white/40 px-6 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+              >
+                Start Step-by-Step Guide
+              </a>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="cv-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/60">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-          <div className="space-y-2">
+      {/* 10. FOOTER (#FFFFFF): Clean, compact */}
+      <footer className="bg-white border-t border-[#F1E3D7]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+          <div className="space-y-1.5">
             <BrandLockup />
-            <p className="caption-2 text-[var(--text-muted)]">
+            <p className="text-xs text-[#6B7280]">
               Private portal for AWS Student Builder Group members.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#4B5563]">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="hover:text-[var(--text-primary)] transition-colors motion-reduce:transition-none"
+                className="home-focus hover:text-[#111827] transition-colors rounded-md px-0.5 py-0.5"
               >
                 {link.label}
               </a>
             ))}
             <Link
               href={portalHref}
-              className="font-semibold text-[var(--accent-text)] hover:underline underline-offset-4"
+              className="home-focus font-semibold text-[#C2410C] hover:underline underline-offset-4 rounded-md px-0.5 py-0.5"
             >
               {signedInRole ? primaryCtaLabel : "Sign in"}
             </Link>

@@ -4,12 +4,19 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
+  Barcode,
   CheckCircle,
   ClockCounterClockwise,
   MagnifyingGlass,
   Users,
   X,
 } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
+
+const BarcodeScannerModal = dynamic(
+  () => import("./BarcodeScannerModal").then((m) => m.BarcodeScannerModal),
+  { ssr: false }
+);
 import type { AttendanceLogViewItem } from "@/lib/data/club-queries";
 import type {
   AttendanceLogRecord,
@@ -80,6 +87,7 @@ export function AttendancePanel({
   >("all");
   const [busyRegId, setBusyRegId] = React.useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = React.useState(false);
+  const [scannerOpen, setScannerOpen] = React.useState(false);
   const [bulkLoading, setBulkLoading] = React.useState(false);
   const [participantModal, setParticipantModal] = React.useState<
     "add" | "enroll" | null
@@ -427,6 +435,88 @@ export function AttendancePanel({
     }
   }
 
+  async function confirmScanPresent(
+    row: EventMarkRow
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await fetch(`/api/events/${eventId}/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle",
+          registrationId: row.registration_id,
+          attended: true,
+        }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        registration?: {
+          attended: boolean;
+          marked_at: string | null;
+          marked_by: string | null;
+          marked_by_name?: string | null;
+        };
+        log?: AttendanceLogRecord | null;
+      };
+      if (!response.ok || !payload.registration) {
+        return {
+          ok: false,
+          error: payload.error ?? "Failed to mark attendance.",
+        };
+      }
+      const log = payload.log
+        ? {
+            ...payload.log,
+            participantName: row.full_name,
+            participantRegNo: row.reg_no,
+            changedByName: currentMember.full_name,
+          }
+        : undefined;
+      onAttendancePatch(
+        row.registration_id,
+        {
+          attended: payload.registration.attended,
+          marked_at: payload.registration.marked_at,
+          marked_by: payload.registration.marked_by,
+          marked_by_name:
+            payload.registration.marked_by_name ?? currentMember.full_name,
+        },
+        log
+      );
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error while saving attendance." };
+    }
+  }
+
+  async function confirmScanTeamPresent(
+    teamName: string,
+    absentMembers: EventMarkRow[]
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await fetch(`/api/events/${eventId}/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "bulk_mark",
+          registrationIds: absentMembers.map((m) => m.registration_id),
+          note: `Barcode scan team check-in: ${teamName}`,
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        return {
+          ok: false,
+          error: payload.error ?? "Failed to mark team present.",
+        };
+      }
+      await onRefresh();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error while marking team present." };
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Live Counter Bar */}
@@ -508,6 +598,17 @@ export function AttendancePanel({
                   : "Present"}
               </Button>
             ))}
+
+            <Button
+              type="button"
+              variant="primary"
+              size="touch"
+              onClick={() => setScannerOpen(true)}
+              className="w-full sm:w-auto"
+            >
+              <Barcode size={19} weight="bold" aria-hidden="true" />
+              <span>Scan ID</span>
+            </Button>
 
             {unmarkedVisible.length > 0 ? (
               <Button
@@ -908,6 +1009,19 @@ export function AttendancePanel({
           document.body
         )
         : null}
+
+      {scannerOpen ? (
+        <BarcodeScannerModal
+          open={scannerOpen}
+          contextLabel="Overall Attendance"
+          roster={roster}
+          isPresent={(r) => r.attended}
+          isTeamEvent={roster.some((r) => Boolean((r.team_name ?? "").trim()))}
+          onClose={() => setScannerOpen(false)}
+          onConfirmPresent={confirmScanPresent}
+          onConfirmTeamPresent={confirmScanTeamPresent}
+        />
+      ) : null}
     </div>
   );
 }

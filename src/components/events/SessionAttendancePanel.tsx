@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Barcode,
   CheckCircle,
   MagnifyingGlass,
   Plus,
@@ -9,6 +10,12 @@ import {
   UsersThree,
   XCircle,
 } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
+
+const BarcodeScannerModal = dynamic(
+  () => import("./BarcodeScannerModal").then((m) => m.BarcodeScannerModal),
+  { ssr: false }
+);
 import type {
   EventMarkRow,
   EventSessionRecord,
@@ -69,6 +76,7 @@ export function SessionAttendancePanel({
   const [creating, setCreating] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -369,6 +377,60 @@ export function SessionAttendancePanel({
     }
   }
 
+  async function confirmSessionScan(
+    regIds: string[],
+    label: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!activeSession || regIds.length === 0) {
+      return { ok: false, error: "No active session selected." };
+    }
+    try {
+      const res = await fetch(`/api/events/${eventId}/sessions/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: activeSession.id,
+          registration_ids: regIds,
+          attended: true,
+        }),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        records?: SessionAttendanceRecord[];
+      };
+      if (!res.ok || !payload.records) {
+        return {
+          ok: false,
+          error: payload.error ?? "Could not update session attendance.",
+        };
+      }
+      loadedSessionsRef.current.add(activeSession.id);
+      const updated = payload.records;
+      const updatedSet = new Set(
+        updated.map((u) => `${u.session_id}::${u.registration_id}`)
+      );
+      const nextRecords = [
+        ...records.filter(
+          (r) => !updatedSet.has(`${r.session_id}::${r.registration_id}`)
+        ),
+        ...updated,
+      ];
+      setRecords(nextRecords);
+      onSessionAttendanceChanged?.(nextRecords);
+      void onOverallBulkMarked();
+      setFeedback({
+        tone: "success",
+        message: `Verified & marked ${label} present for ${activeSession.name}.`,
+      });
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Network error while saving session attendance.",
+      };
+    }
+  }
+
   const sessionPresentCount = activeSession
     ? roster.filter((r) => sessionAttendanceMap.get(r.registration_id) === true)
         .length
@@ -545,25 +607,38 @@ export function SessionAttendancePanel({
                 {sessionPresentCount} of {roster.length} present in this session
               </p>
             </div>
-            {canMarkAttendance && !isTeamEvent && filteredRoster.length > 0 ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                loading={busyKey === "session-all"}
-                onClick={() =>
-                  void updateSessionAttendance(
-                    filteredRoster.map((r) => r.registration_id),
-                    true,
-                    "all visible participants",
-                    "session-all"
-                  )
-                }
-              >
-                <CheckCircle size={15} weight="bold" aria-hidden="true" />
-                <span>Mark all present</span>
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {canMarkAttendance ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setScannerOpen(true)}
+                >
+                  <Barcode size={16} weight="bold" aria-hidden="true" />
+                  <span>Scan ID</span>
+                </Button>
+              ) : null}
+              {canMarkAttendance && !isTeamEvent && filteredRoster.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={busyKey === "session-all"}
+                  onClick={() =>
+                    void updateSessionAttendance(
+                      filteredRoster.map((r) => r.registration_id),
+                      true,
+                      "all visible participants",
+                      "session-all"
+                    )
+                  }
+                >
+                  <CheckCircle size={15} weight="bold" aria-hidden="true" />
+                  <span>Mark all present</span>
+                </Button>
+              ) : null}
+            </div>
           </div>
 
           <div className="relative">
@@ -743,6 +818,26 @@ export function SessionAttendancePanel({
             </div>
           )}
         </Card>
+      ) : null}
+
+      {scannerOpen && activeSession ? (
+        <BarcodeScannerModal
+          open={scannerOpen}
+          contextLabel={activeSession.name}
+          roster={roster}
+          isPresent={(r) => sessionAttendanceMap.get(r.registration_id) === true}
+          isTeamEvent={isTeamEvent}
+          onClose={() => setScannerOpen(false)}
+          onConfirmPresent={(row) =>
+            confirmSessionScan([row.registration_id], row.full_name)
+          }
+          onConfirmTeamPresent={(teamName, absentMembers) =>
+            confirmSessionScan(
+              absentMembers.map((m) => m.registration_id),
+              `team "${teamName}"`
+            )
+          }
+        />
       ) : null}
     </div>
   );

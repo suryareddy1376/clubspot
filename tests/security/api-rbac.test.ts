@@ -41,6 +41,7 @@ vi.mock("@/lib/auth/session", async () => {
 });
 
 import { POST as createEventPost } from "@/app/api/events/route";
+import { DELETE as removeEventParticipant } from "@/app/api/events/[id]/participants/route";
 import { GET as getMarks, PUT as putMarks } from "@/app/api/events/[id]/marks/route";
 import { GET as getFiles, POST as postFiles } from "@/app/api/files/route";
 import { GET as getDashboard } from "@/app/api/dashboard/route";
@@ -96,6 +97,15 @@ describe("API role-based access control for members", () => {
       new Request("http://localhost/api/members", { method: "POST", body: "{}" })
     );
     expect(createMemberRes.status).toBe(403);
+
+    const removeParticipantRes = await removeEventParticipant(
+      new Request(
+        "http://localhost/api/events/550e8400-e29b-41d4-a716-446655440000/participants?registrationId=660e8400-e29b-41d4-a716-446655440000",
+        { method: "DELETE" }
+      ),
+      { params: Promise.resolve({ id: "550e8400-e29b-41d4-a716-446655440000" }) }
+    );
+    expect(removeParticipantRes.status).toBe(403);
   });
 
   it("blocks members from escalating their own role or editing another member profile", async () => {

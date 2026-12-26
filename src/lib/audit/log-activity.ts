@@ -12,6 +12,7 @@ export type ActivityAction =
   | "event.updated"
   | "event.deleted"
   | "participant.enrolled"
+  | "participant.removed"
   | "participants.imported"
   | "attendance.marked"
   | "marks.updated"

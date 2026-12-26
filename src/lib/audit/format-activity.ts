@@ -8,6 +8,7 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   "event.updated": "Updated event",
   "event.deleted": "Deleted event",
   "participant.enrolled": "Enrolled participant",
+  "participant.removed": "Removed participant from event",
   "participants.imported": "Imported participants",
   "participant.updated": "Updated participant",
   "participant.deleted": "Deleted participant",

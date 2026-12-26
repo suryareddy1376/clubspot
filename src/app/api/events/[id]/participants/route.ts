@@ -3,7 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { extractRegNoFromEmail } from "@/lib/data/club-queries";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
-import { apiError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
@@ -401,4 +401,128 @@ export async function POST(
   });
 
   return apiOk({ enrolled: true }, 201);
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id: eventId } = await context.params;
+  if (!uuidSchema.safeParse(eventId).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  const url = new URL(request.url);
+  const registrationId = url.searchParams.get("registrationId") ?? "";
+  if (!uuidSchema.safeParse(registrationId).success) {
+    return apiError("Invalid registrationId query parameter.", 400);
+  }
+
+  const [eventRes, regRes] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("id, name")
+      .eq("id", eventId)
+      .maybeSingle<{ id: string; name: string }>(),
+    auth.supabase
+      .from("registrations")
+      .select(
+        "id, event_id, participant_id, team_name, attended, participants ( reg_no, full_name )"
+      )
+      .eq("id", registrationId)
+      .eq("event_id", eventId)
+      .maybeSingle(),
+  ]);
+
+  if (eventRes.error) {
+    return apiInternalError(
+      "events.participants.DELETE.event",
+      eventRes.error,
+      "Failed to load event.",
+      500
+    );
+  }
+  if (!eventRes.data) {
+    return apiError("Event not found.", 404);
+  }
+  if (regRes.error) {
+    return apiInternalError(
+      "events.participants.DELETE.lookup",
+      regRes.error,
+      "Failed to look up registration.",
+      500
+    );
+  }
+  if (!regRes.data) {
+    return apiError("Participant is not registered for this event.", 404);
+  }
+
+  const rawParticipant = regRes.data.participants as
+    | { reg_no: string; full_name: string }
+    | { reg_no: string; full_name: string }[]
+    | null;
+  const participant = Array.isArray(rawParticipant)
+    ? rawParticipant[0]
+    : rawParticipant;
+
+  const [{ data: baseMark }, { data: roundMark }] = await Promise.all([
+    auth.supabase
+      .from("event_marks")
+      .select("id")
+      .eq("registration_id", registrationId)
+      .maybeSingle(),
+    auth.supabase
+      .from("round_marks")
+      .select("id")
+      .eq("registration_id", registrationId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const { error: deleteError } = await auth.supabase
+    .from("registrations")
+    .delete()
+    .eq("id", registrationId)
+    .eq("event_id", eventId);
+
+  if (deleteError) {
+    return apiInternalError(
+      "events.participants.DELETE",
+      deleteError,
+      "Failed to remove participant from event.",
+      500
+    );
+  }
+
+  const regNo = participant?.reg_no ?? "";
+  const fullName = participant?.full_name ?? "Participant";
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "participant.removed",
+    targetType: "event",
+    targetId: eventId,
+    targetLabel: regNo
+      ? `${eventRes.data.name} · ${regNo}`
+      : eventRes.data.name,
+    metadata: {
+      registration_id: registrationId,
+      participant_id: regRes.data.participant_id,
+      reg_no: regNo,
+      full_name: fullName,
+      team_name: regRes.data.team_name ?? "",
+      was_attended: regRes.data.attended,
+      had_marks: Boolean(baseMark || roundMark),
+    },
+  });
+
+  return apiOk({
+    removed: true,
+    registrationId,
+    participantName: fullName,
+  });
 }

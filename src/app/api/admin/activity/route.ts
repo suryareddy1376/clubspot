@@ -13,6 +13,7 @@ const actionGroups: Record<string, string[]> = {
     "event.updated",
     "event.deleted",
     "participant.enrolled",
+    "participant.removed",
     "participants.imported",
     "participant.updated",
     "participant.deleted",

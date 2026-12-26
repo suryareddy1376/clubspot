@@ -8,6 +8,7 @@ import {
   CheckCircle,
   ClockCounterClockwise,
   MagnifyingGlass,
+  Trash,
   UserPlus,
   Users,
   X,
@@ -93,6 +94,9 @@ export function AttendancePanel({
   const [scannerOpen, setScannerOpen] = React.useState(false);
   const [visibleLimit, setVisibleLimit] = React.useState(25);
   const [bulkLoading, setBulkLoading] = React.useState(false);
+  const [pendingRemoval, setPendingRemoval] =
+    React.useState<EventMarkRow | null>(null);
+  const [removing, setRemoving] = React.useState(false);
   const [participantModal, setParticipantModal] = React.useState<
     "add" | "enroll" | null
   >(null);
@@ -183,6 +187,45 @@ export function AttendancePanel({
     () => roster.filter((r) => r.attended).length,
     [roster]
   );
+
+  async function handleRemoveParticipant() {
+    if (!pendingRemoval) return;
+    setRemoving(true);
+    setFeedback(null);
+    const target = pendingRemoval;
+    try {
+      const response = await fetch(
+        `/api/events/${eventId}/participants?registrationId=${encodeURIComponent(
+          target.registration_id
+        )}`,
+        { method: "DELETE" }
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setFeedback({
+          tone: "danger",
+          message:
+            payload.error ?? "Failed to remove participant from this event.",
+        });
+        return;
+      }
+      setPendingRemoval(null);
+      setFeedback({
+        tone: "success",
+        message: `Removed ${target.full_name} (${target.reg_no}) from this event.`,
+      });
+      await onRefresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while removing participant.",
+      });
+    } finally {
+      setRemoving(false);
+    }
+  }
 
   async function handleToggle(row: EventMarkRow) {
     setFeedback(null);
@@ -728,35 +771,49 @@ export function AttendancePanel({
                     </p>
                   </div>
 
-                  <Button
-                    size="md"
-                    variant={row.attended ? "success" : "secondary"}
-                    loading={isBusy}
-                    disabled={buttonDisabled}
-                    aria-label={
-                      row.attended
-                        ? `${row.full_name} present${unmarkCheck.allowed ? " (tap to undo)" : ""}`
-                        : `Mark ${row.full_name} present`
-                    }
-                    onClick={(e) => {
-                      if (!row.attended) {
-                        flyToCounter(
-                          e.currentTarget,
-                          '[data-counter-target="attendance-present"]',
-                          "+1"
-                        );
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      size="md"
+                      variant={row.attended ? "success" : "secondary"}
+                      loading={isBusy}
+                      disabled={buttonDisabled}
+                      aria-label={
+                        row.attended
+                          ? `${row.full_name} present${unmarkCheck.allowed ? " (tap to undo)" : ""}`
+                          : `Mark ${row.full_name} present`
                       }
-                      void handleToggle(row);
-                    }}
-                    className="min-h-[44px] min-w-[82px] px-3 rounded-xl shrink-0"
-                  >
-                    <CheckCircle
-                      size={18}
-                      weight={row.attended ? "fill" : "regular"}
-                      aria-hidden="true"
-                    />
-                    <span>{row.attended ? "Done" : "Mark"}</span>
-                  </Button>
+                      onClick={(e) => {
+                        if (!row.attended) {
+                          flyToCounter(
+                            e.currentTarget,
+                            '[data-counter-target="attendance-present"]',
+                            "+1"
+                          );
+                        }
+                        void handleToggle(row);
+                      }}
+                      className="min-h-[44px] min-w-[82px] px-3 rounded-xl shrink-0"
+                    >
+                      <CheckCircle
+                        size={18}
+                        weight={row.attended ? "fill" : "regular"}
+                        aria-hidden="true"
+                      />
+                      <span>{row.attended ? "Done" : "Mark"}</span>
+                    </Button>
+                    {isSuperiorOrAbove(currentMember.role) ? (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${row.full_name} from event`}
+                        title="Remove from event"
+                        disabled={removing || isBusy}
+                        onClick={() => setPendingRemoval(row)}
+                        className="w-11 h-11 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] disabled:opacity-50 club-transition shrink-0"
+                      >
+                        <Trash size={17} weight="bold" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               );
             })}
@@ -840,37 +897,51 @@ export function AttendancePanel({
                             <Badge tone="neutral">Pending</Badge>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <Button
-                            size="sm"
-                            variant={row.attended ? "success" : "secondary"}
-                            loading={isBusy}
-                            disabled={buttonDisabled}
-                            onClick={(e) => {
-                              if (!row.attended) {
-                                flyToCounter(
-                                  e.currentTarget,
-                                  '[data-counter-target="attendance-present"]',
-                                  "+1"
-                                );
-                              }
-                              void handleToggle(row);
-                            }}
-                            className="min-w-[132px]"
-                          >
-                            <CheckCircle
-                              size={16}
-                              weight={row.attended ? "fill" : "regular"}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {row.attended
-                                ? unmarkCheck.allowed
-                                  ? "Present (Undo)"
-                                  : "Present"
-                                : "Mark present"}
-                            </span>
-                          </Button>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant={row.attended ? "success" : "secondary"}
+                              loading={isBusy}
+                              disabled={buttonDisabled}
+                              onClick={(e) => {
+                                if (!row.attended) {
+                                  flyToCounter(
+                                    e.currentTarget,
+                                    '[data-counter-target="attendance-present"]',
+                                    "+1"
+                                  );
+                                }
+                                void handleToggle(row);
+                              }}
+                              className="min-w-[132px]"
+                            >
+                              <CheckCircle
+                                size={16}
+                                weight={row.attended ? "fill" : "regular"}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {row.attended
+                                  ? unmarkCheck.allowed
+                                    ? "Present (Undo)"
+                                    : "Present"
+                                  : "Mark present"}
+                              </span>
+                            </Button>
+                            {isSuperiorOrAbove(currentMember.role) ? (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${row.full_name} from event`}
+                                title="Remove from event"
+                                disabled={removing || isBusy}
+                                onClick={() => setPendingRemoval(row)}
+                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] disabled:opacity-50 club-transition"
+                              >
+                                <Trash size={16} weight="bold" aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -959,6 +1030,31 @@ export function AttendancePanel({
         loading={bulkLoading}
         onConfirm={handleBulkMark}
         onCancel={() => setBulkOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingRemoval)}
+        title={
+          pendingRemoval
+            ? `Remove ${pendingRemoval.full_name} from this event?`
+            : "Remove participant?"
+        }
+        description={
+          pendingRemoval
+            ? `This removes ${pendingRemoval.full_name} (${pendingRemoval.reg_no}) from this event only${
+                pendingRemoval.attended || pendingRemoval.marks !== null
+                  ? ", along with their attendance and marks for this event"
+                  : ""
+              }. Their club-wide participant profile and other events will remain untouched.`
+            : ""
+        }
+        confirmLabel="Remove from event"
+        confirmVariant="danger"
+        loading={removing}
+        onConfirm={() => void handleRemoveParticipant()}
+        onCancel={() => {
+          if (!removing) setPendingRemoval(null);
+        }}
       />
 
       {typeof document !== "undefined" && participantModal

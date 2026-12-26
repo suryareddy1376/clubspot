@@ -2,10 +2,16 @@
 
 import * as React from "react";
 import {
+  DownloadSimple,
+  GitMerge,
   MagnifyingGlass,
   UserMinus,
   UsersThree,
 } from "@phosphor-icons/react";
+import {
+  findDuplicateTeamSuggestions,
+  type DuplicateTeamSuggestion,
+} from "@/lib/domain/teams";
 import type {
   EventMarkRow,
   EventRoundRecord,
@@ -64,6 +70,7 @@ export function EventTeamsPanel({
   const [targetTeamInput, setTargetTeamInput] = React.useState("");
   const [existingTeamPick, setExistingTeamPick] = React.useState("");
   const [assigning, setAssigning] = React.useState(false);
+  const [mergingKey, setMergingKey] = React.useState<string | null>(null);
   const [busyRegId, setBusyRegId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
@@ -303,6 +310,64 @@ export function EventTeamsPanel({
     }
   }
 
+  const duplicateSuggestions = React.useMemo(
+    () =>
+      isSuperior
+        ? findDuplicateTeamSuggestions(
+            teams.map((t) => ({
+              teamName: t.teamName,
+              count: t.members.length,
+            })),
+            teamSizeMax
+          )
+        : [],
+    [isSuperior, teams, teamSizeMax]
+  );
+
+  async function mergeDuplicateTeam(suggestion: DuplicateTeamSuggestion) {
+    const mergeNameSet = new Set(
+      suggestion.membersToMerge.map((m) => m.teamName.toLowerCase())
+    );
+    const idsToMove = roster
+      .filter((r) => mergeNameSet.has((r.team_name ?? "").trim().toLowerCase()))
+      .map((r) => r.registration_id);
+
+    if (idsToMove.length === 0) return;
+
+    setMergingKey(suggestion.key);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/events/${eventId}/teams`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registration_ids: idsToMove,
+          team_name: suggestion.canonicalName,
+        }),
+      });
+      const payload = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Failed to merge duplicate teams.",
+        });
+        return;
+      }
+      onTeamsUpdated(idsToMove, suggestion.canonicalName);
+      setFeedback({
+        tone: "success",
+        message: `Merged ${suggestion.membersToMerge.map((m) => `"${m.teamName}"`).join(", ")} into "${suggestion.canonicalName}".`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while merging teams.",
+      });
+    } finally {
+      setMergingKey(null);
+    }
+  }
+
   const validTeamCount = teams.filter(
     (t) => t.members.length >= teamSizeMin && t.members.length <= teamSizeMax
   ).length;
@@ -339,6 +404,107 @@ export function EventTeamsPanel({
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
+      ) : null}
+
+      {isSuperior ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5">
+          <span className="caption-3 text-[var(--text-secondary)]">
+            Follow-up &amp; OD clearance exports
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/reports/event/${eventId}/followup?scope=unassigned&format=xlsx`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
+            >
+              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
+              <span>Unassigned (.xlsx)</span>
+            </a>
+            <a
+              href={`/api/reports/event/${eventId}/followup?scope=unassigned&format=csv`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
+            >
+              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
+              <span>Unassigned (.csv)</span>
+            </a>
+            <a
+              href={`/api/reports/event/${eventId}/followup?scope=absent&format=xlsx`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
+            >
+              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
+              <span>Absent (.xlsx)</span>
+            </a>
+            <a
+              href={`/api/reports/event/${eventId}/followup?scope=absent&format=csv`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
+            >
+              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
+              <span>Absent (.csv)</span>
+            </a>
+          </div>
+        </div>
+      ) : null}
+
+      {isSuperior && duplicateSuggestions.length > 0 ? (
+        <Card
+          padding="sm"
+          className="space-y-3 border-[var(--warning-border)] bg-[var(--warning-bg)]"
+        >
+          <div className="space-y-0.5">
+            <h3 className="title-4 text-[var(--text-primary)] flex items-center gap-1.5">
+              <GitMerge size={16} weight="bold" className="text-[var(--warning-text)]" aria-hidden="true" />
+              <span>Possible duplicate team names detected</span>
+            </h3>
+            <p className="caption-4 text-[var(--text-secondary)]">
+              Review near-duplicates and merge them in one click (respecting the max team size of {teamSizeMax}).
+            </p>
+          </div>
+          <div className="space-y-2">
+            {duplicateSuggestions.map((s) => (
+              <div
+                key={s.key}
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <p className="caption-2 text-[var(--text-primary)]">
+                    Merge{" "}
+                    {s.membersToMerge.map((m, idx) => (
+                      <React.Fragment key={m.teamName}>
+                        {idx > 0 ? ", " : null}
+                        <strong className="font-semibold">&ldquo;{m.teamName}&rdquo;</strong>{" "}
+                        <span className="text-[var(--text-muted)]">({m.count})</span>
+                      </React.Fragment>
+                    ))}{" "}
+                    →{" "}
+                    <strong className="font-semibold text-[var(--accent-text)]">
+                      &ldquo;{s.canonicalName}&rdquo;
+                    </strong>{" "}
+                    <span className="font-mono text-[var(--text-secondary)]">
+                      ({s.combinedCount}/{teamSizeMax})
+                    </span>
+                  </p>
+                  <p className="caption-5 text-[var(--text-muted)]">
+                    {s.reason}
+                    {s.exceedsMax
+                      ? ` · Exceeds max size ${teamSizeMax} — move members manually first.`
+                      : ""}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={mergingKey === s.key}
+                  disabled={s.exceedsMax}
+                  onClick={() => void mergeDuplicateTeam(s)}
+                  className="shrink-0"
+                >
+                  <GitMerge size={14} weight="bold" aria-hidden="true" />
+                  <span>Merge into &ldquo;{s.canonicalName}&rdquo;</span>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
       ) : null}
 
       {/* Search & Sort */}

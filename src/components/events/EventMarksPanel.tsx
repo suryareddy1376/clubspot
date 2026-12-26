@@ -875,7 +875,16 @@ export function EventMarksPanel({
               Add as many rounds as needed. Use <strong>All Rounds (Matrix)</strong> to enter Round 1, Round 2, etc. side-by-side and save all at once.
             </p>
           </div>
-          <Badge tone="neutral">{rounds.length} round(s)</Badge>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Badge tone="neutral">{rounds.length} round(s)</Badge>
+            <a
+              href={`/api/reports/event/${eventId}/marks`}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash whitespace-nowrap"
+            >
+              <DownloadSimple size={15} weight="bold" aria-hidden="true" />
+              <span>Export marks (.xlsx)</span>
+            </a>
+          </div>
         </div>
 
         {eventMode === "team" ? (

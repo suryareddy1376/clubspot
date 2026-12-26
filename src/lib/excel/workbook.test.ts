@@ -4,6 +4,9 @@ import {
   buildErrorReportWorkbook,
   buildEventMarksTemplateWorkbook,
   buildEventReportWorkbook,
+  buildFollowupCsv,
+  buildFollowupExportWorkbook,
+  buildMarksExportWorkbook,
   buildOverallClubReportWorkbook,
   buildParticipantTemplateWorkbook,
   readSpreadsheetMatrix,
@@ -323,5 +326,106 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     expect(summary.totalTeams).toBe(1);
     expect(summary.teams[0]?.status).toBe("valid");
     expect(summary.oversizedTeams).toHaveLength(0);
+  });
+
+  it("builds marks export (with Team Summary) and absent/unassigned xlsx + csv exports", async () => {
+    const teamEvent = {
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      name: "Cloudathon 2027",
+      event_date: "2027-01-15",
+      venue: "Main Hall",
+      description: "",
+      status: "ongoing" as const,
+      archived_at: null,
+      default_max_marks: 100,
+      event_mode: "team" as const,
+      team_size_min: 2,
+      team_size_max: 4,
+      created_by: null,
+      created_at: "2027-01-01T00:00:00Z",
+      updated_at: "2027-01-01T00:00:00Z",
+    };
+
+    const roster = [
+      {
+        registration_id: "reg-1",
+        participant_id: "p-1",
+        event_id: teamEvent.id,
+        reg_no: "REG001",
+        full_name: "Aarav Kumar",
+        department: "CSE",
+        year_of_study: "3rd Year",
+        email: "aarav@klu.ac.in",
+        phone: "9840111001",
+        attended: true,
+        team_name: "Team Alpha",
+        marked_at: null,
+        marked_by: null,
+        marked_by_name: null,
+        mark_id: null,
+        marks: 90,
+        max_marks: 100,
+        remarks: "",
+        mark_updated_at: null,
+      },
+      {
+        registration_id: "reg-2",
+        participant_id: "p-2",
+        event_id: teamEvent.id,
+        reg_no: "REG002",
+        full_name: "=SUM(A1:A2)",
+        department: "IT",
+        year_of_study: "2nd Year",
+        email: "absent@klu.ac.in",
+        phone: "9840111002",
+        attended: false,
+        team_name: "",
+        marked_at: null,
+        marked_by: null,
+        marked_by_name: null,
+        mark_id: null,
+        marks: null,
+        max_marks: 100,
+        remarks: "",
+        mark_updated_at: null,
+      },
+    ];
+
+    const marksBuf = await buildMarksExportWorkbook({
+      event: teamEvent,
+      roster,
+    });
+    const marksWb = new ExcelJS.Workbook();
+    await marksWb.xlsx.read(
+      (await import("node:stream")).Readable.from(marksBuf)
+    );
+    expect(marksWb.worksheets.map((w) => w.name)).toEqual([
+      "Marks",
+      "Team Summary",
+    ]);
+    const teamRow2 = marksWb.getWorksheet("Team Summary")?.getRow(2).values as unknown[];
+    expect(teamRow2).toContain("Team Alpha");
+    expect(teamRow2).toContain(90);
+
+    const followupBuf = await buildFollowupExportWorkbook({
+      event: teamEvent,
+      roster,
+      scope: "unassigned",
+    });
+    const followupWb = new ExcelJS.Workbook();
+    await followupWb.xlsx.read(
+      (await import("node:stream")).Readable.from(followupBuf)
+    );
+    expect(followupWb.worksheets[0]?.rowCount).toBe(2);
+
+    const csv = buildFollowupCsv({
+      event: teamEvent,
+      roster,
+      scope: "absent",
+    });
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain("Absent & Unassigned");
+    expect(csv).toContain("'=SUM(A1:A2)"); // formula neutralized
+    expect(csv).not.toContain("REG001");
   });
 });

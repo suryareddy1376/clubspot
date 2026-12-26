@@ -423,3 +423,322 @@ export async function buildOverallClubReportWorkbook(
   const raw = await workbook.xlsx.writeBuffer();
   return toNodeBuffer(raw);
 }
+
+/**
+ * Generates a dedicated Marks Export workbook with individual round breakdown
+ * and (for team events) a Team Summary worksheet.
+ */
+export async function buildMarksExportWorkbook(params: {
+  event: EventRecord;
+  roster: readonly EventMarkRow[];
+  rounds?: readonly EventRoundRecord[];
+  roundMarks?: readonly RoundMarkRecord[];
+}): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const isTeam = params.event.event_mode === "team";
+  const rounds = params.rounds ?? [];
+  const roundMarks = params.roundMarks ?? [];
+
+  const roundMarksByReg = new Map<string, Map<string, RoundMarkRecord>>();
+  for (const rm of roundMarks) {
+    let byRound = roundMarksByReg.get(rm.registration_id);
+    if (!byRound) {
+      byRound = new Map();
+      roundMarksByReg.set(rm.registration_id, byRound);
+    }
+    byRound.set(rm.round_id, rm);
+  }
+
+  const sheet = workbook.addWorksheet("Marks");
+  sheet.columns = [
+    { header: "Reg No", key: "reg_no", width: 18 },
+    { header: "Name", key: "full_name", width: 26 },
+    ...(isTeam ? [{ header: "Team", key: "team_name", width: 22 }] : []),
+    { header: "Department", key: "department", width: 28 },
+    { header: "Year", key: "year_of_study", width: 14 },
+    { header: "Attendance", key: "attendance", width: 14 },
+    ...rounds.map((r) => ({
+      header: `${r.name} (/${r.max_marks})`,
+      key: `round_${r.id}`,
+      width: 16,
+    })),
+    { header: "Total Marks", key: "marks", width: 14 },
+    { header: "Max Marks", key: "max_marks", width: 14 },
+    { header: "Percent (%)", key: "percent", width: 14 },
+    { header: "Remarks", key: "remarks", width: 30 },
+  ];
+  styleHeaderRow(sheet.getRow(1));
+
+  const sortedRoster = [...params.roster].sort((a, b) => {
+    const aScored = a.marks !== null;
+    const bScored = b.marks !== null;
+    if (aScored && !bScored) return -1;
+    if (!aScored && bScored) return 1;
+    if (aScored && bScored && b.marks !== a.marks) {
+      return Number(b.marks) - Number(a.marks);
+    }
+    return a.reg_no.localeCompare(b.reg_no);
+  });
+
+  for (const row of sortedRoster) {
+    const perRound: Record<string, number | string> = {};
+    const byRound = roundMarksByReg.get(row.registration_id);
+    for (const r of rounds) {
+      const rm = byRound?.get(r.id);
+      perRound[`round_${r.id}`] = rm ? Number(rm.marks) : "";
+    }
+    const maxMarks = Number(row.max_marks);
+    const percent =
+      row.marks !== null && maxMarks > 0
+        ? Math.round((Number(row.marks) / maxMarks) * 1000) / 10
+        : "";
+
+    sheet.addRow({
+      reg_no: sanitizeSpreadsheetCell(row.reg_no),
+      full_name: sanitizeSpreadsheetCell(row.full_name),
+      ...(isTeam
+        ? { team_name: sanitizeSpreadsheetCell(row.team_name ?? "") }
+        : {}),
+      department: sanitizeSpreadsheetCell(row.department),
+      year_of_study: sanitizeSpreadsheetCell(row.year_of_study),
+      attendance: row.attended ? "Present" : "Absent",
+      ...perRound,
+      marks: row.marks !== null ? Number(row.marks) : "",
+      max_marks: maxMarks,
+      percent,
+      remarks: sanitizeSpreadsheetCell(row.remarks ?? ""),
+    });
+  }
+
+  if (isTeam) {
+    const teamSheet = workbook.addWorksheet("Team Summary");
+    teamSheet.columns = [
+      { header: "Team", key: "team_name", width: 24 },
+      { header: "Members", key: "members", width: 12 },
+      { header: "Present", key: "present", width: 12 },
+      { header: "Graded", key: "graded", width: 12 },
+      ...rounds.map((r) => ({
+        header: `${r.name} Avg`,
+        key: `round_avg_${r.id}`,
+        width: 14,
+      })),
+      { header: "Team Avg Total", key: "avg_total", width: 16 },
+      { header: "Team Sum Total", key: "sum_total", width: 16 },
+      { header: "Max Marks", key: "max_marks", width: 14 },
+      { header: "Avg Percent (%)", key: "percent", width: 16 },
+    ];
+    styleHeaderRow(teamSheet.getRow(1));
+
+    const grouped = new Map<string, EventMarkRow[]>();
+    for (const r of params.roster) {
+      const name = (r.team_name ?? "").trim();
+      if (!name) continue;
+      const list = grouped.get(name) ?? [];
+      list.push(r);
+      grouped.set(name, list);
+    }
+
+    const totalRoundMax =
+      rounds.length > 0
+        ? rounds.reduce((sum, r) => sum + Number(r.max_marks), 0)
+        : Number(params.event.default_max_marks);
+
+    const summaries = Array.from(grouped.entries())
+      .map(([teamName, members]) => {
+        const present = members.filter((m) => m.attended).length;
+        const gradedMembers = members.filter((m) => m.marks !== null);
+        const sumTotal = gradedMembers.reduce(
+          (sum, m) => sum + Number(m.marks ?? 0),
+          0
+        );
+        const avgTotal =
+          gradedMembers.length > 0
+            ? Math.round((sumTotal / gradedMembers.length) * 100) / 100
+            : null;
+
+        const roundAvgs: Record<string, number | string> = {};
+        for (const r of rounds) {
+          const vals = members
+            .map((m) => roundMarksByReg.get(m.registration_id)?.get(r.id))
+            .filter((v): v is RoundMarkRecord => Boolean(v))
+            .map((v) => Number(v.marks));
+          roundAvgs[`round_avg_${r.id}`] =
+            vals.length > 0
+              ? Math.round((vals.reduce((s, v) => s + v, 0) / vals.length) * 100) /
+                100
+              : "";
+        }
+
+        return {
+          team_name: teamName,
+          members: members.length,
+          present,
+          graded: gradedMembers.length,
+          roundAvgs,
+          avgTotal,
+          sumTotal:
+            gradedMembers.length > 0 ? Math.round(sumTotal * 100) / 100 : "",
+          max_marks: totalRoundMax,
+          percent:
+            avgTotal !== null && totalRoundMax > 0
+              ? Math.round((avgTotal / totalRoundMax) * 1000) / 10
+              : "",
+        };
+      })
+      .sort((a, b) => {
+        if (a.avgTotal === null && b.avgTotal === null) {
+          return a.team_name.localeCompare(b.team_name);
+        }
+        if (a.avgTotal === null) return 1;
+        if (b.avgTotal === null) return -1;
+        return b.avgTotal - a.avgTotal;
+      });
+
+    for (const s of summaries) {
+      teamSheet.addRow({
+        team_name: sanitizeSpreadsheetCell(s.team_name),
+        members: s.members,
+        present: s.present,
+        graded: s.graded,
+        ...s.roundAvgs,
+        avg_total: s.avgTotal ?? "",
+        sum_total: s.sumTotal,
+        max_marks: s.max_marks,
+        percent: s.percent,
+      });
+    }
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
+export type FollowupScope = "absent" | "unassigned" | "all";
+
+function filterFollowupRows(
+  roster: readonly EventMarkRow[],
+  scope: FollowupScope,
+  isTeam: boolean
+) {
+  const rows: { category: string; row: EventMarkRow }[] = [];
+  for (const row of roster) {
+    const isAbsent = !row.attended;
+    const isUnassigned = isTeam && !(row.team_name ?? "").trim();
+
+    if (scope === "absent" && !isAbsent) continue;
+    if (scope === "unassigned" && !isUnassigned) continue;
+    if (scope === "all" && !isAbsent && !isUnassigned) continue;
+
+    const category =
+      isAbsent && isUnassigned
+        ? "Absent & Unassigned"
+        : isAbsent
+          ? "Absent"
+          : "Unassigned";
+    rows.push({ category, row });
+  }
+  return rows.sort((a, b) => a.row.reg_no.localeCompare(b.row.reg_no));
+}
+
+/**
+ * Generates an Excel follow-up workbook for Absent and/or Unassigned students
+ * (useful for reminders, team cleanup, or faculty OD clearance).
+ */
+export async function buildFollowupExportWorkbook(params: {
+  event: EventRecord;
+  roster: readonly EventMarkRow[];
+  scope: FollowupScope;
+}): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const isTeam = params.event.event_mode === "team";
+  const filtered = filterFollowupRows(params.roster, params.scope, isTeam);
+
+  const sheetTitle =
+    params.scope === "absent"
+      ? "Absent Students"
+      : params.scope === "unassigned"
+        ? "Unassigned Students"
+        : "Follow-up List";
+  const sheet = workbook.addWorksheet(sheetTitle);
+  sheet.columns = [
+    { header: "Status", key: "category", width: 22 },
+    { header: "Reg No", key: "reg_no", width: 18 },
+    { header: "Name", key: "full_name", width: 26 },
+    ...(isTeam ? [{ header: "Team", key: "team_name", width: 22 }] : []),
+    { header: "Department", key: "department", width: 28 },
+    { header: "Year", key: "year_of_study", width: 14 },
+    { header: "Email", key: "email", width: 28 },
+    { header: "Phone", key: "phone", width: 16 },
+    { header: "Attendance", key: "attendance", width: 14 },
+  ];
+  styleHeaderRow(sheet.getRow(1));
+
+  for (const { category, row } of filtered) {
+    sheet.addRow({
+      category,
+      reg_no: sanitizeSpreadsheetCell(row.reg_no),
+      full_name: sanitizeSpreadsheetCell(row.full_name),
+      ...(isTeam
+        ? { team_name: sanitizeSpreadsheetCell(row.team_name ?? "") }
+        : {}),
+      department: sanitizeSpreadsheetCell(row.department),
+      year_of_study: sanitizeSpreadsheetCell(row.year_of_study),
+      email: sanitizeSpreadsheetCell(row.email),
+      phone: sanitizeSpreadsheetCell(row.phone),
+      attendance: row.attended ? "Present" : "Absent",
+    });
+  }
+
+  const raw = await workbook.xlsx.writeBuffer();
+  return toNodeBuffer(raw);
+}
+
+function escapeCsvCell(value: unknown): string {
+  const safe = String(sanitizeSpreadsheetCell(value ?? ""));
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+/** Generates a UTF-8 BOM CSV for Absent and/or Unassigned students. */
+export function buildFollowupCsv(params: {
+  event: EventRecord;
+  roster: readonly EventMarkRow[];
+  scope: FollowupScope;
+}): string {
+  const isTeam = params.event.event_mode === "team";
+  const filtered = filterFollowupRows(params.roster, params.scope, isTeam);
+
+  const headers = [
+    "Status",
+    "Reg No",
+    "Name",
+    ...(isTeam ? ["Team"] : []),
+    "Department",
+    "Year",
+    "Email",
+    "Phone",
+    "Attendance",
+  ];
+
+  const lines = [headers.map(escapeCsvCell).join(",")];
+  for (const { category, row } of filtered) {
+    lines.push(
+      [
+        category,
+        row.reg_no,
+        row.full_name,
+        ...(isTeam ? [row.team_name ?? ""] : []),
+        row.department,
+        row.year_of_study,
+        row.email,
+        row.phone,
+        row.attended ? "Present" : "Absent",
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+  }
+  return `\uFEFF${lines.join("\r\n")}`;
+}

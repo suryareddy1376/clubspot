@@ -24,13 +24,36 @@ export function EventDashboardPanel({
           </p>
         </div>
 
-        <a
-          href={`/api/reports/event/${eventId}`}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] motion-squash motion-anticipate von-restorff shrink-0"
-        >
-          <DownloadSimple size={16} weight="bold" aria-hidden="true" />
-          <span>Export event report (.xlsx)</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href={`/api/reports/event/${eventId}/marks`}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[42px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash shrink-0"
+          >
+            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+            <span>Marks (.xlsx)</span>
+          </a>
+          <a
+            href={`/api/reports/event/${eventId}/followup?scope=absent&format=xlsx`}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[42px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash shrink-0"
+          >
+            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+            <span>Absent (.xlsx)</span>
+          </a>
+          <a
+            href={`/api/reports/event/${eventId}/followup?scope=absent&format=csv`}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[42px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash shrink-0"
+          >
+            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+            <span>Absent (.csv)</span>
+          </a>
+          <a
+            href={`/api/reports/event/${eventId}`}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] motion-squash motion-anticipate von-restorff shrink-0"
+          >
+            <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+            <span>Export event report (.xlsx)</span>
+          </a>
+        </div>
       </div>
 
       {/* KPI cards */}

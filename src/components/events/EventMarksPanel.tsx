@@ -24,6 +24,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { TeamMarksPanel } from "./TeamMarksPanel";
 
 interface MarksDraft {
   marks: string;
@@ -98,6 +99,9 @@ export function EventMarksPanel({
 
   const [viewMode, setViewMode] = React.useState<ViewMode>(
     initialRounds.length > 0 ? "all_rounds" : "base"
+  );
+  const [scoringScope, setScoringScope] = React.useState<"team" | "member">(
+    eventMode === "team" ? "team" : "member"
   );
   const [presenceFilter, setPresenceFilter] = React.useState<"present" | "all">(
     "present"
@@ -874,6 +878,48 @@ export function EventMarksPanel({
           <Badge tone="neutral">{rounds.length} round(s)</Badge>
         </div>
 
+        {eventMode === "team" ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-2">
+            <span className="caption-3 text-[var(--text-secondary)] px-1">
+              Scoring mode
+            </span>
+            <div
+              role="tablist"
+              aria-label="Team scoring mode"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-canvas)] p-1 border border-[var(--border-subtle)]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scoringScope === "team"}
+                onClick={() => setScoringScope("team")}
+                className={[
+                  "px-3 py-1.5 min-h-[34px] rounded-md caption-3 font-medium motion-squash",
+                  scoringScope === "team"
+                    ? "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                ].join(" ")}
+              >
+                By team
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scoringScope === "member"}
+                onClick={() => setScoringScope("member")}
+                className={[
+                  "px-3 py-1.5 min-h-[34px] rounded-md caption-3 font-medium motion-squash",
+                  scoringScope === "member"
+                    ? "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                ].join(" ")}
+              >
+                By member
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2">
           {rounds.length > 0 ? (
             <button
@@ -1079,8 +1125,30 @@ export function EventMarksPanel({
         </Card>
       ) : null}
 
-      {/* Search, Presence, Department & Sort Controls */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+      {eventMode === "team" && scoringScope === "team" ? (
+        <TeamMarksPanel
+          eventId={eventId}
+          defaultMaxMarks={defaultMaxMarks}
+          roster={roster}
+          eligibleIds={eligibleInfo.eligibleIds}
+          directlyPresentIds={eligibleInfo.directlyPresent}
+          rounds={rounds}
+          roundMarks={roundMarks}
+          activeRound={activeRound}
+          useBaseMarks={viewMode === "base"}
+          onRoundMarksSaved={(saved) =>
+            mergeSavedRoundMarks(
+              saved,
+              saved.map((rm) => cellKey(rm.registration_id, rm.round_id))
+            )
+          }
+          onAnySaved={onSaved}
+          onSwitchToMemberMode={() => setScoringScope("member")}
+        />
+      ) : (
+        <>
+          {/* Search, Presence, Department & Sort Controls */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
         <div
           className={
             viewMode === "base"
@@ -1486,6 +1554,8 @@ export function EventMarksPanel({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

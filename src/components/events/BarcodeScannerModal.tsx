@@ -191,7 +191,6 @@ export function BarcodeScannerModal({
     setVerification(null);
     setActionError(null);
     pauseUntilRef.current = Date.now() + POST_ACTION_SETTLE_MS;
-    manualInputRef.current?.focus();
   }, []);
 
   const acceptScan = React.useCallback(

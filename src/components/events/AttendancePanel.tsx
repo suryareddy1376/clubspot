@@ -119,10 +119,6 @@ export function AttendancePanel({
   } | null>(null);
 
   React.useEffect(() => {
-    searchRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  React.useEffect(() => {
     if (participantModal !== "enroll" || participantSearch.trim().length < 2) {
       setParticipantMatches([]);
       return;

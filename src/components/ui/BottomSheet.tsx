@@ -48,7 +48,7 @@ export function BottomSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--backdrop-scrim)] backdrop-blur-xs overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -57,8 +57,9 @@ export function BottomSheet({
       }}
     >
       <div
+        style={{ boxShadow: "var(--shadow-menu)" }}
         className={[
-          "av-enter w-full rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl max-h-[90dvh] flex flex-col overscroll-contain pb-safe",
+          "av-enter w-full rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] max-h-[90dvh] flex flex-col overscroll-contain pb-safe",
           maxWidthClass,
         ].join(" ")}
       >

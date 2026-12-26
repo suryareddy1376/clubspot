@@ -521,7 +521,7 @@ export function ConfidentialFilesClient({
 
                   <a
                     href={`/api/files/${file.id}/download`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975]"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] button-sm rounded-xl bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] shadow-[var(--shadow-cta)] hover:bg-[var(--accent-primary-hover)] club-transition active:scale-[0.975]"
                   >
                     <DownloadSimple size={15} weight="bold" aria-hidden="true" />
                     <span>Download</span>
@@ -545,12 +545,12 @@ export function ConfidentialFilesClient({
       {/* Upload Modal */}
       {uploadOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="upload-file-title"
         >
-          <Card surface={3} className="av-enter w-full max-w-lg space-y-5">
+          <Card surface={3} style={{ boxShadow: "var(--shadow-menu)" }} className="av-enter w-full max-w-lg space-y-5">
             <div className="flex items-center justify-between">
               <h2 id="upload-file-title" className="heading-6 text-[var(--text-primary)]">
                 Upload confidential file
@@ -559,7 +559,7 @@ export function ConfidentialFilesClient({
                 type="button"
                 aria-label="Close upload dialog"
                 onClick={() => setUploadOpen(false)}
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                className="w-11 h-11 inline-flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <X size={18} weight="bold" aria-hidden="true" />
               </button>

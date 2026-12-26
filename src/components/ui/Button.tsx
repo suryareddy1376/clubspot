@@ -18,21 +18,21 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] von-restorff",
+    "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-cta)] shadow-[var(--shadow-cta)] hover:bg-[var(--accent-primary-hover)] active:translate-y-[1px]",
   secondary:
-    "bg-[var(--bg-surface-2)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)]",
+    "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)]",
   ghost:
     "bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
   danger:
-    "bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] hover:bg-red-500/20",
+    "bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] hover:opacity-90",
   success:
-    "bg-[var(--success-cta)] text-white border border-emerald-400/30 hover:bg-[var(--success-cta-hover)]",
+    "bg-[var(--success-cta)] text-white border border-[var(--success-border)] shadow-[var(--shadow-soft)] hover:bg-[var(--success-cta-hover)]",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 min-h-[36px] button-sm rounded-lg",
-  md: "px-4 py-2 min-h-[42px] button-md rounded-lg",
-  touch: "px-4 py-3 min-h-[48px] button-md rounded-xl",
+  sm: "px-3.5 py-2 min-h-[44px] sm:min-h-[40px] button-sm rounded-xl",
+  md: "px-4 py-2 min-h-[44px] button-md rounded-xl",
+  touch: "px-5 py-3 min-h-[48px] button-md rounded-xl",
 };
 
 /**

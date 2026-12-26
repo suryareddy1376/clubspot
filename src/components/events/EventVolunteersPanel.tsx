@@ -257,9 +257,8 @@ export function EventVolunteersPanel({
             <Button
               type="button"
               variant="primary"
-              size="sm"
+              size="md"
               onClick={() => setAddOpen(true)}
-              className="min-h-[40px]"
             >
               <Plus size={16} weight="bold" aria-hidden="true" />
               <span>Add volunteer</span>

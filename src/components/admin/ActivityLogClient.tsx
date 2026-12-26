@@ -63,7 +63,7 @@ function targetHref(entry: ActivityLogEntry): string | null {
 
 function describeMetadata(metadata: Record<string, unknown>): string {
   const entries = Object.entries(metadata);
-  if (entries.length === 0) return "—";
+  if (entries.length === 0) return "-";
   return entries
     .map(([key, value]) => `${key.replaceAll("_", " ")}: ${String(value)}`)
     .join(" · ");
@@ -162,19 +162,19 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
         <Card className="space-y-2">
           <p className="caption-3 text-[var(--text-muted)]">Actions · 24h</p>
           <p className="heading-4 tabular-nums text-[var(--text-primary)]">
-            {metrics?.total_actions ?? "—"}
+            {metrics?.total_actions ?? "-"}
           </p>
         </Card>
         <Card className="space-y-2">
           <p className="caption-3 text-[var(--text-muted)]">Profile views · 24h</p>
           <p className="heading-4 tabular-nums text-[var(--text-primary)]">
-            {metrics?.profile_views ?? "—"}
+            {metrics?.profile_views ?? "-"}
           </p>
         </Card>
         <Card className="space-y-2">
           <p className="caption-3 text-[var(--text-muted)]">Active members · 24h</p>
           <p className="heading-4 tabular-nums text-[var(--text-primary)]">
-            {metrics?.active_members ?? "—"}
+            {metrics?.active_members ?? "-"}
           </p>
         </Card>
         <Card className="space-y-2">
@@ -204,7 +204,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
             <select
               value={role}
               onChange={(event) => updateFilter(setRole, event.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 text-base lg:text-sm text-[var(--text-primary)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-base lg:text-sm text-[var(--text-primary)]"
             >
               <option value="all">All roles</option>
               <option value="superior">Superior</option>
@@ -216,7 +216,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
             <select
               value={action}
               onChange={(event) => updateFilter(setAction, event.target.value)}
-              className="min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 body-6 text-[var(--text-primary)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-base lg:text-sm text-[var(--text-primary)]"
             >
               <option value="all">All activity</option>
               <option value="profile">Profile views & updates</option>
@@ -230,7 +230,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
             <select
               value={actorId}
               onChange={(event) => updateFilter(setActorId, event.target.value)}
-              className="min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 body-6 text-[var(--text-primary)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-base lg:text-sm text-[var(--text-primary)]"
             >
               <option value="all">All members</option>
               {members
@@ -253,7 +253,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
               }}
               maxLength={120}
               placeholder="Profile, event, or file"
-              className="min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 body-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-base lg:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </label>
         </div>
@@ -262,14 +262,15 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
           <InlineAlert tone="danger" message={errorMessage} />
         ) : null}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-left">
+        {/* Desktop table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[var(--border-subtle)]">
+              <tr className="border-b border-[var(--border-strong)] bg-[var(--bg-surface)]">
                 {["Time", "Actor", "Action", "Target", "Details"].map((heading) => (
                   <th
                     key={heading}
-                    className="px-3 py-3 caption-3 font-medium text-[var(--text-muted)]"
+                    className="px-3 py-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]"
                   >
                     {heading}
                   </th>
@@ -280,7 +281,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-12 text-center body-6 text-[var(--text-muted)]">
-                    Loading activity…
+                    Loading activity...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
@@ -338,12 +339,12 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
                         ) : entry.target_label && !isUuidString(entry.target_label) ? (
                           entry.target_label
                         ) : (
-                          entry.target_type || "—"
+                          entry.target_type || "-"
                         )}
                       </td>
                       <td className="max-w-72 px-3 py-3 caption-4 text-[var(--text-muted)]">
                         <details>
-                          <summary className="cursor-pointer">View details</summary>
+                          <summary className="cursor-pointer min-h-[36px] inline-flex items-center">View details</summary>
                           <p className="mt-1 whitespace-normal break-words">
                             {describeMetadata(entry.metadata)}
                           </p>
@@ -358,6 +359,81 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile stacked rows (< md) */}
+        <div className="md:hidden space-y-3">
+          {loading ? (
+            <p className="py-8 text-center body-6 text-[var(--text-muted)]">Loading activity...</p>
+          ) : logs.length === 0 ? (
+            <p className="py-8 text-center body-6 text-[var(--text-muted)]">No matching activity found.</p>
+          ) : (
+            logs.map((entry) => {
+              const href = targetHref(entry);
+              return (
+                <div
+                  key={entry.id}
+                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <MemberAvatar
+                        memberId={entry.actor_id}
+                        fullName={entry.actor?.full_name ?? ""}
+                        email={entry.actor?.email ?? ""}
+                        hasPhoto={Boolean(entry.actor?.avatar_url)}
+                        photoPath={entry.actor?.avatar_url ?? null}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="body-5 truncate text-[var(--text-primary)]">
+                          {entry.actor?.full_name || entry.actor?.email || "Member"}
+                        </p>
+                        <p className="caption-5 text-[var(--text-muted)]">
+                          {formatTime(entry.created_at)}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge tone={entry.actor_role === "superior" ? "accent" : "neutral"}>
+                      {entry.actor_role === "superior" ? "Superior" : "Member"}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={entry.action.includes("deleted") ? "danger" : "neutral"}>
+                      {formatActivityActionLabel(entry.action)}
+                    </Badge>
+                    <span className="caption-4 text-[var(--text-secondary)] truncate">
+                      {href ? (
+                        <Link href={href} className="text-[var(--accent-text)] hover:underline">
+                          {entry.target_label && !isUuidString(entry.target_label)
+                            ? entry.target_label
+                            : entry.target_type
+                              ? entry.target_type.charAt(0).toUpperCase() +
+                                entry.target_type.slice(1)
+                              : "View item"}
+                        </Link>
+                      ) : entry.target_label && !isUuidString(entry.target_label) ? (
+                        entry.target_label
+                      ) : (
+                        entry.target_type || "-"
+                      )}
+                    </span>
+                  </div>
+
+                  <details className="caption-4 text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-2">
+                    <summary className="cursor-pointer min-h-[36px] inline-flex items-center font-medium">
+                      View details
+                    </summary>
+                    <p className="mt-1 whitespace-normal break-words">
+                      {describeMetadata(entry.metadata)}
+                    </p>
+                    {entry.ip_address ? <p className="mt-1">IP: {entry.ip_address}</p> : null}
+                  </details>
+                </div>
+              );
+            })
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">

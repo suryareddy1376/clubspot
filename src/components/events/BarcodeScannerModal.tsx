@@ -588,14 +588,14 @@ export function BarcodeScannerModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="barcode-scanner-title"
     >
       <div
-        style={originStyle}
-        className="motion-origin w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4 shadow-2xl"
+        style={{ ...originStyle, boxShadow: "var(--shadow-menu)" }}
+        className="motion-origin w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">

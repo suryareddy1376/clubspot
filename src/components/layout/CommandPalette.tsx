@@ -226,7 +226,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-[var(--backdrop-scrim)]"
       role="dialog"
       aria-modal="true"
       aria-label="Quick command palette"
@@ -234,6 +234,7 @@ export function CommandPalette({
       onKeyDown={handleKeyDown}
     >
       <div
+        style={{ boxShadow: "var(--shadow-menu)" }}
         className="av-enter w-full max-w-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -251,13 +252,13 @@ export function CommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to a screen or search registration number..."
             aria-label="Command palette search"
-            className="w-full bg-transparent text-[var(--text-primary)] body-6 placeholder:text-[var(--text-muted)] focus:outline-none"
+            className="w-full min-h-[44px] bg-transparent text-[var(--text-primary)] body-6 placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
           >
             <X size={16} weight="bold" aria-hidden="true" />
           </button>

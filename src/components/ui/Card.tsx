@@ -13,12 +13,12 @@ const PADDING_MAP = {
 } as const;
 
 const SURFACE_MAP = {
-  1: "bg-[var(--bg-surface)] border-[var(--border-subtle)]",
-  2: "bg-[var(--bg-surface-2)] border-[var(--border-subtle)]",
-  3: "bg-[var(--bg-elevated)] border-[var(--border-strong)]",
+  1: "bg-[var(--bg-elevated)] border-[var(--border-subtle)] shadow-[var(--shadow-card)]",
+  2: "bg-[var(--bg-surface)] border-[var(--border-subtle)] shadow-[var(--shadow-soft)]",
+  3: "bg-[var(--bg-elevated)] border-[var(--border-strong)] shadow-[var(--shadow-card)]",
 } as const;
 
-/** Stepped Linear surface card relying on hairline borders rather than drop shadows. */
+/** Calm 16px rounded card using warm hairline borders and subtle soft shadows. */
 export function Card({
   padding = "md",
   surface = 1,

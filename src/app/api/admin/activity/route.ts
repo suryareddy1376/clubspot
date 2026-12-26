@@ -214,7 +214,7 @@ export async function GET(request: Request) {
         ? memberNameMap.get(rawLabel || row.target_id || "")
         : undefined;
 
-    let resolvedLabel = "—";
+    let resolvedLabel = "-";
     if (eventName && roundName) {
       resolvedLabel = `${eventName} · ${roundName}`;
     } else if (eventName && sessionName) {

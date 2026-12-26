@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { getCurrentMemberContext } from "@/lib/auth/session";
 import { isBackendConfigured } from "@/lib/env";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
 import { getRoleHome } from "@/lib/auth/roles";
+import "@/components/home/home.css";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -34,12 +36,20 @@ export default async function LoginPage({
   return (
     <main
       id="main-content"
-      className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-canvas)]"
+      style={{ background: "var(--hero-glow)" }}
+      className="home-theme min-h-screen overflow-x-clip flex items-center justify-center p-4 sm:p-6 lg:p-10"
     >
-      <LoginForm
-        backendConfigured={isBackendConfigured()}
-        initialBanner={initialBanner}
-      />
+      <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-12">
+        <div className="lg:col-span-6 flex justify-center">
+          <LoginForm
+            backendConfigured={isBackendConfigured()}
+            initialBanner={initialBanner}
+          />
+        </div>
+        <div className="hidden lg:block lg:col-span-6">
+          <HolographicMemberPass />
+        </div>
+      </div>
     </main>
   );
 }

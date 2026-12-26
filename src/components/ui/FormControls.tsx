@@ -48,7 +48,7 @@ export function FieldWrapper({
 }
 
 const BASE_CONTROL_CLASSES =
-  "w-full min-h-[44px] px-3 py-2 rounded-lg border bg-[var(--bg-surface-2)] text-[var(--text-primary)] text-base lg:text-sm placeholder:text-[var(--text-muted)] club-transition disabled:bg-[var(--bg-subtle)] disabled:opacity-50";
+  "w-full min-h-[44px] px-3.5 py-2 rounded-xl border bg-[var(--bg-elevated)] text-[var(--text-primary)] text-base lg:text-sm placeholder:text-[var(--text-muted)] club-transition disabled:bg-[var(--bg-subtle)] disabled:opacity-55";
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {

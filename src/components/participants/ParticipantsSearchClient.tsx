@@ -375,7 +375,7 @@ export function ParticipantsSearchClient({
                       <Badge tone="neutral">{p.department}</Badge>
                     </td>
                     <td className="py-3.5 px-4 caption-3 text-[var(--text-secondary)] whitespace-nowrap">
-                      {formatYearOfStudy(p.year_of_study) || "—"}
+                      {formatYearOfStudy(p.year_of_study) || "-"}
                     </td>
                     <td className="py-3.5 px-4 font-mono caption-3 tabular-nums text-[var(--text-secondary)]">
                       {p.eventsAttended} / {p.eventsRegistered}

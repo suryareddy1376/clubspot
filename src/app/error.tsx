@@ -30,7 +30,7 @@ export default function GlobalError({
           </Button>
           <Link
             href="/events"
-            className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] club-transition"
+            className="inline-flex items-center justify-center px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] club-transition"
           >
             Back to Events
           </Link>

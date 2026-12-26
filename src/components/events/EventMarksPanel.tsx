@@ -906,7 +906,7 @@ export function EventMarksPanel({
             <Badge tone="neutral">{rounds.length} round(s)</Badge>
             <a
               href={`/api/reports/event/${eventId}/marks`}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] button-sm rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] motion-squash whitespace-nowrap"
             >
               <DownloadSimple size={15} weight="bold" aria-hidden="true" />
               <span>Export marks (.xlsx)</span>
@@ -987,7 +987,7 @@ export function EventMarksPanel({
                 <button
                   type="button"
                   onClick={() => setViewMode(r.id)}
-                  className="caption-3 whitespace-nowrap pr-1 min-h-[38px]"
+                  className="caption-3 whitespace-nowrap pr-1 min-h-[44px]"
                 >
                   {r.name} <span className="opacity-70">(/ {r.max_marks})</span>
                 </button>
@@ -1120,7 +1120,7 @@ export function EventMarksPanel({
               <DownloadSimple size={16} weight="bold" aria-hidden="true" />
               Download marks template
             </Button>
-            <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition shrink-0">
               <FileXls size={18} weight="bold" aria-hidden="true" />
               <span>{importing ? "Reviewing..." : "Review marks Excel"}</span>
               <input
@@ -1456,7 +1456,7 @@ export function EventMarksPanel({
                                   e.target.value
                                 )
                               }
-                              placeholder="—"
+                              placeholder="-"
                               className={[
                                 "font-mono tabular-nums min-w-[92px]",
                                 isDirty ? "border-[var(--accent-border)]" : "",
@@ -1479,7 +1479,7 @@ export function EventMarksPanel({
                           </div>
                         ) : (
                           <span className="caption-5 text-[var(--text-muted)]">
-                            —
+                            -
                           </span>
                         )}
                       </td>

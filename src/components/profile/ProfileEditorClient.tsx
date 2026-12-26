@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { StaticMemberPass } from "@/components/shared/StaticMemberPass";
 import { formatDisplayDate } from "@/lib/utils/format";
 
 export function ProfileEditorClient({
@@ -243,6 +244,20 @@ export function ProfileEditorClient({
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
+      {/* Small static member pass (CSS-only, no WebGPU or tilt) */}
+      <StaticMemberPass
+        name={fullName.trim() || member.email}
+        roleLabel={
+          member.role === "super_admin"
+            ? "Super Admin"
+            : member.role === "superior"
+              ? "Superior"
+              : "Member"
+        }
+        department={department}
+        email={member.email}
+      />
+
       {/* Read-only role & email + Photo upload */}
       <Card className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -283,7 +298,7 @@ export function ProfileEditorClient({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] button-md rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition">
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition">
               <Camera size={16} weight="bold" aria-hidden="true" />
               <span>{uploadingPhoto ? "Uploading..." : "Change photo"}</span>
               <input

@@ -200,7 +200,10 @@ export function AppShell({
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] lg:pl-60">
       {/* Unified Sticky Top Bar across Mobile, Tablet, and Laptop */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:bg-[var(--bg-surface)]/95 sm:backdrop-blur-md">
+      <header
+        style={{ backgroundColor: "var(--bg-header)" }}
+        className="sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
+      >
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -265,11 +268,11 @@ export function AppShell({
         <div
           aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
-          className="lg:hidden fixed inset-0 z-40 bg-[var(--backdrop-scrim)] backdrop-blur-xs overscroll-contain"
+          className="lg:hidden fixed inset-0 z-40 bg-[var(--backdrop-scrim)] overscroll-contain"
         />
       ) : null}
 
-      {/* Navigation Sidebar: slide-over drawer (< lg) & permanent 240px sidebar (lg+) */}
+      {/* Navigation Sidebar: solid opaque slide-over drawer (< lg) & permanent 240px sidebar (lg+) */}
       <aside
         id="clubspot-nav-drawer"
         aria-label="Navigation drawer"
@@ -278,18 +281,19 @@ export function AppShell({
         onPointerMove={handleDrawerPointerMove}
         onPointerUp={handleDrawerPointerEnd}
         onPointerCancel={handleDrawerPointerEnd}
-        style={
-          drawerDragX !== null && drawerOpen
+        style={{
+          backgroundColor: "var(--bg-elevated)",
+          ...(drawerDragX !== null && drawerOpen
             ? { transform: `translateX(${Math.round(drawerDragX)}px)` }
-            : undefined
-        }
+            : {}),
+        }}
         className={[
-          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 lg:w-60 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] touch-pan-y overscroll-contain pb-safe",
+          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 lg:w-60 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-pan-y overscroll-contain pb-safe",
           drawerDragX !== null
             ? "transition-none"
             : "transition-[transform,visibility] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]",
           drawerOpen
-            ? "translate-x-0 visible"
+            ? "translate-x-0 visible shadow-[var(--shadow-menu)]"
             : "-translate-x-full invisible pointer-events-none lg:translate-x-0 lg:visible lg:pointer-events-auto",
         ].join(" ")}
       >
@@ -383,7 +387,7 @@ export function AppShell({
             size="sm"
             loading={signingOut}
             onClick={handleSignOut}
-            className="w-full min-h-[40px]"
+            className="w-full min-h-[44px]"
           >
             <SignOut size={15} weight="bold" aria-hidden="true" />
             <span>Sign out</span>
@@ -391,18 +395,19 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main Content Area — fluid on laptop, safe-area padded on mobile */}
+      {/* Main Content Area: fluid on laptop, safe-area padded on mobile */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-6 lg:py-8 main-pb-nav"
+        className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 main-pb-nav"
       >
         {children}
       </main>
 
-      {/* Mobile bottom quick bar with safe-area padding (< lg only) */}
+      {/* Mobile bottom quick bar with solid opaque surface and safe-area padding (< lg only) */}
       <nav
         aria-label="Quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe"
+        style={{ backgroundColor: "var(--bg-elevated)" }}
+        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] pb-safe"
       >
         <div className="grid grid-cols-4 h-16">
           {navItems.slice(0, 4).map((item) => {

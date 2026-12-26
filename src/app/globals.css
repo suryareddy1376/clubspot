@@ -1,103 +1,148 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* AV Skill Foundation: Linear Near-Black Dark & Clean White Light Themes */
+/* ClubSpot Unified Design System: Obsidian + Orange Dark & Warm White + Orange Light */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #010102;
-  --bg-surface: #0D0E11;
-  --bg-surface-2: #14161A;
-  --bg-surface-3: #1B1E24;
-  --bg-subtle: #14161A;
-  --bg-elevated: #1B1E24;
+  --bg-canvas: #090a0d;
+  --bg-surface: #111318;
+  --bg-surface-2: #151821;
+  --bg-surface-3: #1b1f2a;
+  --bg-subtle: #1b1f2a;
+  --bg-elevated: #151821;
+  --bg-header: rgba(9, 10, 13, 0.9);
 
-  --text-primary: #F5F6F8;
-  --text-secondary: #A1A7B3;
-  --text-muted: #6E7482;
+  --text-primary: #f5f6f8;
+  --text-secondary: #b6bdc9;
+  --text-muted: #8b93a5;
 
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-highlight: rgba(255, 255, 255, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(251, 146, 60, 0.34);
+  --border-highlight: rgba(251, 146, 60, 0.58);
 
-  --accent-primary: #FF9900;
-  --accent-cta: #FF9900;
-  --accent-cta-ink: #090A0D;
-  --accent-fg: #090A0D;
-  --accent-primary-hover: #FFAD33;
-  --accent-text: #FFAD33;
-  --accent-surface: rgba(255, 153, 0, 0.12);
-  --accent-border: rgba(255, 153, 0, 0.32);
+  --accent-primary: #ea580c;
+  --accent-cta: #c2410c;
+  --accent-cta-ink: #ffffff;
+  --accent-fg: #ffffff;
+  --accent-primary-hover: #9a3412;
+  --accent-text: #fb923c;
+  --accent-surface: rgba(234, 88, 12, 0.14);
+  --accent-border: rgba(251, 146, 60, 0.42);
 
-  --info-text: #c7ceff;
-  --backdrop-scrim: rgba(1, 1, 2, 0.75);
+  /* Distinct semantic colors (kept visually separate from ClubSpot orange) */
+  --info-text: #93c5fd;
+  --info-bg: rgba(59, 130, 246, 0.14);
+  --info-border: rgba(96, 165, 250, 0.35);
 
   --success-text: #6ee7b7;
-  --success-cta: #059669;
-  --success-cta-hover: #047857;
-  --success-bg: rgba(16, 185, 129, 0.12);
-  --success-border: rgba(16, 185, 129, 0.3);
+  --success-cta: #047857;
+  --success-cta-hover: #065f46;
+  --success-bg: rgba(16, 185, 129, 0.13);
+  --success-border: rgba(52, 211, 153, 0.34);
 
-  --warning-text: #fcd34d;
-  --warning-bg: rgba(245, 158, 11, 0.12);
-  --warning-border: rgba(245, 158, 11, 0.3);
+  --warning-text: #fde047;
+  --warning-bg: rgba(234, 179, 8, 0.13);
+  --warning-border: rgba(250, 204, 21, 0.34);
 
   --danger-text: #fca5a5;
-  --danger-bg: rgba(239, 68, 68, 0.12);
-  --danger-border: rgba(239, 68, 68, 0.3);
+  --danger-bg: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.36);
+
+  --backdrop-scrim: rgba(0, 0, 0, 0.72);
+  --shadow-soft: 0 10px 26px -18px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 12px 30px -20px rgba(0, 0, 0, 0.72), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
+  --shadow-card-hover: 0 16px 34px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(251, 146, 60, 0.25);
+  --shadow-menu: 0 20px 44px -14px rgba(0, 0, 0, 0.82);
+  --shadow-cta: 0 3px 0 0 #7c2d12, 0 10px 22px -12px rgba(154, 52, 18, 0.55);
+
+  --hero-glow: radial-gradient(
+      62% 58% at 76% 42%,
+      rgba(234, 88, 12, 0.22) 0%,
+      rgba(17, 19, 24, 0.76) 52%,
+      rgba(9, 10, 13, 0) 82%
+    ),
+    #111318;
 
   --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
   --ease-club: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Shared transitions.dev motion tokens */
+  --tabs-dur: 250ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --press-dur: 80ms;
+  --press-release: 150ms;
+  --press-scale: 0.97;
+  --press-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg-canvas: #FFFFFF;
-  --bg-surface: #F7F8FA;
-  --bg-surface-2: #F1F3F6;
-  --bg-surface-3: #E9ECF2;
-  --bg-subtle: #E9ECF2;
-  --bg-elevated: #FFFFFF;
+  --bg-canvas: #ffffff;
+  --bg-surface: #fff7ed;
+  --bg-surface-2: #ffffff;
+  --bg-surface-3: #ffedd5;
+  --bg-subtle: #fff7ed;
+  --bg-elevated: #ffffff;
+  --bg-header: rgba(255, 255, 255, 0.92);
 
-  --text-primary: #111318;
-  --text-secondary: #4A505E;
-  --text-muted: #666D7E;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
 
-  --border-subtle: #E4E7EE;
-  --border-strong: #CFD4DF;
-  --border-highlight: #B6BDCC;
+  --border-subtle: #f1e3d7;
+  --border-strong: #fed7aa;
+  --border-highlight: #fdba74;
 
-  --accent-primary: #B85D00;
-  --accent-cta: #B85D00;
-  --accent-cta-ink: #FFFFFF;
-  --accent-fg: #FFFFFF;
-  --accent-primary-hover: #9E4F00;
-  --accent-text: #B85D00;
-  --accent-surface: rgba(224, 123, 0, 0.10);
-  --accent-border: rgba(184, 93, 0, 0.32);
+  --accent-primary: #ea580c;
+  --accent-cta: #c2410c;
+  --accent-cta-ink: #ffffff;
+  --accent-fg: #ffffff;
+  --accent-primary-hover: #9a3412;
+  --accent-text: #c2410c;
+  --accent-surface: #fff7ed;
+  --accent-border: #fdba74;
 
-  --info-text: #3730a3;
-  --backdrop-scrim: rgba(15, 23, 42, 0.42);
+  /* Distinct semantic colors (kept visually separate from ClubSpot orange) */
+  --info-text: #1d4ed8;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
 
   --success-text: #047857;
-  --success-cta: #059669;
-  --success-cta-hover: #047857;
-  --success-bg: rgba(5, 150, 105, 0.1);
-  --success-border: rgba(5, 150, 105, 0.28);
+  --success-cta: #047857;
+  --success-cta-hover: #065f46;
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
 
-  --warning-text: #b45309;
-  --warning-bg: rgba(217, 119, 6, 0.11);
-  --warning-border: rgba(217, 119, 6, 0.3);
+  --warning-text: #854d0e;
+  --warning-bg: #fefce8;
+  --warning-border: #fde047;
 
   --danger-text: #b91c1c;
-  --danger-bg: rgba(220, 38, 38, 0.1);
-  --danger-border: rgba(220, 38, 38, 0.26);
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+
+  --backdrop-scrim: rgba(17, 24, 39, 0.5);
+  --shadow-soft: 0 8px 22px -14px rgba(194, 65, 12, 0.16), 0 2px 6px -2px rgba(17, 24, 39, 0.04);
+  --shadow-card: 0 10px 26px -18px rgba(194, 65, 12, 0.18), 0 2px 6px -2px rgba(17, 24, 39, 0.04);
+  --shadow-card-hover: 0 16px 32px -18px rgba(194, 65, 12, 0.24), 0 4px 10px -4px rgba(17, 24, 39, 0.06);
+  --shadow-menu: 0 18px 40px -14px rgba(17, 24, 39, 0.22);
+  --shadow-cta: 0 3px 0 0 #7c2d12, 0 10px 20px -12px rgba(154, 52, 18, 0.45);
+
+  --hero-glow: radial-gradient(
+      62% 58% at 76% 42%,
+      rgba(251, 146, 60, 0.2) 0%,
+      rgba(255, 247, 237, 0.85) 52%,
+      rgba(255, 255, 255, 0) 82%
+    ),
+    #fff7ed;
 }
 
 @layer base {
@@ -129,6 +174,7 @@
   h4,
   h5,
   h6 {
+    font-family: var(--font-display);
     text-wrap: balance;
     font-style: normal;
   }

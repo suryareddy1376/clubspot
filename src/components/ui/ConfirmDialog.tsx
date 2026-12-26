@@ -47,15 +47,15 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-desc"
     >
       <div
-        style={originStyle}
-        className="motion-origin w-full max-w-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-2xl p-6 space-y-4 shadow-2xl"
+        style={{ ...originStyle, boxShadow: "var(--shadow-menu)" }}
+        className="motion-origin w-full max-w-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-2xl p-6 space-y-4"
       >
         <div className="space-y-1.5">
           <h2 id="confirm-dialog-title" className="heading-6 text-[var(--text-primary)]">

@@ -466,7 +466,7 @@ export function EventTeamsPanel({
                   <p className="caption-5 text-[var(--text-muted)]">
                     {s.reason}
                     {s.exceedsMax
-                      ? ` · Exceeds max size ${teamSizeMax} — move members manually first.`
+                      ? ` · Exceeds max size ${teamSizeMax}. Move members manually first.`
                       : ""}
                   </p>
                 </div>
@@ -578,14 +578,14 @@ export function EventTeamsPanel({
                           Avg / Member
                         </span>
                         <span className="body-4 text-[var(--accent-text)]">
-                          {team.gradedCount > 0 ? team.teamAvg.toFixed(1) : "—"}
+                          {team.gradedCount > 0 ? team.teamAvg.toFixed(1) : "-"}
                         </span>
                       </div>
                     </div>
                   ) : null}
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
@@ -662,14 +662,14 @@ export function EventTeamsPanel({
                                       key={r.id}
                                       className="py-2.5 px-3 font-mono caption-3 tabular-nums text-[var(--text-secondary)]"
                                     >
-                                      {rm ? `${rm.marks} / ${rm.max_marks}` : "—"}
+                                      {rm ? `${rm.marks} / ${rm.max_marks}` : "-"}
                                     </td>
                                   );
                                 })
                               : null}
                             {isSuperior ? (
                               <td className="py-2.5 px-3 font-mono caption-3 tabular-nums text-[var(--text-primary)]">
-                                {ind.scored ? `${ind.total} / ${ind.max}` : "—"}
+                                {ind.scored ? `${ind.total} / ${ind.max}` : "-"}
                               </td>
                             ) : null}
                             {isSuperior ? (
@@ -696,6 +696,77 @@ export function EventTeamsPanel({
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile stacked member rows (< md) */}
+                <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+                  {team.members.map((m) => {
+                    const ind = getIndividualScore(m);
+                    const perRound = roundMarksByReg.get(m.registration_id);
+                    return (
+                      <div key={m.registration_id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="body-5 text-[var(--text-primary)] truncate">
+                              {m.full_name}
+                            </p>
+                            <p className="font-mono caption-5 text-[var(--text-muted)]">
+                              {m.reg_no} · {m.department}
+                            </p>
+                          </div>
+                          <Badge
+                            tone={
+                              m.attended
+                                ? "success"
+                                : m.eligibleForMarks
+                                  ? "accent"
+                                  : "neutral"
+                            }
+                          >
+                            {m.attended
+                              ? "Present"
+                              : m.eligibleForMarks
+                                ? "Eligible"
+                                : "Absent"}
+                          </Badge>
+                        </div>
+
+                        {isSuperior && (rounds.length > 0 || ind.scored) ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+                            <div className="flex flex-wrap gap-2">
+                              {rounds.map((r) => {
+                                const rm = perRound?.get(r.id);
+                                return (
+                                  <span key={r.id}>
+                                    {r.name}: {rm ? `${rm.marks}/${rm.max_marks}` : "-"}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              Total: {ind.scored ? `${ind.total}/${ind.max}` : "-"}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {isSuperior ? (
+                          <div className="flex justify-end">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busyRegId === m.registration_id}
+                              aria-label={`Remove ${m.full_name} from ${team.teamName}`}
+                              onClick={() => void removeFromTeam(m)}
+                            >
+                              <UserMinus size={15} weight="bold" aria-hidden="true" />
+                              <span>Remove</span>
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </Card>
             );

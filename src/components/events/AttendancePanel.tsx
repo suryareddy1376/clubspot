@@ -883,7 +883,7 @@ export function AttendancePanel({
                           {row.department}
                         </td>
                         <td className="py-2.5 px-4 caption-2 text-[var(--text-secondary)] whitespace-nowrap">
-                          {row.year_of_study ? formatYearOfStudy(row.year_of_study) : "—"}
+                          {row.year_of_study ? formatYearOfStudy(row.year_of_study) : "-"}
                         </td>
                         <td className="py-2.5 px-4">
                           {row.attended ? (
@@ -1060,12 +1060,12 @@ export function AttendancePanel({
       {typeof document !== "undefined" && participantModal
         ? createPortal(
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
               role="dialog"
               aria-modal="true"
               aria-labelledby="participant-dialog-title"
             >
-              <Card surface={3} className="av-enter w-full max-w-xl space-y-5">
+              <Card surface={3} style={{ boxShadow: "var(--shadow-menu)" }} className="av-enter w-full max-w-xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2

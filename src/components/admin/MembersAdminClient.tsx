@@ -431,7 +431,7 @@ export function MembersAdminClient({
       {/* Add Member Modal */}
       {createOpen ? (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] p-4 sm:p-6 overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-member-title"
@@ -439,6 +439,7 @@ export function MembersAdminClient({
           <div className="flex min-h-full items-start justify-center sm:items-center">
             <Card
               surface={3}
+              style={{ boxShadow: "var(--shadow-menu)" }}
               className="av-enter my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto space-y-5"
             >
             <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-[var(--border-subtle)] bg-inherit px-4 pb-3 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
@@ -452,7 +453,7 @@ export function MembersAdminClient({
                 type="button"
                 aria-label="Close create member dialog"
                 onClick={() => setCreateOpen(false)}
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                className="w-11 h-11 inline-flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <X size={18} weight="bold" aria-hidden="true" />
               </button>
@@ -552,7 +553,7 @@ export function MembersAdminClient({
       {/* Reset Member Password Modal */}
       {passwordTarget ? (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] p-4 sm:p-6 overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-member-password-title"
@@ -560,6 +561,7 @@ export function MembersAdminClient({
           <div className="flex min-h-full items-start justify-center sm:items-center">
             <Card
               surface={3}
+              style={{ boxShadow: "var(--shadow-menu)" }}
               className="av-enter my-auto w-full max-w-md space-y-5"
             >
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">

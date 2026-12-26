@@ -8,7 +8,8 @@ export default function ResetPasswordPage() {
   return (
     <main
       id="main-content"
-      className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-canvas)]"
+      style={{ background: "var(--hero-glow)" }}
+      className="min-h-screen flex items-center justify-center p-4 sm:p-6"
     >
       <Suspense fallback={<div className="caption-2 text-[var(--text-muted)]">Loading...</div>}>
         <ResetPasswordForm backendConfigured={isBackendConfigured()} />

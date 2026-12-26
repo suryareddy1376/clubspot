@@ -954,7 +954,7 @@ export function TeamMarksPanel({
                               <span className="caption-3 font-mono tabular-nums text-[var(--text-primary)]">
                                 {hasMemberScore
                                   ? `${memberTotal} / ${liveMax}`
-                                  : `— / ${liveMax}`}
+                                  : `- / ${liveMax}`}
                               </span>
                             </div>
 

@@ -3,7 +3,7 @@ import * as React from "react";
 export type AlertTone = "info" | "success" | "warning" | "danger";
 
 const ALERT_STYLES: Record<AlertTone, string> = {
-  info: "bg-[var(--accent-surface)] text-[var(--info-text)] border-[var(--accent-border)]",
+  info: "bg-[var(--info-bg)] text-[var(--info-text)] border-[var(--info-border)]",
   success:
     "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]",
   warning:

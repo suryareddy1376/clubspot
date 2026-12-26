@@ -7,7 +7,8 @@ export default function ForgotPasswordPage() {
   return (
     <main
       id="main-content"
-      className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-canvas)]"
+      style={{ background: "var(--hero-glow)" }}
+      className="min-h-screen flex items-center justify-center p-4 sm:p-6"
     >
       <ForgotPasswordForm backendConfigured={isBackendConfigured()} />
     </main>

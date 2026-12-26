@@ -291,7 +291,7 @@ export function ParticipantDetailClient({
                             key={rb.roundId}
                             className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] caption-5 font-mono text-[var(--text-secondary)]"
                           >
-                            {rb.roundName}: {rb.marks ?? "—"} / {rb.maxMarks}
+                            {rb.roundName}: {rb.marks ?? "-"} / {rb.maxMarks}
                           </span>
                         ))}
                       </div>

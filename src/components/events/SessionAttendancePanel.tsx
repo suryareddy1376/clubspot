@@ -596,7 +596,7 @@ export function SessionAttendancePanel({
                       void handleOverallTeamBulkMark(teamName, absentIds)
                     }
                     className={[
-                      "scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full border caption-3 whitespace-nowrap motion-squash disabled:opacity-55 disabled:pointer-events-none",
+                      "scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full border caption-3 whitespace-nowrap motion-squash disabled:opacity-55 disabled:pointer-events-none",
                       allDone
                         ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
                         : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)]",

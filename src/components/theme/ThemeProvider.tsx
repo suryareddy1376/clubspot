@@ -56,7 +56,7 @@ export function applyThemeToDocument(pref: ThemePreference): ResolvedTheme {
     if (metaTheme) {
       metaTheme.setAttribute(
         "content",
-        resolved === "light" ? "#ffffff" : "#010102"
+        resolved === "light" ? "#ffffff" : "#090a0d"
       );
     }
   }

@@ -98,8 +98,10 @@ export function ThemeSwitcher({
       title={`Theme: ${current.label} (click to switch to ${next.label})`}
       aria-label={`Change theme (current: ${current.label}, next: ${next.label})`}
       className={[
-        "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition active:scale-[0.975]",
-        compact ? "px-2.5 py-1.5 min-h-[36px]" : "px-3 py-1.5 min-h-[38px]",
+        "inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] shadow-[var(--shadow-soft)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition active:scale-[0.975]",
+        compact
+          ? "px-2.5 py-1.5 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 sm:px-3.5"
+          : "px-3.5 py-1.5 min-h-[44px]",
         className,
       ]
         .filter(Boolean)

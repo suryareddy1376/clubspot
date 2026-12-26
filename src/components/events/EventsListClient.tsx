@@ -454,7 +454,7 @@ export function EventsListClient({
       {/* Create Event Modal (Superior only) */}
       {createOpen && isSuperiorOrAbove(role) ? (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] backdrop-blur-sm p-4 sm:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--backdrop-scrim)] p-4 sm:p-6 overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-event-title"
@@ -462,6 +462,7 @@ export function EventsListClient({
           <div className="flex min-h-full items-start justify-center sm:items-center">
             <Card
               surface={3}
+              style={{ boxShadow: "var(--shadow-menu)" }}
               className="av-enter my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto space-y-5"
             >
             <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-inherit px-4 pb-3 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">

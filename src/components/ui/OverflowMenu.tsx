@@ -68,8 +68,9 @@ export function OverflowMenu({
         <div
           role="menu"
           aria-label={label}
+          style={{ boxShadow: "var(--shadow-menu)" }}
           className={[
-            "av-enter absolute z-40 mt-2 w-56 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5 shadow-2xl",
+            "av-enter absolute z-40 mt-2 w-56 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5",
             align === "right" ? "right-0" : "left-0",
           ].join(" ")}
         >

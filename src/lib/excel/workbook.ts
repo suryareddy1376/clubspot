@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import type { ExcelRowError } from "@/lib/excel/column-mapping";
 import type { EventAnalyticsSummary, OverallDashboardSummary } from "@/lib/domain/analytics";
+import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import type {
   EventMarkRow,
   EventRecord,
@@ -362,27 +363,59 @@ export async function buildEventReportWorkbook(params: {
   return toNodeBuffer(raw);
 }
 
+function formatReportTimestamp(
+  date: Date = new Date(),
+  timeZone: string = DEFAULT_CLUB_TIMEZONE
+): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZoneName: "short",
+  }).format(date);
+}
+
 /** Generates a club-wide Overall Analytics Excel workbook for superiors. */
 export async function buildOverallClubReportWorkbook(
-  summary: OverallDashboardSummary
+  summary: OverallDashboardSummary,
+  options?: { generatedAt?: Date; timeZone?: string }
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
+  const generatedAt = formatReportTimestamp(
+    options?.generatedAt,
+    options?.timeZone
+  );
 
   const overviewSheet = workbook.addWorksheet("Club Overview");
   overviewSheet.columns = [
     { header: "Metric", key: "metric", width: 34 },
-    { header: "Value", key: "value", width: 22 },
+    { header: "Value", key: "value", width: 28 },
   ];
   styleHeaderRow(overviewSheet.getRow(1));
   overviewSheet.addRows([
+    { metric: "Report Generated At", value: sanitizeSpreadsheetCell(generatedAt) },
     { metric: "Total Unique Participants", value: summary.totalParticipants },
     { metric: "Total Events", value: summary.totalEvents },
     { metric: "Completed Events", value: summary.completedEvents },
     { metric: "Ongoing Events", value: summary.ongoingEvents },
     { metric: "Upcoming Events", value: summary.upcomingEvents },
-    { metric: "Repeat Participants (2+ Events)", value: summary.repeatParticipants },
-    { metric: "Repeat Participant Rate (%)", value: `${summary.repeatParticipantRate}%` },
     { metric: "Repeat Attended (2+ Events)", value: summary.repeatAttendedParticipants },
+    { metric: "Repeat Attended Rate (%)", value: `${summary.repeatAttendedRate}%` },
+    {
+      metric: "Enrolled in 2+ Events",
+      value: summary.repeatRegisteredParticipants ?? "N/A",
+    },
+    {
+      metric: "Enrolled in 2+ Rate (%)",
+      value:
+        summary.repeatRegisteredRate !== undefined
+          ? `${summary.repeatRegisteredRate}%`
+          : "N/A",
+    },
     { metric: "Total Registrations", value: summary.totalRegistrations },
     { metric: "Total Attended", value: summary.totalAttended },
     { metric: "Overall Attendance Rate (%)", value: `${summary.overallAttendanceRate}%` },

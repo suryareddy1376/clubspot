@@ -142,22 +142,27 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
       "Attendance and Marks",
     ]);
 
-    const overallBuf = await buildOverallClubReportWorkbook({
-      totalParticipants: 120,
-      totalEvents: 4,
-      completedEvents: 3,
-      ongoingEvents: 1,
-      upcomingEvents: 0,
-      repeatParticipants: 42,
-      repeatParticipantRate: 35,
-      repeatAttendedParticipants: 30,
-      repeatAttendedRate: 25,
-      totalRegistrations: 210,
-      totalAttended: 185,
-      overallAttendanceRate: 88.1,
-      eventTrend: [],
-      departmentSplit: [],
-    });
+    const overallBuf = await buildOverallClubReportWorkbook(
+      {
+        totalParticipants: 120,
+        totalEvents: 4,
+        completedEvents: 3,
+        ongoingEvents: 1,
+        upcomingEvents: 0,
+        repeatParticipants: 30,
+        repeatParticipantRate: 25,
+        repeatAttendedParticipants: 30,
+        repeatAttendedRate: 25,
+        repeatRegisteredParticipants: 42,
+        repeatRegisteredRate: 35,
+        totalRegistrations: 210,
+        totalAttended: 185,
+        overallAttendanceRate: 88.1,
+        eventTrend: [],
+        departmentSplit: [],
+      },
+      { generatedAt: new Date("2026-12-26T13:15:00Z"), timeZone: "Asia/Kolkata" }
+    );
     expect(overallBuf.byteLength).toBeGreaterThan(0);
 
     const loadedOverallWb = new ExcelJS.Workbook();
@@ -165,10 +170,18 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
       (await import("node:stream")).Readable.from(overallBuf)
     );
     const overviewSheet = loadedOverallWb.getWorksheet("Club Overview");
-    expect(overviewSheet?.getCell("A9").value).toBe(
-      "Repeat Attended (2+ Events)"
-    );
-    expect(overviewSheet?.getCell("B9").value).toBe(30);
+    const metricEntries = new Map<string, unknown>();
+    overviewSheet?.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      if (rowNumber === 1) return;
+      metricEntries.set(String(row.getCell(1).value ?? ""), row.getCell(2).value);
+    });
+    expect(metricEntries.get("Report Generated At")).toContain("26 Dec 2026");
+    expect(metricEntries.has("Repeat Participants (2+ Events)")).toBe(false);
+    expect(metricEntries.has("Repeat Participant Rate (%)")).toBe(false);
+    expect(metricEntries.get("Repeat Attended (2+ Events)")).toBe(30);
+    expect(metricEntries.get("Repeat Attended Rate (%)")).toBe("25%");
+    expect(metricEntries.get("Enrolled in 2+ Events")).toBe(42);
+    expect(metricEntries.get("Enrolled in 2+ Rate (%)")).toBe("35%");
   });
 
   it("includes Team and per-round columns in team event reports", async () => {

@@ -2,7 +2,9 @@ import type { BackendDataClient } from "@/lib/aws/server";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
+  computeOverallClubReport,
   computeOverallDashboard,
+  type OverallClubReportData,
   type OverallDashboardSummary,
 } from "@/lib/domain/analytics";
 import {
@@ -13,6 +15,7 @@ import type {
   AttendanceLogRecord,
   ConfidentialFileRecord,
   EventMarkRow,
+  EventMode,
   EventRecord,
   EventRosterRow,
   EventRoundRecord,
@@ -591,6 +594,85 @@ export async function getOverallDashboardSummary(
       event_id: string;
       attended: boolean;
     }[],
+  });
+}
+
+/** Fetches the enriched dataset for the downloadable overall club Excel report. */
+export async function getOverallClubReportData(
+  supabase: BackendDataClient
+): Promise<OverallClubReportData> {
+  const [
+    participantsRes,
+    eventsRes,
+    registrationsRes,
+    sessionsRes,
+    roundsRes,
+    eventMarksRes,
+    roundMarksRes,
+  ] = await Promise.all([
+    supabase
+      .from("participants")
+      .select("id, reg_no, full_name, department, year_of_study, email, phone"),
+    supabase
+      .from("events")
+      .select("id, name, event_date, venue, status, event_mode, default_max_marks")
+      .is("archived_at", null),
+    supabase
+      .from("registrations")
+      .select("id, participant_id, event_id, attended, team_name"),
+    supabase.from("event_sessions").select("id, event_id"),
+    supabase
+      .from("event_rounds")
+      .select("*")
+      .order("round_order", { ascending: true }),
+    supabase
+      .from("event_marks")
+      .select("registration_id, marks, max_marks"),
+    supabase.from("round_marks").select("*"),
+  ]);
+
+  if (participantsRes.error) throw new Error(participantsRes.error.message);
+  if (eventsRes.error) throw new Error(eventsRes.error.message);
+  if (registrationsRes.error) throw new Error(registrationsRes.error.message);
+  if (sessionsRes.error) throw new Error(sessionsRes.error.message);
+  if (roundsRes.error) throw new Error(roundsRes.error.message);
+  if (eventMarksRes.error) throw new Error(eventMarksRes.error.message);
+  if (roundMarksRes.error) throw new Error(roundMarksRes.error.message);
+
+  return computeOverallClubReport({
+    participants: (participantsRes.data ?? []) as {
+      id: string;
+      reg_no: string;
+      full_name: string;
+      department: string;
+      year_of_study: string;
+      email: string;
+      phone: string;
+    }[],
+    events: (eventsRes.data ?? []) as {
+      id: string;
+      name: string;
+      event_date: string;
+      venue: string;
+      status: EventStatus;
+      event_mode?: EventMode | null;
+      default_max_marks: number;
+    }[],
+    registrations: (registrationsRes.data ?? []) as {
+      id: string;
+      participant_id: string;
+      event_id: string;
+      attended: boolean;
+      team_name?: string | null;
+    }[],
+    sessions: (sessionsRes.data ?? []) as { id: string; event_id: string }[],
+    rounds: (roundsRes.data ?? []) as EventRoundRecord[],
+    eventMarks: (eventMarksRes.data ?? []) as {
+      registration_id: string;
+      marks: number;
+      max_marks: number;
+    }[],
+    roundMarks: (roundMarksRes.data ?? []) as RoundMarkRecord[],
   });
 }
 

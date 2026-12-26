@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeEventAnalytics, computeOverallDashboard } from "./analytics";
+import {
+  computeEventAnalytics,
+  computeOverallClubReport,
+  computeOverallDashboard,
+} from "./analytics";
 
 describe("dashboard analytics", () => {
   it("computes event attendance rate, department split, and marks summary", () => {
@@ -108,5 +112,196 @@ describe("dashboard analytics", () => {
     expect(overall.repeatAttendedParticipants).toBe(0);
     expect(overall.repeatAttendedRate).toBe(0);
     expect(overall.repeatRegisteredParticipants).toBe(1);
+  });
+
+  it("computes enriched overall club report with multi-round marks, unique department counts, teams, and sessions", () => {
+    const report = computeOverallClubReport({
+      participants: [
+        {
+          id: "p1",
+          reg_no: "REG001",
+          full_name: "Aarav Kumar",
+          department: "CSE",
+          year_of_study: "3rd Year",
+          email: "aarav@klu.ac.in",
+          phone: "9876543210",
+        },
+        {
+          id: "p2",
+          reg_no: "REG002",
+          full_name: "Divya Nair",
+          department: "Computer Science and Engineering",
+          year_of_study: "2nd Year",
+          email: "divya@klu.ac.in",
+          phone: "9876543211",
+        },
+        {
+          id: "p3",
+          reg_no: "REG003",
+          full_name: "Karthik R",
+          department: "ECE",
+          year_of_study: "2nd Year",
+          email: "",
+          phone: "",
+        },
+      ],
+      events: [
+        {
+          id: "e1",
+          name: "Hackathon 2027",
+          event_date: "2027-01-10",
+          venue: "Main Hall",
+          status: "completed",
+          event_mode: "team",
+          default_max_marks: 100,
+        },
+        {
+          id: "e2",
+          name: "Cloud Lab",
+          event_date: "2027-01-20",
+          venue: "Lab 2",
+          status: "completed",
+          event_mode: "individual",
+          default_max_marks: 50,
+        },
+      ],
+      registrations: [
+        { id: "r1", participant_id: "p1", event_id: "e1", attended: true, team_name: "Team Alpha" },
+        { id: "r2", participant_id: "p2", event_id: "e1", attended: true, team_name: "team alpha" },
+        { id: "r3", participant_id: "p3", event_id: "e1", attended: false, team_name: "Team Beta" },
+        { id: "r4", participant_id: "p1", event_id: "e2", attended: true, team_name: "" },
+        // Archived event registration should be ignored
+        { id: "r5", participant_id: "p1", event_id: "archived", attended: true, team_name: "" },
+      ],
+      sessions: [
+        { id: "s1", event_id: "e1" },
+        { id: "s2", event_id: "e1" },
+        { id: "s3", event_id: "archived" },
+      ],
+      rounds: [
+        {
+          id: "rnd1",
+          event_id: "e1",
+          name: "Round 1",
+          round_order: 1,
+          max_marks: 100,
+          created_by: null,
+          created_at: "",
+        },
+        {
+          id: "rnd2",
+          event_id: "e1",
+          name: "Round 2",
+          round_order: 2,
+          max_marks: 100,
+          created_by: null,
+          created_at: "",
+        },
+      ],
+      eventMarks: [{ registration_id: "r4", marks: 45, max_marks: 50 }],
+      roundMarks: [
+        {
+          id: "rm1",
+          round_id: "rnd1",
+          event_id: "e1",
+          registration_id: "r1",
+          marks: 80,
+          max_marks: 100,
+          remarks: "",
+          entered_by: null,
+          created_at: "",
+          updated_at: "",
+        },
+        {
+          id: "rm2",
+          round_id: "rnd2",
+          event_id: "e1",
+          registration_id: "r1",
+          marks: 90,
+          max_marks: 100,
+          remarks: "",
+          entered_by: null,
+          created_at: "",
+          updated_at: "",
+        },
+        {
+          id: "rm3",
+          round_id: "rnd1",
+          event_id: "e1",
+          registration_id: "r2",
+          marks: 70,
+          max_marks: 100,
+          remarks: "",
+          entered_by: null,
+          created_at: "",
+          updated_at: "",
+        },
+      ],
+    });
+
+    // Multi-round event totals: p1 = 170/200, p2 = 70/200
+    expect(report.events[0]).toMatchObject({
+      eventId: "e1",
+      venue: "Main Hall",
+      eventMode: "team",
+      sessionCount: 2,
+      teamCount: 2,
+      registeredCount: 3,
+      attendedCount: 2,
+      gradedCount: 2,
+      averageMarks: 120,
+      highestMarks: 170,
+      maxMarks: 200,
+    });
+    // Legacy base marks fallback for event without rounds
+    expect(report.events[1]).toMatchObject({
+      eventId: "e2",
+      eventMode: "individual",
+      sessionCount: 0,
+      teamCount: 0,
+      gradedCount: 1,
+      averageMarks: 45,
+      highestMarks: 45,
+      maxMarks: 50,
+    });
+
+    // CSE + Computer Science and Engineering merged cleanly
+    expect(report.departments).toEqual([
+      {
+        department: "Computer Science and Engineering",
+        uniqueParticipants: 2,
+        registered: 3,
+        attended: 3,
+        attendanceRate: 100,
+      },
+      {
+        department: "Electronics and Communication Engineering",
+        uniqueParticipants: 1,
+        registered: 1,
+        attended: 0,
+        attendanceRate: 0,
+      },
+    ]);
+
+    // p1 sorted first (2 attended, 215/250 = 86%)
+    expect(report.participants[0]).toMatchObject({
+      regNo: "REG001",
+      eventsRegistered: 2,
+      eventsAttended: 2,
+      attendanceRate: 100,
+      eventsGraded: 2,
+      totalMarks: 215,
+      totalMaxMarks: 250,
+      averagePercent: 86,
+    });
+    expect(report.participants[2]).toMatchObject({
+      regNo: "REG003",
+      eventsRegistered: 1,
+      eventsAttended: 0,
+      eventsGraded: 0,
+      totalMarks: null,
+      totalMaxMarks: null,
+      averagePercent: null,
+    });
   });
 });

@@ -184,6 +184,115 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     expect(metricEntries.get("Enrolled in 2+ Rate (%)")).toBe("35%");
   });
 
+  it("builds enriched overall club report with Event Trend metrics, Unique Students, and Participants Summary", async () => {
+    const buffer = await buildOverallClubReportWorkbook(
+      {
+        totalParticipants: 2,
+        totalEvents: 1,
+        completedEvents: 1,
+        ongoingEvents: 0,
+        upcomingEvents: 0,
+        repeatParticipants: 0,
+        repeatParticipantRate: 0,
+        repeatAttendedParticipants: 0,
+        repeatAttendedRate: 0,
+        repeatRegisteredParticipants: 0,
+        repeatRegisteredRate: 0,
+        totalRegistrations: 2,
+        totalAttended: 1,
+        overallAttendanceRate: 50,
+        eventTrend: [],
+        departmentSplit: [],
+      },
+      {
+        generatedAt: new Date("2026-12-26T15:00:00Z"),
+        timeZone: "Asia/Kolkata",
+        details: {
+          events: [
+            {
+              eventId: "e1",
+              eventName: "Buildathon 2027",
+              eventDate: "2027-01-10",
+              venue: "Main Auditorium",
+              status: "completed",
+              eventMode: "team",
+              sessionCount: 2,
+              teamCount: 1,
+              registeredCount: 2,
+              attendedCount: 1,
+              attendanceRate: 50,
+              gradedCount: 2,
+              averageMarks: 150,
+              highestMarks: 170,
+              maxMarks: 200,
+            },
+          ],
+          departments: [
+            {
+              department: "Computer Science and Engineering",
+              uniqueParticipants: 2,
+              registered: 2,
+              attended: 1,
+              attendanceRate: 50,
+            },
+          ],
+          participants: [
+            {
+              participantId: "p1",
+              regNo: "REG001",
+              fullName: "=SUM(A1:A2)",
+              department: "Computer Science and Engineering",
+              yearOfStudy: "3rd Year",
+              email: "student@klu.ac.in",
+              phone: "9876543210",
+              eventsRegistered: 1,
+              eventsAttended: 1,
+              attendanceRate: 100,
+              eventsGraded: 1,
+              totalMarks: 170,
+              totalMaxMarks: 200,
+              averagePercent: 85,
+            },
+          ],
+        },
+      }
+    );
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.read((await import("node:stream")).Readable.from(buffer));
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Club Overview",
+      "Event Attendance Trend",
+      "Department Breakdown",
+      "Participants Summary",
+    ]);
+
+    const trendSheet = wb.getWorksheet("Event Attendance Trend");
+    const trendHeaders = trendSheet?.getRow(1).values as unknown[];
+    expect(trendHeaders).toContain("Venue");
+    expect(trendHeaders).toContain("Format");
+    expect(trendHeaders).toContain("Sessions");
+    expect(trendHeaders).toContain("Teams");
+    expect(trendHeaders).toContain("Avg Marks");
+    expect(trendHeaders).toContain("Highest Marks");
+    expect(trendHeaders).toContain("Max Marks");
+    expect(trendSheet?.getRow(2).values).toContain("Main Auditorium");
+    expect(trendSheet?.getRow(2).values).toContain("Team");
+    expect(trendSheet?.getRow(2).values).toContain(170);
+
+    const deptSheet = wb.getWorksheet("Department Breakdown");
+    expect(deptSheet?.getRow(1).values).toContain("Unique Students");
+    expect(deptSheet?.getRow(2).getCell(2).value).toBe(2);
+
+    const participantsSheet = wb.getWorksheet("Participants Summary");
+    expect(participantsSheet?.getRow(1).values).toContain("Reg No");
+    expect(participantsSheet?.getRow(1).values).toContain("Avg Score (%)");
+    // Formula injection neutralized
+    expect(participantsSheet?.getRow(2).getCell(2).value).toBe("'=SUM(A1:A2)");
+    expect(participantsSheet?.getRow(2).getCell(11).value).toBe(170);
+    expect(participantsSheet?.getRow(2).getCell(13).value).toBe(85);
+  });
+
   it("includes Team and per-round columns in team event reports", async () => {
     const teamEventBuf = await buildEventReportWorkbook({
       event: {

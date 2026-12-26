@@ -1,7 +1,11 @@
 import { Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import type { ExcelRowError } from "@/lib/excel/column-mapping";
-import type { EventAnalyticsSummary, OverallDashboardSummary } from "@/lib/domain/analytics";
+import type {
+  EventAnalyticsSummary,
+  OverallClubReportData,
+  OverallDashboardSummary,
+} from "@/lib/domain/analytics";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import type {
   EventMarkRow,
@@ -379,16 +383,35 @@ function formatReportTimestamp(
   }).format(date);
 }
 
+function applySheetPolish(
+  sheet: ExcelJS.Worksheet,
+  columnCount: number,
+  enableFilter: boolean = true
+): void {
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  if (enableFilter && columnCount > 0) {
+    sheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: Math.max(sheet.rowCount, 1), column: columnCount },
+    };
+  }
+}
+
 /** Generates a club-wide Overall Analytics Excel workbook for superiors. */
 export async function buildOverallClubReportWorkbook(
   summary: OverallDashboardSummary,
-  options?: { generatedAt?: Date; timeZone?: string }
+  options?: {
+    generatedAt?: Date;
+    timeZone?: string;
+    details?: Omit<OverallClubReportData, "summary">;
+  }
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const generatedAt = formatReportTimestamp(
     options?.generatedAt,
     options?.timeZone
   );
+  const details = options?.details;
 
   const overviewSheet = workbook.addWorksheet("Club Overview");
   overviewSheet.columns = [
@@ -420,37 +443,135 @@ export async function buildOverallClubReportWorkbook(
     { metric: "Total Attended", value: summary.totalAttended },
     { metric: "Overall Attendance Rate (%)", value: `${summary.overallAttendanceRate}%` },
   ]);
+  applySheetPolish(overviewSheet, 2, false);
 
   const trendSheet = workbook.addWorksheet("Event Attendance Trend");
-  trendSheet.columns = [
-    { header: "Event Name", key: "eventName", width: 30 },
-    { header: "Date", key: "eventDate", width: 14 },
-    { header: "Status", key: "status", width: 14 },
-    { header: "Registered", key: "registeredCount", width: 14 },
-    { header: "Attended", key: "attendedCount", width: 14 },
-    { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
-  ];
-  styleHeaderRow(trendSheet.getRow(1));
-  for (const item of summary.eventTrend) {
-    trendSheet.addRow({
-      ...item,
-      eventName: sanitizeSpreadsheetCell(item.eventName),
-    });
+  if (details) {
+    trendSheet.columns = [
+      { header: "Event Name", key: "eventName", width: 30 },
+      { header: "Date", key: "eventDate", width: 14 },
+      { header: "Venue", key: "venue", width: 24 },
+      { header: "Status", key: "status", width: 14 },
+      { header: "Format", key: "format", width: 14 },
+      { header: "Sessions", key: "sessionCount", width: 12 },
+      { header: "Teams", key: "teamCount", width: 10 },
+      { header: "Registered", key: "registeredCount", width: 14 },
+      { header: "Attended", key: "attendedCount", width: 14 },
+      { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+      { header: "Graded", key: "gradedCount", width: 12 },
+      { header: "Avg Marks", key: "averageMarks", width: 14 },
+      { header: "Highest Marks", key: "highestMarks", width: 14 },
+      { header: "Max Marks", key: "maxMarks", width: 12 },
+    ];
+    styleHeaderRow(trendSheet.getRow(1));
+    for (const item of details.events) {
+      trendSheet.addRow({
+        eventName: sanitizeSpreadsheetCell(item.eventName),
+        eventDate: sanitizeSpreadsheetCell(item.eventDate),
+        venue: sanitizeSpreadsheetCell(item.venue),
+        status: sanitizeSpreadsheetCell(item.status),
+        format: item.eventMode === "team" ? "Team" : "Individual",
+        sessionCount: item.sessionCount,
+        teamCount: item.eventMode === "team" ? item.teamCount : "",
+        registeredCount: item.registeredCount,
+        attendedCount: item.attendedCount,
+        attendanceRate: item.attendanceRate,
+        gradedCount: item.gradedCount,
+        averageMarks: item.averageMarks ?? "",
+        highestMarks: item.highestMarks ?? "",
+        maxMarks: item.maxMarks,
+      });
+    }
+    applySheetPolish(trendSheet, 14);
+  } else {
+    trendSheet.columns = [
+      { header: "Event Name", key: "eventName", width: 30 },
+      { header: "Date", key: "eventDate", width: 14 },
+      { header: "Status", key: "status", width: 14 },
+      { header: "Registered", key: "registeredCount", width: 14 },
+      { header: "Attended", key: "attendedCount", width: 14 },
+      { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+    ];
+    styleHeaderRow(trendSheet.getRow(1));
+    for (const item of summary.eventTrend) {
+      trendSheet.addRow({
+        ...item,
+        eventName: sanitizeSpreadsheetCell(item.eventName),
+      });
+    }
+    applySheetPolish(trendSheet, 6);
   }
 
   const deptSheet = workbook.addWorksheet("Department Breakdown");
-  deptSheet.columns = [
-    { header: "Department", key: "department", width: 24 },
-    { header: "Registrations", key: "registered", width: 16 },
-    { header: "Attended", key: "attended", width: 14 },
-    { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
-  ];
-  styleHeaderRow(deptSheet.getRow(1));
-  for (const dept of summary.departmentSplit) {
-    deptSheet.addRow({
-      ...dept,
-      department: sanitizeSpreadsheetCell(dept.department),
-    });
+  if (details) {
+    deptSheet.columns = [
+      { header: "Department", key: "department", width: 34 },
+      { header: "Unique Students", key: "uniqueParticipants", width: 18 },
+      { header: "Registrations", key: "registered", width: 16 },
+      { header: "Attended", key: "attended", width: 14 },
+      { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+    ];
+    styleHeaderRow(deptSheet.getRow(1));
+    for (const dept of details.departments) {
+      deptSheet.addRow({
+        ...dept,
+        department: sanitizeSpreadsheetCell(dept.department),
+      });
+    }
+    applySheetPolish(deptSheet, 5);
+  } else {
+    deptSheet.columns = [
+      { header: "Department", key: "department", width: 24 },
+      { header: "Registrations", key: "registered", width: 16 },
+      { header: "Attended", key: "attended", width: 14 },
+      { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+    ];
+    styleHeaderRow(deptSheet.getRow(1));
+    for (const dept of summary.departmentSplit) {
+      deptSheet.addRow({
+        ...dept,
+        department: sanitizeSpreadsheetCell(dept.department),
+      });
+    }
+    applySheetPolish(deptSheet, 4);
+  }
+
+  if (details) {
+    const participantsSheet = workbook.addWorksheet("Participants Summary");
+    participantsSheet.columns = [
+      { header: "Reg No", key: "regNo", width: 18 },
+      { header: "Name", key: "fullName", width: 28 },
+      { header: "Department", key: "department", width: 32 },
+      { header: "Year", key: "yearOfStudy", width: 14 },
+      { header: "Email", key: "email", width: 28 },
+      { header: "Phone", key: "phone", width: 16 },
+      { header: "Events Enrolled", key: "eventsRegistered", width: 16 },
+      { header: "Events Attended", key: "eventsAttended", width: 16 },
+      { header: "Attendance Rate (%)", key: "attendanceRate", width: 20 },
+      { header: "Events Graded", key: "eventsGraded", width: 14 },
+      { header: "Total Marks", key: "totalMarks", width: 14 },
+      { header: "Total Max", key: "totalMaxMarks", width: 14 },
+      { header: "Avg Score (%)", key: "averagePercent", width: 14 },
+    ];
+    styleHeaderRow(participantsSheet.getRow(1));
+    for (const p of details.participants) {
+      participantsSheet.addRow({
+        regNo: sanitizeSpreadsheetCell(p.regNo),
+        fullName: sanitizeSpreadsheetCell(p.fullName),
+        department: sanitizeSpreadsheetCell(p.department),
+        yearOfStudy: sanitizeSpreadsheetCell(p.yearOfStudy),
+        email: sanitizeSpreadsheetCell(p.email),
+        phone: sanitizeSpreadsheetCell(p.phone),
+        eventsRegistered: p.eventsRegistered,
+        eventsAttended: p.eventsAttended,
+        attendanceRate: p.attendanceRate,
+        eventsGraded: p.eventsGraded,
+        totalMarks: p.totalMarks ?? "",
+        totalMaxMarks: p.totalMaxMarks ?? "",
+        averagePercent: p.averagePercent ?? "",
+      });
+    }
+    applySheetPolish(participantsSheet, 13);
   }
 
   const raw = await workbook.xlsx.writeBuffer();

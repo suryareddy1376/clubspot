@@ -204,7 +204,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
             <select
               value={role}
               onChange={(event) => updateFilter(setRole, event.target.value)}
-              className="min-h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 body-6 text-[var(--text-primary)]"
+              className="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3 text-base lg:text-sm text-[var(--text-primary)]"
             >
               <option value="all">All roles</option>
               <option value="superior">Superior</option>

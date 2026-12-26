@@ -653,7 +653,7 @@ export function MainLandingClient({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-surface)] px-4 text-sm font-medium text-[var(--accent-text)] hover:brightness-110 transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <ShieldCheck size={16} weight="bold" aria-hidden="true" />
-                <span>I&apos;m a Superior (Full 6-Step Guide)</span>
+                <span>Superior Guide (6 steps)</span>
                 <ArrowRight size={14} weight="bold" aria-hidden="true" />
               </button>
               <button
@@ -662,9 +662,7 @@ export function MainLandingClient({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-3)] transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <UserCircle size={16} weight="bold" aria-hidden="true" />
-                <span>
-                  I&apos;m a Member Volunteer (Check-In &amp; Directory Guide)
-                </span>
+                <span>Member Volunteer Guide</span>
                 <ArrowRight size={14} weight="bold" aria-hidden="true" />
               </button>
             </div>
@@ -720,7 +718,7 @@ export function MainLandingClient({
         {/* STEP-BY-STEP WALKTHROUGH */}
         <section
           id="walkthrough"
-          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
         >
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
             <div className="space-y-2">
@@ -952,7 +950,7 @@ export function MainLandingClient({
         {/* ACCESS MODEL */}
         <section
           id="roles"
-          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
         >
           <div className="space-y-2">
             <h2 className="heading-3 text-[var(--text-primary)]">
@@ -1073,7 +1071,7 @@ export function MainLandingClient({
         {/* WORKSPACE PREVIEW */}
         <section
           id="preview"
-          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
         >
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-2">
@@ -1187,7 +1185,7 @@ export function MainLandingClient({
         {/* EVENT-DAY RULES & FAQ */}
         <section
           id="faq"
-          className="cv-auto py-16 border-t border-[var(--border-subtle)] space-y-8"
+          className="cv-auto py-11 sm:py-16 border-t border-[var(--border-subtle)] space-y-6 sm:space-y-8"
         >
           <div className="space-y-2">
             <h2 className="heading-3 text-[var(--text-primary)]">

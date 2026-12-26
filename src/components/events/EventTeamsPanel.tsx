@@ -20,9 +20,11 @@ import type {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CompactStatStrip } from "@/components/ui/CompactStatStrip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { OverflowMenu } from "@/components/ui/OverflowMenu";
 
 type TeamSortMode =
   | "total_desc"
@@ -373,75 +375,54 @@ export function EventTeamsPanel({
   ).length;
 
   return (
-    <div className="space-y-6">
-      {/* Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card padding="sm" className="space-y-0.5">
-          <p className="caption-5 text-[var(--text-muted)]">Teams formed</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--text-primary)]">
-            {teams.length}
-          </p>
-        </Card>
-        <Card padding="sm" className="space-y-0.5">
-          <p className="caption-5 text-[var(--text-muted)]">Allowed size</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--text-primary)]">
-            {teamSizeMin}–{teamSizeMax}
-          </p>
-        </Card>
-        <Card padding="sm" className="space-y-0.5">
-          <p className="caption-5 text-[var(--text-muted)]">Valid teams</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--success-text)]">
-            {validTeamCount}
-          </p>
-        </Card>
-        <Card padding="sm" className="space-y-0.5">
-          <p className="caption-5 text-[var(--text-muted)]">Unassigned</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--text-primary)]">
-            {unassigned.length}
-          </p>
-        </Card>
+    <div className="space-y-4">
+      {/* Compact Summary Strip + Overflow Export Menu */}
+      <div className="flex items-center gap-2">
+        <CompactStatStrip
+          ariaLabel="Team summary"
+          className="flex-1"
+          items={[
+            { label: "Teams", value: teams.length },
+            { label: "Size", value: `${teamSizeMin}–${teamSizeMax}` },
+            { label: "Valid", value: validTeamCount, tone: "success" },
+            { label: "Unassigned", value: unassigned.length },
+          ]}
+        />
+        {isSuperior ? (
+          <OverflowMenu
+            label="Export follow-up sheets"
+            items={[
+              {
+                id: "unassigned-xlsx",
+                label: "Unassigned (.xlsx)",
+                icon: <DownloadSimple size={16} weight="bold" aria-hidden="true" />,
+                href: `/api/reports/event/${eventId}/followup?scope=unassigned&format=xlsx`,
+              },
+              {
+                id: "unassigned-csv",
+                label: "Unassigned (.csv)",
+                icon: <DownloadSimple size={16} weight="bold" aria-hidden="true" />,
+                href: `/api/reports/event/${eventId}/followup?scope=unassigned&format=csv`,
+              },
+              {
+                id: "absent-xlsx",
+                label: "Absent (.xlsx)",
+                icon: <DownloadSimple size={16} weight="bold" aria-hidden="true" />,
+                href: `/api/reports/event/${eventId}/followup?scope=absent&format=xlsx`,
+              },
+              {
+                id: "absent-csv",
+                label: "Absent (.csv)",
+                icon: <DownloadSimple size={16} weight="bold" aria-hidden="true" />,
+                href: `/api/reports/event/${eventId}/followup?scope=absent&format=csv`,
+              },
+            ]}
+          />
+        ) : null}
       </div>
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
-      ) : null}
-
-      {isSuperior ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5">
-          <span className="caption-3 text-[var(--text-secondary)]">
-            Follow-up &amp; OD clearance exports
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`/api/reports/event/${eventId}/followup?scope=unassigned&format=xlsx`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
-            >
-              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
-              <span>Unassigned (.xlsx)</span>
-            </a>
-            <a
-              href={`/api/reports/event/${eventId}/followup?scope=unassigned&format=csv`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
-            >
-              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
-              <span>Unassigned (.csv)</span>
-            </a>
-            <a
-              href={`/api/reports/event/${eventId}/followup?scope=absent&format=xlsx`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
-            >
-              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
-              <span>Absent (.xlsx)</span>
-            </a>
-            <a
-              href={`/api/reports/event/${eventId}/followup?scope=absent&format=csv`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] button-sm rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] motion-squash"
-            >
-              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
-              <span>Absent (.csv)</span>
-            </a>
-          </div>
-        </div>
       ) : null}
 
       {isSuperior && duplicateSuggestions.length > 0 ? (

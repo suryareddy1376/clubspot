@@ -113,7 +113,17 @@ export function AppShell({
   const router = useRouter();
   // Drawer starts closed across both mobile and laptop viewports for focused content space
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [isDesktop, setIsDesktop] = React.useState(false);
   const [drawerDragX, setDrawerDragX] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const dragStartRef = React.useRef<{ x: number; time: number } | null>(null);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
@@ -188,11 +198,11 @@ export function AppShell({
   const displayName = member.full_name.trim() || member.email;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] lg:pl-60">
       {/* Unified Sticky Top Bar across Mobile, Tablet, and Laptop */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:bg-[var(--bg-surface)]/95 sm:backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               aria-label={
@@ -203,7 +213,7 @@ export function AppShell({
               aria-expanded={drawerOpen}
               aria-controls="clubspot-nav-drawer"
               onClick={() => setDrawerOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition active:scale-[0.975] shrink-0"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:border-[var(--border-highlight)] motion-squash shrink-0"
             >
               {drawerOpen ? (
                 <X size={18} weight="bold" aria-hidden="true" />
@@ -212,11 +222,15 @@ export function AppShell({
               )}
             </button>
 
-            <BrandLockup href={getRoleHome(member.role)} />
+            <div className="lg:hidden">
+              <BrandLockup compact href={getRoleHome(member.role)} />
+            </div>
+          </div>
 
+          <div className="flex items-center gap-2 shrink-0">
             <Badge
               tone={member.role !== "member" ? "accent" : "neutral"}
-              className="hidden sm:inline-flex"
+              className="hidden lg:inline-flex"
             >
               {member.role === "super_admin"
                 ? "Super Admin"
@@ -224,20 +238,20 @@ export function AppShell({
                   ? "Superior"
                   : "Member"}
             </Badge>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
             <ThemeSwitcher compact />
 
             <button
               type="button"
               aria-label="Open quick jump command palette"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center justify-center gap-2 px-2.5 sm:px-3 min-h-[36px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] caption-4 club-transition"
+              className="inline-flex items-center justify-center lg:justify-between gap-2 lg:gap-4 w-11 h-11 lg:w-64 lg:px-3 lg:h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] lg:text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] caption-4 motion-squash"
             >
-              <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
-              <span className="hidden sm:inline">Quick jump</span>
-              <span className="hidden md:inline-flex items-center gap-0.5 font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-2">
+                <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />
+                <span className="hidden lg:inline">Quick jump…</span>
+              </span>
+              <span className="hidden lg:inline-flex items-center gap-0.5 font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <Command size={11} weight="bold" aria-hidden="true" />
                 <span>K</span>
               </span>
@@ -246,20 +260,20 @@ export function AppShell({
         </div>
       </header>
 
-      {/* Backdrop scrim when navigation drawer is open */}
+      {/* Backdrop scrim when mobile/tablet navigation drawer is open */}
       {drawerOpen ? (
         <div
           aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-40 bg-[var(--backdrop-scrim)] backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-40 bg-[var(--backdrop-scrim)] backdrop-blur-xs overscroll-contain"
         />
       ) : null}
 
-      {/* Slide-over Navigation Drawer (supports Fling close, Rubber banding & Interruptible motion) */}
+      {/* Navigation Sidebar: slide-over drawer (< lg) & permanent 240px sidebar (lg+) */}
       <aside
         id="clubspot-nav-drawer"
         aria-label="Navigation drawer"
-        aria-hidden={!drawerOpen}
+        aria-hidden={isDesktop ? undefined : !drawerOpen}
         onPointerDown={handleDrawerPointerDown}
         onPointerMove={handleDrawerPointerMove}
         onPointerUp={handleDrawerPointerEnd}
@@ -270,19 +284,19 @@ export function AppShell({
             : undefined
         }
         className={[
-          "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] touch-pan-y",
+          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 lg:w-60 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] touch-pan-y overscroll-contain pb-safe",
           drawerDragX !== null
             ? "transition-none"
             : "transition-[transform,visibility] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]",
           drawerOpen
             ? "translate-x-0 visible"
-            : "-translate-x-full invisible pointer-events-none",
+            : "-translate-x-full invisible pointer-events-none lg:translate-x-0 lg:visible lg:pointer-events-auto",
         ].join(" ")}
       >
         <div className="p-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
           <BrandLockup compact href={getRoleHome(member.role)} />
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 lg:hidden">
             <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
               {member.role === "super_admin"
                 ? "Super Admin"
@@ -311,11 +325,10 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                tabIndex={drawerOpen ? undefined : -1}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setDrawerOpen(false)}
                 className={[
-                  "flex items-center gap-2.5 px-3 py-2.5 rounded-lg title-4 whitespace-nowrap club-transition border",
+                  "flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl title-4 whitespace-nowrap club-transition border",
                   active
                     ? "bg-[var(--accent-surface)] text-[var(--text-primary)] border-[var(--accent-border)]"
                     : "text-[var(--text-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
@@ -344,7 +357,6 @@ export function AppShell({
 
           <Link
             href="/profile"
-            tabIndex={drawerOpen ? undefined : -1}
             onClick={() => setDrawerOpen(false)}
             className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--bg-subtle)] club-transition min-w-0"
           >
@@ -369,10 +381,9 @@ export function AppShell({
           <Button
             variant="secondary"
             size="sm"
-            tabIndex={drawerOpen ? undefined : -1}
             loading={signingOut}
             onClick={handleSignOut}
-            className="w-full"
+            className="w-full min-h-[40px]"
           >
             <SignOut size={15} weight="bold" aria-hidden="true" />
             <span>Sign out</span>
@@ -380,18 +391,18 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content Area — fluid on laptop, safe-area padded on mobile */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 lg:pb-12"
+        className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-6 lg:py-8 main-pb-nav"
       >
         {children}
       </main>
 
-      {/* Mobile bottom quick bar for one-thumb event day access */}
+      {/* Mobile bottom quick bar with safe-area padding (< lg only) */}
       <nav
         aria-label="Quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe"
       >
         <div className="grid grid-cols-4 h-16">
           {navItems.slice(0, 4).map((item) => {
@@ -402,7 +413,7 @@ export function AppShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={[
-                  "flex flex-col items-center justify-center gap-1 caption-4 club-transition",
+                  "flex flex-col items-center justify-center gap-1 min-h-[44px] caption-4 club-transition",
                   active
                     ? "text-[var(--accent-text)]"
                     : "text-[var(--text-muted)]",

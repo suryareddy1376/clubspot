@@ -103,6 +103,14 @@
 @layer base {
   html {
     scroll-padding-top: 5rem;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
   }
 
   html,
@@ -473,6 +481,40 @@
 }
 .scroll-snap-item {
   scroll-snap-align: start;
+}
+
+/* Hide stray native scrollbars on clean horizontal tab & pill strips */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle right-edge fade hint indicating horizontal scrollability on narrow screens */
+.scroll-fade-x {
+  mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent 100%);
+}
+@media (min-width: 1024px) {
+  .scroll-fade-x {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
+/* Safe-area padding helpers for notched mobile displays */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.main-pb-nav {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .main-pb-nav {
+    padding-bottom: 3rem;
+  }
 }
 
 /* Change blindness: floating pill travelling from trigger to counter */

@@ -200,10 +200,10 @@ export function ParticipantsSearchClient({
             autoComplete="off"
             name="directory-search"
             aria-label="Search participant by registration number or name"
-            placeholder="Search by registration number (e.g. 99220041001) or student name"
+            placeholder="Search reg no or name…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-11 min-h-[48px] text-base rounded-full bg-[var(--bg-surface)]"
+            className="pl-11 min-h-[46px] text-base rounded-full bg-[var(--bg-surface)]"
           />
         </div>
 
@@ -243,7 +243,7 @@ export function ParticipantsSearchClient({
 
       {feedback ? <InlineAlert tone={feedback.tone} message={feedback.message} /> : null}
 
-      {canDelete && items.length > 0 ? (
+      {canDelete && selectedIds.size > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
           <div className="flex items-center gap-3">
             <label className="inline-flex items-center gap-2 cursor-pointer caption-3 text-[var(--text-secondary)]">

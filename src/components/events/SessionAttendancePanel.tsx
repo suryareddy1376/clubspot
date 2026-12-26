@@ -23,6 +23,7 @@ import type {
 } from "@/lib/types/database";
 import { formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/FormControls";
@@ -77,6 +78,7 @@ export function SessionAttendancePanel({
   const [query, setQuery] = React.useState("");
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
+  const [newSessionOpen, setNewSessionOpen] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -203,6 +205,7 @@ export function SessionAttendancePanel({
       onActiveSessionChange(payload.session.id);
       setNewName("");
       setNewDate("");
+      setNewSessionOpen(false);
       setFeedback({
         tone: "success",
         message: `Session "${payload.session.name}" created.`,
@@ -437,135 +440,145 @@ export function SessionAttendancePanel({
     : 0;
 
   return (
-    <div className="space-y-4">
-      <Card padding="sm" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="title-4 text-[var(--text-primary)]">
-              Attendance sessions
-            </h2>
-            <p className="caption-4 text-[var(--text-muted)]">
-              Switch between Overall event attendance and individual sessions.
-            </p>
-          </div>
-          <Badge tone="neutral">{sessions.length} session(s)</Badge>
-        </div>
+    <div className="space-y-3">
+      {/* Compact Session Strip — New session form opens in BottomSheet */}
+      <div className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-2 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
+        <button
+          type="button"
+          onClick={() => onActiveSessionChange("overall")}
+          className={[
+            "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
+            activeSessionId === "overall"
+              ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)] font-semibold"
+              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+          ].join(" ")}
+        >
+          Overall
+        </button>
 
-        <div className="scroll-snap-row flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-          <button
-            type="button"
-            onClick={() => onActiveSessionChange("overall")}
-            className={[
-              "scroll-snap-item shrink-0 px-3 py-1.5 min-h-[38px] rounded-full caption-3 border motion-squash",
-              activeSessionId === "overall"
-                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            ].join(" ")}
-          >
-            Overall (Event)
-          </button>
-
-          {sessions.map((s) => {
-            const selected = activeSessionId === s.id;
-            return (
-              <div
-                key={s.id}
-                className={[
-                  "inline-flex items-center gap-1 rounded-full border pl-3 pr-1 py-1 club-transition",
-                  selected
-                    ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
-                ].join(" ")}
+        {sessions.map((s) => {
+          const selected = activeSessionId === s.id;
+          return (
+            <div
+              key={s.id}
+              className={[
+                "scroll-snap-item shrink-0 inline-flex items-center rounded-full border pl-3.5 pr-1 min-h-[44px] club-transition",
+                selected
+                  ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]",
+              ].join(" ")}
+            >
+              <button
+                type="button"
+                onClick={() => onActiveSessionChange(s.id)}
+                className="caption-3 font-medium whitespace-nowrap py-1 pr-1 min-h-[38px]"
               >
+                {s.name}
+                {s.session_date ? (
+                  <span className="opacity-70 hidden sm:inline">
+                    {" "}
+                    · {formatDisplayDate(s.session_date)}
+                  </span>
+                ) : null}
+              </button>
+              {isSuperior ? (
                 <button
                   type="button"
-                  onClick={() => onActiveSessionChange(s.id)}
-                  className="caption-3 whitespace-nowrap"
+                  aria-label={`Delete session ${s.name}`}
+                  onClick={() => void handleDeleteSession(s)}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
                 >
-                  {s.name}
-                  {s.session_date ? (
-                    <span className="opacity-70">
-                      {" "}
-                      · {formatDisplayDate(s.session_date)}
-                    </span>
-                  ) : null}
+                  <Trash size={14} weight="bold" aria-hidden="true" />
                 </button>
-                {isSuperior ? (
-                  <button
-                    type="button"
-                    aria-label={`Delete session ${s.name}`}
-                    onClick={() => void handleDeleteSession(s)}
-                    className="p-1 rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
-                  >
-                    <Trash size={12} weight="bold" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+              ) : null}
+            </div>
+          );
+        })}
 
         {isSuperior ? (
-          <form
-            onSubmit={handleAddSession}
-            className="flex flex-col sm:flex-row sm:items-end gap-2 pt-2 border-t border-[var(--border-subtle)]"
+          <button
+            type="button"
+            onClick={() => setNewSessionOpen(true)}
+            className="scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full border border-dashed border-[var(--border-strong)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-border)] caption-3 font-medium whitespace-nowrap motion-squash"
           >
-            <div className="flex-1 min-w-[180px] space-y-1">
-              <label
-                htmlFor="new-session-name"
-                className="caption-4 text-[var(--text-secondary)]"
-              >
-                New session name
-              </label>
-              <Input
-                id="new-session-name"
-                placeholder={`e.g. Session ${sessions.length + 1} / Day 1 Morning`}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="w-full sm:w-44 space-y-1">
-              <label
-                htmlFor="new-session-date"
-                className="caption-4 text-[var(--text-secondary)]"
-              >
-                Date (optional)
-              </label>
-              <Input
-                id="new-session-date"
-                type="date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-              />
-            </div>
+            <Plus size={15} weight="bold" aria-hidden="true" />
+            <span>New session</span>
+          </button>
+        ) : null}
+      </div>
+
+      {/* New Session BottomSheet (never crowds the first screen) */}
+      <BottomSheet
+        open={newSessionOpen}
+        title="New attendance session"
+        description="Track check-ins separately for morning, afternoon, or multi-day rounds."
+        onClose={() => setNewSessionOpen(false)}
+      >
+        <form onSubmit={handleAddSession} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="new-session-name"
+              className="title-4 text-[var(--text-primary)]"
+            >
+              Session name
+            </label>
+            <Input
+              id="new-session-name"
+              placeholder={`e.g. Session ${sessions.length + 1} / Morning…`}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="new-session-date"
+              className="title-4 text-[var(--text-primary)]"
+            >
+              Date (optional)
+            </label>
+            <Input
+              id="new-session-date"
+              type="date"
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="touch"
+              onClick={() => setNewSessionOpen(false)}
+            >
+              Cancel
+            </Button>
             <Button
               type="submit"
-              variant="secondary"
+              variant="primary"
+              size="touch"
               loading={creating}
               disabled={!newName.trim()}
             >
-              <Plus size={15} weight="bold" aria-hidden="true" />
+              <Plus size={16} weight="bold" aria-hidden="true" />
               <span>Add session</span>
             </Button>
-          </form>
-        ) : null}
-      </Card>
+          </div>
+        </form>
+      </BottomSheet>
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {/* Quick bulk mark team present for Overall view */}
-      {activeSessionId === "overall" && isTeamEvent && canMarkAttendance && groupedByTeam.length > 0 ? (
-        <Card padding="sm" className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <UsersThree size={16} weight="bold" aria-hidden="true" className="text-[var(--accent-text)]" />
-            <p className="caption-3 text-[var(--text-primary)]">
-              Bulk mark team present (Overall)
-            </p>
+      {/* Compact single-row horizontal team bulk-mark chips (Overall view) */}
+      {activeSessionId === "overall" && isTeamEvent && canMarkAttendance && groupedByTeam.some(([name]) => name !== "Unassigned") ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 caption-4 text-[var(--text-muted)]">
+            <UsersThree size={14} weight="bold" aria-hidden="true" className="text-[var(--accent-text)]" />
+            <span>Quick team check-in</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-2 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
             {groupedByTeam
               .filter(([teamName]) => teamName !== "Unassigned")
               .map(([teamName, members]) => {
@@ -573,26 +586,36 @@ export function SessionAttendancePanel({
                   .filter((m) => !m.attended)
                   .map((m) => m.registration_id);
                 const isBusy = busyKey === `overall-team-${teamName}`;
+                const allDone = absentIds.length === 0;
                 return (
-                  <Button
+                  <button
                     key={teamName}
                     type="button"
-                    variant={absentIds.length > 0 ? "secondary" : "ghost"}
-                    size="sm"
-                    disabled={absentIds.length === 0 || isBusy}
+                    disabled={allDone || isBusy}
                     onClick={() =>
                       void handleOverallTeamBulkMark(teamName, absentIds)
                     }
+                    className={[
+                      "scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full border caption-3 whitespace-nowrap motion-squash disabled:opacity-55 disabled:pointer-events-none",
+                      allDone
+                        ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+                        : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)]",
+                    ].join(" ")}
                   >
-                    <CheckCircle size={14} weight="bold" aria-hidden="true" />
-                    <span>
-                      {teamName} ({members.length - absentIds.length}/{members.length})
+                    <CheckCircle
+                      size={14}
+                      weight={allDone ? "fill" : "bold"}
+                      aria-hidden="true"
+                    />
+                    <span>{teamName}</span>
+                    <span className="font-mono text-[var(--text-muted)]">
+                      {members.length - absentIds.length}/{members.length}
                     </span>
-                  </Button>
+                  </button>
                 );
               })}
           </div>
-        </Card>
+        </div>
       ) : null}
 
       {/* Active Custom Session Attendance Roster */}

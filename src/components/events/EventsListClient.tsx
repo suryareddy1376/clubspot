@@ -273,7 +273,7 @@ export function EventsListClient({
         <div
           role="tablist"
           aria-label="Filter events by status"
-          className="flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+          className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-5 sm:gap-6 overflow-x-auto border-b border-[var(--border-subtle)] -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
         >
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.key;
@@ -285,7 +285,7 @@ export function EventsListClient({
                 aria-selected={active}
                 onClick={() => setStatusFilter(tab.key)}
                 className={[
-                  "pb-3 border-b-2 whitespace-nowrap title-4 club-transition flex items-center gap-2",
+                  "scroll-snap-item shrink-0 py-2.5 min-h-[44px] border-b-2 whitespace-nowrap title-4 motion-squash flex items-center gap-2",
                   active
                     ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                     : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]",

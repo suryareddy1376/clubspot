@@ -333,7 +333,7 @@ export function ConfidentialFilesClient({
             Confidential Files
           </h1>
           <p className="body-6 text-[var(--text-secondary)]">
-            Private club letters and spreadsheets stored on Google Drive and accessible to superiors only.
+            Private club letters and spreadsheets stored in your encrypted AWS S3 Vault and accessible to superiors only.
           </p>
         </div>
 
@@ -360,12 +360,8 @@ export function ConfidentialFilesClient({
       {!driveConfigured ? (
         <InlineAlert
           tone="warning"
-          title="Google Drive credentials pending"
-          message={
-            oauthClientConfigured
-              ? "OAuth client ID is configured. Click Connect Google Drive to authorize your account and obtain GOOGLE_REFRESH_TOKEN."
-              : "Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REFRESH_TOKEN in .env.local to enable private file uploads and downloads."
-          }
+          title="Private S3 Vault configuration pending"
+          message="Connect the private VAULT_* S3 integration environment variables to enable encrypted file uploads and downloads."
         />
       ) : null}
 
@@ -394,7 +390,7 @@ export function ConfidentialFilesClient({
         <div
           role="tablist"
           aria-label="Filter files by category"
-          className="flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+          className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-5 sm:gap-6 overflow-x-auto border-b border-[var(--border-subtle)] -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
         >
           {CATEGORY_TABS.map((tab) => {
             const active = categoryFilter === tab.key;
@@ -406,7 +402,7 @@ export function ConfidentialFilesClient({
                 aria-selected={active}
                 onClick={() => setCategoryFilter(tab.key)}
                 className={[
-                  "pb-3 border-b-2 whitespace-nowrap title-4 club-transition",
+                  "scroll-snap-item shrink-0 py-2.5 min-h-[44px] border-b-2 whitespace-nowrap title-4 motion-squash",
                   active
                     ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                     : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]",

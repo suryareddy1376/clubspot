@@ -312,7 +312,7 @@ export function MembersAdminClient({
         <Input
           type="search"
           aria-label="Filter members by name, email, or permission"
-          placeholder="Search members by name, email, or role..."
+          placeholder="Search name, email, or role…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-10 rounded-xl bg-[var(--bg-surface)]"

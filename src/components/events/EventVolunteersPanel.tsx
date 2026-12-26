@@ -7,6 +7,7 @@ import type {
   MemberRecord,
 } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/FormControls";
@@ -36,6 +37,7 @@ export function EventVolunteersPanel({
   const [selectedMemberId, setSelectedMemberId] = React.useState("");
   const [canMark, setCanMark] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
+  const [addOpen, setAddOpen] = React.useState(false);
   const [busyMemberId, setBusyMemberId] = React.useState<string | null>(null);
   const [msg, setMsg] = React.useState<{
     tone: "success" | "danger";
@@ -86,6 +88,7 @@ export function EventVolunteersPanel({
       commitVolunteers(next);
       setSelectedMemberId("");
       setCanMark(true);
+      setAddOpen(false);
       setMsg({
         tone: "success",
         message: `${payload.volunteer.member_name} added to this event.`,
@@ -172,73 +175,75 @@ export function EventVolunteersPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {msg ? <InlineAlert tone={msg.tone} message={msg.message} /> : null}
 
-      {isSuperior ? (
-        <Card className="space-y-4">
-          <div className="space-y-1">
-            <h2 className="heading-6 text-[var(--text-primary)]">
-              Add volunteer to this event
-            </h2>
-            <p className="body-6 text-[var(--text-secondary)]">
-              Only superiors can assign volunteers. Grant attendance permission to volunteers who are attending this event.
-            </p>
+      <BottomSheet
+        open={addOpen}
+        title="Add volunteer"
+        description="Grant attendance permission only to volunteers attending this event."
+        onClose={() => setAddOpen(false)}
+      >
+        <form onSubmit={handleAddVolunteer} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="volunteer-member-select"
+              className="title-4 text-[var(--text-primary)]"
+            >
+              Club member
+            </label>
+            <Select
+              id="volunteer-member-select"
+              value={selectedMemberId}
+              onChange={(e) => setSelectedMemberId(e.target.value)}
+              required
+            >
+              <option value="">
+                {unassignedMembers.length === 0
+                  ? "All active members are already assigned"
+                  : "Select a club member…"}
+              </option>
+              {unassignedMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.full_name || m.email}
+                  {m.department ? ` (${m.department})` : ""}
+                </option>
+              ))}
+            </Select>
           </div>
 
-          <form
-            onSubmit={handleAddVolunteer}
-            className="flex flex-col sm:flex-row sm:items-end gap-3"
-          >
-            <div className="flex-1 min-w-[220px] space-y-1.5">
-              <label
-                htmlFor="volunteer-member-select"
-                className="caption-3 text-[var(--text-secondary)]"
-              >
-                Club member
-              </label>
-              <Select
-                id="volunteer-member-select"
-                value={selectedMemberId}
-                onChange={(e) => setSelectedMemberId(e.target.value)}
-                required
-              >
-                <option value="">
-                  {unassignedMembers.length === 0
-                    ? "All active members are already assigned"
-                    : "Select a club member…"}
-                </option>
-                {unassignedMembers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.full_name || m.email}
-                    {m.department ? ` (${m.department})` : ""}
-                  </option>
-                ))}
-              </Select>
-            </div>
+          <label className="inline-flex items-center gap-2.5 min-h-[44px] w-full px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] cursor-pointer body-5 text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={canMark}
+              onChange={(e) => setCanMark(e.target.checked)}
+              className="h-4 w-4 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
+            />
+            <span>Allow attendance marking</span>
+          </label>
 
-            <label className="inline-flex items-center gap-2 min-h-[42px] px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] cursor-pointer caption-3 text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={canMark}
-                onChange={(e) => setCanMark(e.target.checked)}
-                className="h-4 w-4 rounded border-[var(--border-default)] accent-[var(--accent-primary)]"
-              />
-              <span>Allow attendance</span>
-            </label>
-
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="touch"
+              onClick={() => setAddOpen(false)}
+            >
+              Cancel
+            </Button>
             <Button
               type="submit"
               variant="primary"
+              size="touch"
               loading={submitting}
               disabled={!selectedMemberId}
             >
               <Plus size={16} weight="bold" aria-hidden="true" />
               <span>Add volunteer</span>
             </Button>
-          </form>
-        </Card>
-      ) : null}
+          </div>
+        </form>
+      </BottomSheet>
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -248,6 +253,18 @@ export function EventVolunteersPanel({
               Assigned volunteers ({volunteers.length})
             </h2>
           </div>
+          {isSuperior ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setAddOpen(true)}
+              className="min-h-[40px]"
+            >
+              <Plus size={16} weight="bold" aria-hidden="true" />
+              <span>Add volunteer</span>
+            </Button>
+          ) : null}
           <span className="caption-4 text-[var(--text-muted)]">
             {volunteers.filter((v) => v.can_mark_attendance).length} with attendance access
           </span>

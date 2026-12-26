@@ -19,6 +19,7 @@ import type {
   SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -110,6 +111,7 @@ export function EventMarksPanel({
   const [newRoundName, setNewRoundName] = React.useState("");
   const [newRoundMax, setNewRoundMax] = React.useState(String(defaultMaxMarks));
   const [creatingRound, setCreatingRound] = React.useState(false);
+  const [newRoundOpen, setNewRoundOpen] = React.useState(false);
 
   const [query, setQuery] = React.useState("");
   const [deptFilter, setDeptFilter] = React.useState("all");
@@ -567,6 +569,7 @@ export function EventMarksPanel({
       setViewMode("all_rounds");
       setNewRoundName("");
       setNewRoundMax(String(defaultMaxMarks));
+      setNewRoundOpen(false);
       setFeedback({
         tone: "success",
         message: `Round "${payload.round.name}" added. Enter marks in the table below.`,
@@ -903,7 +906,7 @@ export function EventMarksPanel({
                 aria-selected={scoringScope === "team"}
                 onClick={() => setScoringScope("team")}
                 className={[
-                  "px-3 py-1.5 min-h-[34px] rounded-md caption-3 font-medium motion-squash",
+                  "px-3.5 py-2 min-h-[44px] rounded-md caption-3 font-medium motion-squash",
                   scoringScope === "team"
                     ? "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
@@ -917,7 +920,7 @@ export function EventMarksPanel({
                 aria-selected={scoringScope === "member"}
                 onClick={() => setScoringScope("member")}
                 className={[
-                  "px-3 py-1.5 min-h-[34px] rounded-md caption-3 font-medium motion-squash",
+                  "px-3.5 py-2 min-h-[44px] rounded-md caption-3 font-medium motion-squash",
                   scoringScope === "member"
                     ? "bg-[var(--accent-cta)] text-[var(--accent-cta-ink)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
@@ -929,19 +932,19 @@ export function EventMarksPanel({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-2 overflow-x-auto pb-0.5">
           {rounds.length > 0 ? (
             <button
               type="button"
               onClick={() => setViewMode("all_rounds")}
               className={[
-                "px-3 py-1.5 rounded-full caption-3 border club-transition",
+                "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
                 viewMode === "all_rounds"
-                  ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                  ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)] font-semibold"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               ].join(" ")}
             >
-              All Rounds (Matrix)
+              All Rounds
             </button>
           ) : null}
 
@@ -951,7 +954,7 @@ export function EventMarksPanel({
               <div
                 key={r.id}
                 className={[
-                  "inline-flex items-center gap-1 rounded-full border pl-3 pr-1 py-1 club-transition",
+                  "scroll-snap-item shrink-0 inline-flex items-center rounded-full border pl-3.5 pr-1 min-h-[44px] club-transition",
                   selected
                     ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
@@ -960,7 +963,7 @@ export function EventMarksPanel({
                 <button
                   type="button"
                   onClick={() => setViewMode(r.id)}
-                  className="caption-3 whitespace-nowrap"
+                  className="caption-3 whitespace-nowrap pr-1 min-h-[38px]"
                 >
                   {r.name} <span className="opacity-70">(/ {r.max_marks})</span>
                 </button>
@@ -968,9 +971,9 @@ export function EventMarksPanel({
                   type="button"
                   aria-label={`Delete round ${r.name}`}
                   onClick={() => void handleDeleteRound(r)}
-                  className="p-1 rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
                 >
-                  <Trash size={12} weight="bold" aria-hidden="true" />
+                  <Trash size={14} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             );
@@ -980,63 +983,87 @@ export function EventMarksPanel({
             type="button"
             onClick={() => setViewMode("base")}
             className={[
-              "px-3 py-1.5 rounded-full caption-3 border club-transition",
+              "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
               viewMode === "base"
-                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
+                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)] font-semibold"
                 : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             ].join(" ")}
           >
-            Base marks (Single score)
+            Base marks
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNewRoundOpen(true)}
+            className="scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full border border-dashed border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-border)] caption-3 font-medium whitespace-nowrap motion-squash"
+          >
+            <Plus size={15} weight="bold" aria-hidden="true" />
+            <span>New round</span>
           </button>
         </div>
 
-        <form
-          onSubmit={handleAddRound}
-          className="flex flex-col sm:flex-row sm:items-end gap-2.5 pt-2 border-t border-[var(--border-subtle)]"
+        <BottomSheet
+          open={newRoundOpen}
+          title="Add scoring round"
+          description="Create unlimited rounds with custom max marks."
+          onClose={() => setNewRoundOpen(false)}
         >
-          <div className="flex-1 min-w-[180px] space-y-1">
-            <label
-              htmlFor="new-round-name"
-              className="caption-4 text-[var(--text-secondary)]"
-            >
-              New round name
-            </label>
-            <Input
-              id="new-round-name"
-              placeholder={`e.g. Round ${rounds.length + 1}`}
-              value={newRoundName}
-              onChange={(e) => setNewRoundName(e.target.value)}
-              required
-            />
-          </div>
-          <div className="w-full sm:w-32 space-y-1">
-            <label
-              htmlFor="new-round-max"
-              className="caption-4 text-[var(--text-secondary)]"
-            >
-              Max marks
-            </label>
-            <Input
-              id="new-round-max"
-              type="number"
-              min={1}
-              max={10000}
-              step="any"
-              value={newRoundMax}
-              onChange={(e) => setNewRoundMax(e.target.value)}
-              required
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            loading={creatingRound}
-            disabled={!newRoundName.trim()}
-          >
-            <Plus size={15} weight="bold" aria-hidden="true" />
-            <span>Add round</span>
-          </Button>
-        </form>
+          <form onSubmit={handleAddRound} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="new-round-name"
+                className="title-4 text-[var(--text-primary)]"
+              >
+                Round name
+              </label>
+              <Input
+                id="new-round-name"
+                placeholder={`e.g. Round ${rounds.length + 1}…`}
+                value={newRoundName}
+                onChange={(e) => setNewRoundName(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="new-round-max"
+                className="title-4 text-[var(--text-primary)]"
+              >
+                Max marks
+              </label>
+              <Input
+                id="new-round-max"
+                type="number"
+                min={1}
+                max={10000}
+                step="any"
+                value={newRoundMax}
+                onChange={(e) => setNewRoundMax(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="touch"
+                onClick={() => setNewRoundOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="touch"
+                loading={creatingRound}
+                disabled={!newRoundName.trim()}
+              >
+                <Plus size={16} weight="bold" aria-hidden="true" />
+                <span>Add round</span>
+              </Button>
+            </div>
+          </form>
+        </BottomSheet>
       </Card>
 
       {/* Excel import card for legacy base marks */}

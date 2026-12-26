@@ -8,6 +8,7 @@ import {
   CheckCircle,
   ClockCounterClockwise,
   MagnifyingGlass,
+  UserPlus,
   Users,
   X,
 } from "@phosphor-icons/react";
@@ -29,7 +30,9 @@ import { formatYearOfStudy } from "@/lib/domain/departments";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CompactStatStrip } from "@/components/ui/CompactStatStrip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { OverflowMenu, type OverflowMenuItem } from "@/components/ui/OverflowMenu";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { flyToCounter } from "@/lib/motion/fly-to-target";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -88,6 +91,7 @@ export function AttendancePanel({
   const [busyRegId, setBusyRegId] = React.useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [scannerOpen, setScannerOpen] = React.useState(false);
+  const [visibleLimit, setVisibleLimit] = React.useState(25);
   const [bulkLoading, setBulkLoading] = React.useState(false);
   const [participantModal, setParticipantModal] = React.useState<
     "add" | "enroll" | null
@@ -517,55 +521,90 @@ export function AttendancePanel({
     }
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Live Counter Bar */}
-      <div className="stagger-grid grid grid-cols-3 gap-3">
-        <Card padding="sm">
-          <p className="caption-4 text-[var(--text-muted)]">Registered</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--text-primary)] mt-1">
-            <RollingNumber value={roster.length} />
-          </p>
-        </Card>
-        <Card
-          padding="sm"
-          data-counter-target="attendance-present"
-          className={
-            roster.length > 0 && presentCount === roster.length
-              ? "motion-celebrate border-[var(--success-border)]"
-              : ""
-          }
-        >
-          <p className="caption-4 text-[var(--text-muted)]">Present</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--success-text)] mt-1">
-            <RollingNumber value={presentCount} />
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="caption-4 text-[var(--text-muted)]">Turnout</p>
-          <p className="heading-5 font-mono tabular-nums text-[var(--accent-text)] mt-1">
-            {formatPercent(presentCount, roster.length)}
-          </p>
-        </Card>
-      </div>
+  React.useEffect(() => {
+    setVisibleLimit(25);
+  }, [query, statusFilter]);
 
-      {/* Mobile-first Search Pill & Bulk Controls */}
-      <Card padding="sm" className="space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
+  const overflowItems: OverflowMenuItem[] = [
+    ...(unmarkedVisible.length > 0
+      ? [
+          {
+            id: "mark-all",
+            label: `Mark all present (${unmarkedVisible.length})`,
+            icon: <CheckCircle size={17} weight="bold" aria-hidden="true" />,
+            tone: "accent" as const,
+            onSelect: () => setBulkOpen(true),
+          },
+        ]
+      : []),
+    ...(isSuperiorOrAbove(currentMember.role)
+      ? [
+          {
+            id: "add-participant",
+            label: "Add participant",
+            icon: <UserPlus size={17} weight="bold" aria-hidden="true" />,
+            onSelect: () => {
+              setParticipantError(null);
+              setParticipantModal("add");
+            },
+          },
+          {
+            id: "enroll-participant",
+            label: "Enroll existing student",
+            icon: <Users size={17} weight="bold" aria-hidden="true" />,
+            onSelect: () => {
+              setParticipantError(null);
+              setParticipantModal("enroll");
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const paginatedRoster = filteredRoster.slice(0, visibleLimit);
+  const hasMoreRows = filteredRoster.length > visibleLimit;
+
+  return (
+    <div className="space-y-3.5">
+      {/* Compact single-row stat strip */}
+      <CompactStatStrip
+        ariaLabel="Attendance summary"
+        items={[
+          { label: "Registered", value: <RollingNumber value={roster.length} /> },
+          {
+            label: "Present",
+            value: <RollingNumber value={presentCount} />,
+            tone: "success",
+            targetAttr: "attendance-present",
+            celebrate: roster.length > 0 && presentCount === roster.length,
+          },
+          {
+            label: "Turnout",
+            value: formatPercent(presentCount, roster.length),
+            tone: "accent",
+          },
+        ]}
+      />
+
+      {/* Sticky Search + Scan ID + Overflow (rare/bulk actions safely tucked away) */}
+      <div className="sticky top-14 z-20 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-2 bg-[var(--bg-canvas)]/95 backdrop-blur-sm space-y-2 border-b border-[var(--border-subtle)] sm:border-0">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
             <MagnifyingGlass
-              size={20}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+              size={18}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
               aria-hidden="true"
             />
             <Input
               ref={searchRef}
               type="search"
+              autoComplete="off"
+              name="attendance-search"
               aria-label="Search participant by registration number or name"
-              placeholder="Scan or type registration number (e.g. 99220041...)"
+              placeholder="Search reg no or name…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="pl-11 pr-10 min-h-[48px] text-base font-mono rounded-full"
+              className="pl-10 pr-10 min-h-[44px] text-base rounded-full bg-[var(--bg-surface)] font-mono"
             />
             {query ? (
               <button
@@ -575,87 +614,71 @@ export function AttendancePanel({
                   setQuery("");
                   searchRef.current?.focus();
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
               >
                 <X size={16} weight="bold" aria-hidden="true" />
               </button>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {(["all", "pending", "present"] as const).map((filterKey) => (
-              <Button
-                key={filterKey}
-                variant={statusFilter === filterKey ? "primary" : "secondary"}
-                size="touch"
-                onClick={() => setStatusFilter(filterKey)}
-                className="flex-1 sm:flex-none"
-              >
-                {filterKey === "all"
-                  ? "All"
-                  : filterKey === "pending"
-                  ? "Pending"
-                  : "Present"}
-              </Button>
-            ))}
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() => setScannerOpen(true)}
+            className="min-h-[44px] px-3.5 shrink-0"
+          >
+            <Barcode size={18} weight="bold" aria-hidden="true" />
+            <span className="hidden xs:inline sm:inline">Scan ID</span>
+          </Button>
 
-            <Button
-              type="button"
-              variant="primary"
-              size="touch"
-              onClick={() => setScannerOpen(true)}
-              className="w-full sm:w-auto"
-            >
-              <Barcode size={19} weight="bold" aria-hidden="true" />
-              <span>Scan ID</span>
-            </Button>
-
-            {unmarkedVisible.length > 0 ? (
-              <Button
-                variant="success"
-                size="touch"
-                onClick={() => setBulkOpen(true)}
-                className="w-full sm:w-auto"
-              >
-                <CheckCircle size={18} weight="bold" aria-hidden="true" />
-                <span>Mark all ({unmarkedVisible.length})</span>
-              </Button>
-            ) : null}
-          </div>
+          <OverflowMenu
+            items={overflowItems}
+            label="Attendance actions"
+            className="shrink-0"
+          />
         </div>
-        {isSuperiorOrAbove(currentMember.role) ? (
-          <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setParticipantError(null);
-                setParticipantModal("add");
-              }}
-            >
-              + Add participant
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setParticipantError(null);
-                setParticipantModal("enroll");
-              }}
-            >
-              + Enroll existing participant
-            </Button>
-          </div>
-        ) : null}
-      </Card>
+
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
+          {(["all", "pending", "present"] as const).map((filterKey) => {
+            const count =
+              filterKey === "all"
+                ? roster.length
+                : filterKey === "pending"
+                  ? roster.length - presentCount
+                  : presentCount;
+            const active = statusFilter === filterKey;
+            return (
+              <button
+                key={filterKey}
+                type="button"
+                onClick={() => setStatusFilter(filterKey)}
+                className={[
+                  "shrink-0 px-3 min-h-[38px] rounded-full caption-3 border whitespace-nowrap motion-squash inline-flex items-center gap-1.5",
+                  active
+                    ? "border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)] font-semibold"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                ].join(" ")}
+              >
+                <span>
+                  {filterKey === "all"
+                    ? "All"
+                    : filterKey === "pending"
+                      ? "Pending"
+                      : "Present"}
+                </span>
+                <span className="font-mono opacity-75 tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {/* Roster rows with 48px tactile buttons */}
+      {/* Compact ~64px rows on mobile (< lg) & crisp data table on laptop (lg+) */}
       {roster.length === 0 ? (
         <EmptyState
           icon={<Users size={24} weight="bold" aria-hidden="true" />}
@@ -673,93 +696,211 @@ export function AttendancePanel({
           description="Try clearing the search box or switching the attendance filter."
         />
       ) : (
-        <div className="space-y-2.5">
-          {filteredRoster.map((row) => {
-            const unmarkCheck = canUserUnmarkAttendance({
-              role: currentMember.role,
-              currentMemberId: currentMember.id,
-              attended: row.attended,
-              markedBy: row.marked_by,
-              markedAt: row.marked_at,
-            });
-            const isBusy = busyRegId === row.registration_id;
-            const buttonDisabled =
-              isBusy || (row.attended && !unmarkCheck.allowed);
+        <div className="space-y-3">
+          {/* Mobile & Tablet compact rows (~64px each) */}
+          <div className="lg:hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {paginatedRoster.map((row) => {
+              const unmarkCheck = canUserUnmarkAttendance({
+                role: currentMember.role,
+                currentMemberId: currentMember.id,
+                attended: row.attended,
+                markedBy: row.marked_by,
+                markedAt: row.marked_at,
+              });
+              const isBusy = busyRegId === row.registration_id;
+              const buttonDisabled =
+                isBusy || (row.attended && !unmarkCheck.allowed);
 
-            return (
-              <Card
-                key={row.registration_id}
-                padding="sm"
-                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-[var(--border-strong)] club-transition"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono body-4 px-2 py-0.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+              return (
+                <div
+                  key={row.registration_id}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 min-h-[64px]"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Link
+                        href={`/participants/${row.participant_id}`}
+                        className="body-4 text-[var(--text-primary)] hover:text-[var(--accent-text)] truncate"
+                      >
+                        {row.full_name}
+                      </Link>
+                    </div>
+                    <p className="caption-5 text-[var(--text-muted)] truncate font-mono">
                       {row.reg_no}
-                    </span>
-                    <Link
-                      href={`/participants/${row.participant_id}`}
-                      className="title-3 text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline truncate"
-                    >
-                      {row.full_name}
-                    </Link>
-                    <Badge tone="neutral">{row.department}</Badge>
+                      {row.department ? ` · ${row.department}` : ""}
+                      {row.team_name ? ` · ${row.team_name}` : ""}
+                    </p>
                   </div>
 
-                  {row.attended ? (
-                    <p className="caption-5 text-[var(--success-text)]">
-                      Present · Marked by {row.marked_by_name ?? "Member"} on{" "}
-                      {formatDateTime(row.marked_at)}
-                      {!unmarkCheck.allowed && currentMember.role === "member"
-                        ? " · Locked for member undo"
-                        : ""}
-                    </p>
-                  ) : (
-                    <p className="caption-5 text-[var(--text-muted)]">
-                      Not marked present yet
-                      {row.year_of_study ? ` · ${formatYearOfStudy(row.year_of_study)}` : ""}
-                    </p>
-                  )}
-                </div>
-
-                <Button
-                  size="touch"
-                  variant={row.attended ? "success" : "secondary"}
-                  loading={isBusy}
-                  disabled={buttonDisabled}
-                  title={
-                    row.attended && !unmarkCheck.allowed
-                      ? unmarkCheck.reason
-                      : undefined
-                  }
-                  onClick={(e) => {
-                    if (!row.attended) {
-                      flyToCounter(
-                        e.currentTarget,
-                        '[data-counter-target="attendance-present"]',
-                        "+1"
-                      );
+                  <Button
+                    size="md"
+                    variant={row.attended ? "success" : "secondary"}
+                    loading={isBusy}
+                    disabled={buttonDisabled}
+                    aria-label={
+                      row.attended
+                        ? `${row.full_name} present${unmarkCheck.allowed ? " (tap to undo)" : ""}`
+                        : `Mark ${row.full_name} present`
                     }
-                    void handleToggle(row);
-                  }}
-                  className="w-full sm:w-44 shrink-0"
-                >
-                  <CheckCircle
-                    size={20}
-                    weight={row.attended ? "fill" : "regular"}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {row.attended
-                      ? unmarkCheck.allowed
-                        ? "Present (Undo)"
-                        : "Present"
-                      : "Mark present"}
-                  </span>
-                </Button>
-              </Card>
-            );
-          })}
+                    onClick={(e) => {
+                      if (!row.attended) {
+                        flyToCounter(
+                          e.currentTarget,
+                          '[data-counter-target="attendance-present"]',
+                          "+1"
+                        );
+                      }
+                      void handleToggle(row);
+                    }}
+                    className="min-h-[44px] min-w-[82px] px-3 rounded-xl shrink-0"
+                  >
+                    <CheckCircle
+                      size={18}
+                      weight={row.attended ? "fill" : "regular"}
+                      aria-hidden="true"
+                    />
+                    <span>{row.attended ? "Done" : "Mark"}</span>
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Laptop data table (>= lg) */}
+          <Card padding="none" className="hidden lg:block overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                      Reg No
+                    </th>
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                      Name
+                    </th>
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                      Department
+                    </th>
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                      Year
+                    </th>
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                      Status
+                    </th>
+                    <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)] text-right">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {paginatedRoster.map((row) => {
+                    const unmarkCheck = canUserUnmarkAttendance({
+                      role: currentMember.role,
+                      currentMemberId: currentMember.id,
+                      attended: row.attended,
+                      markedBy: row.marked_by,
+                      markedAt: row.marked_at,
+                    });
+                    const isBusy = busyRegId === row.registration_id;
+                    const buttonDisabled =
+                      isBusy || (row.attended && !unmarkCheck.allowed);
+
+                    return (
+                      <tr
+                        key={row.registration_id}
+                        className="hover:bg-[var(--bg-surface-2)]/60 club-transition"
+                      >
+                        <td className="py-2.5 px-4 font-mono caption-3 text-[var(--text-primary)] whitespace-nowrap">
+                          {row.reg_no}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <Link
+                            href={`/participants/${row.participant_id}`}
+                            className="body-4 text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline"
+                          >
+                            {row.full_name}
+                          </Link>
+                          {row.team_name ? (
+                            <span className="ml-2 caption-5 text-[var(--text-muted)]">
+                              · {row.team_name}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="py-2.5 px-4 caption-2 text-[var(--text-secondary)]">
+                          {row.department}
+                        </td>
+                        <td className="py-2.5 px-4 caption-2 text-[var(--text-secondary)] whitespace-nowrap">
+                          {row.year_of_study ? formatYearOfStudy(row.year_of_study) : "—"}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          {row.attended ? (
+                            <div className="space-y-0.5">
+                              <Badge tone="success">Present</Badge>
+                              <p className="caption-5 text-[var(--text-muted)]">
+                                {row.marked_by_name ?? "Member"} · {formatDateTime(row.marked_at)}
+                              </p>
+                            </div>
+                          ) : (
+                            <Badge tone="neutral">Pending</Badge>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <Button
+                            size="sm"
+                            variant={row.attended ? "success" : "secondary"}
+                            loading={isBusy}
+                            disabled={buttonDisabled}
+                            onClick={(e) => {
+                              if (!row.attended) {
+                                flyToCounter(
+                                  e.currentTarget,
+                                  '[data-counter-target="attendance-present"]',
+                                  "+1"
+                                );
+                              }
+                              void handleToggle(row);
+                            }}
+                            className="min-w-[132px]"
+                          >
+                            <CheckCircle
+                              size={16}
+                              weight={row.attended ? "fill" : "regular"}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {row.attended
+                                ? unmarkCheck.allowed
+                                  ? "Present (Undo)"
+                                  : "Present"
+                                : "Mark present"}
+                            </span>
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {/* Pagination footer */}
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="caption-4 text-[var(--text-muted)] tabular-nums">
+              Showing {paginatedRoster.length} of {filteredRoster.length}
+            </p>
+            {hasMoreRows ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setVisibleLimit((n) => n + 25)}
+                className="min-h-[40px]"
+              >
+                Show {Math.min(25, filteredRoster.length - visibleLimit)} more
+              </Button>
+            ) : null}
+          </div>
         </div>
       )}
 

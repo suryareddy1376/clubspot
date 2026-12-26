@@ -46,8 +46,8 @@ export function OverallDashboardView({
         </a>
       </div>
 
-      {/* KPI Cards */}
-      <section aria-label="Club summary metrics" className="stagger-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Cards — compact 2x2 on mobile, 4-col on laptop */}
+      <section aria-label="Club summary metrics" className="stagger-grid grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card>
           <div className="flex items-center justify-between gap-2">
             <span className="caption-1 text-[var(--text-secondary)]">

@@ -529,11 +529,11 @@ export function EventWorkspaceClient({
         </div>
       </div>
 
-      {/* Quiet Underline Tab Strip with scroll-snap & rubber banding */}
+      {/* Quiet Underline Tab Strip — scrollbar-free with edge fade & 44px targets */}
       <div
         role="tablist"
         aria-label="Event workspace sections"
-        className="scroll-snap-row flex items-center gap-6 overflow-x-auto border-b border-[var(--border-subtle)]"
+        className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-5 sm:gap-6 overflow-x-auto border-b border-[var(--border-subtle)] -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
       >
         {tabs.map((tab) => {
           const selected = activeTab === tab.id;
@@ -545,7 +545,7 @@ export function EventWorkspaceClient({
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
               className={[
-                "scroll-snap-item pb-3 min-h-[42px] border-b-2 whitespace-nowrap title-4 motion-squash",
+                "scroll-snap-item shrink-0 py-2.5 min-h-[44px] border-b-2 whitespace-nowrap title-4 motion-squash",
                 selected
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]",

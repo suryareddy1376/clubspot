@@ -74,3 +74,89 @@ export function lookupScannedParticipant(params: {
     teamPresentCount,
   };
 }
+
+/**
+ * Rejects obvious partial/garbage 1D barcode reads (e.g. "123", "0419") before
+ * they can enter consensus or flash a false "Not registered" card.
+ */
+export function isPlausibleRegNo(raw: string): boolean {
+  const cleaned = cleanScannedRegNo(raw);
+  return /^[A-Z0-9][A-Z0-9/_-]{5,39}$/.test(cleaned);
+}
+
+/**
+ * Multi-frame consensus tracker:
+ * - Known roster IDs lock after `rosterThreshold` consecutive matches (default 2).
+ * - Unknown strings require `unknownThreshold` consecutive matches (default 3)
+ *   so blurry or partial barcode frames never pop up false "Not registered" errors.
+ */
+export function createScanConsensusTracker(options?: {
+  windowMs?: number;
+  rosterThreshold?: number;
+  unknownThreshold?: number;
+}) {
+  const windowMs = options?.windowMs ?? 1500;
+  const rosterThreshold = options?.rosterThreshold ?? 2;
+  const unknownThreshold = options?.unknownThreshold ?? 3;
+
+  let candidate = "";
+  let count = 0;
+  let lastSeenAt = 0;
+
+  return {
+    reset() {
+      candidate = "";
+      count = 0;
+      lastSeenAt = 0;
+    },
+    push(
+      rawValue: string,
+      rosterRegNos: ReadonlySet<string>,
+      now = Date.now()
+    ): {
+      accepted: boolean;
+      regNo: string;
+      hits: number;
+      required: number;
+      isKnown: boolean;
+    } {
+      const cleaned = cleanScannedRegNo(rawValue);
+      if (!isPlausibleRegNo(cleaned)) {
+        return { accepted: false, regNo: "", hits: 0, required: unknownThreshold, isKnown: false };
+      }
+
+      const isKnown = rosterRegNos.has(cleaned);
+      const required = isKnown ? rosterThreshold : unknownThreshold;
+
+      if (cleaned !== candidate || now - lastSeenAt > windowMs) {
+        candidate = cleaned;
+        count = 1;
+      } else {
+        count += 1;
+      }
+      lastSeenAt = now;
+
+      if (count >= required) {
+        const result = {
+          accepted: true,
+          regNo: candidate,
+          hits: count,
+          required,
+          isKnown,
+        };
+        candidate = "";
+        count = 0;
+        lastSeenAt = 0;
+        return result;
+      }
+
+      return {
+        accepted: false,
+        regNo: candidate,
+        hits: count,
+        required,
+        isKnown,
+      };
+    },
+  };
+}

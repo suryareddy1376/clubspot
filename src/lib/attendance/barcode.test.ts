@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { EventMarkRow } from "@/lib/types/database";
-import { cleanScannedRegNo, lookupScannedParticipant } from "./barcode";
+import {
+  cleanScannedRegNo,
+  createScanConsensusTracker,
+  isPlausibleRegNo,
+  lookupScannedParticipant,
+} from "./barcode";
 
 const makeRow = (overrides: Partial<EventMarkRow>): EventMarkRow => ({
   registration_id: "r1",
@@ -66,5 +71,38 @@ describe("barcode scanner helpers", () => {
     if (missing.status === "not_found") {
       expect(missing.regNo).toBe("99230049999");
     }
+  });
+
+  it("filters garbage reads and enforces multi-frame consensus before accepting", () => {
+    expect(isPlausibleRegNo("123")).toBe(false);
+    expect(isPlausibleRegNo("99230041001")).toBe(true);
+
+    const tracker = createScanConsensusTracker({
+      windowMs: 1500,
+      rosterThreshold: 2,
+      unknownThreshold: 3,
+    });
+    const known = new Set(["99230041001"]);
+
+    // Garbage short scan ignored
+    expect(tracker.push("42", known, 1000).accepted).toBe(false);
+
+    // Known roster ID requires 2 matching reads
+    const k1 = tracker.push("99230041001", known, 1100);
+    expect(k1.accepted).toBe(false);
+    expect(k1.hits).toBe(1);
+    expect(k1.required).toBe(2);
+
+    const k2 = tracker.push("*99230041001*", known, 1400);
+    expect(k2.accepted).toBe(true);
+    expect(k2.regNo).toBe("99230041001");
+
+    // Unknown plausible ID requires 3 matching reads
+    expect(tracker.push("99230049999", known, 2000).accepted).toBe(false);
+    expect(tracker.push("99230049999", known, 2300).accepted).toBe(false);
+    // Timeout resets counter
+    expect(tracker.push("99230049999", known, 5000).hits).toBe(1);
+    expect(tracker.push("99230049999", known, 5300).hits).toBe(2);
+    expect(tracker.push("99230049999", known, 5600).accepted).toBe(true);
   });
 });

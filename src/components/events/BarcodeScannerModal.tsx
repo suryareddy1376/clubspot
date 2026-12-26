@@ -15,9 +15,11 @@ import {
 } from "@phosphor-icons/react";
 import type { EventMarkRow } from "@/lib/types/database";
 import {
+  createScanConsensusTracker,
   lookupScannedParticipant,
   type BarcodeLookupResult,
 } from "@/lib/attendance/barcode";
+import { normalizeRegNo } from "@/lib/validation/schemas";
 import { formatYearOfStudy } from "@/lib/domain/departments";
 import { formatDateTime } from "@/lib/utils/format";
 import { useOriginStyle } from "@/lib/motion/origin";
@@ -38,18 +40,13 @@ type NativeBarcodeDetectorCtor = new (options?: {
   formats?: string[];
 }) => NativeBarcodeDetector;
 
-const SUPPORTED_FORMATS = [
-  "code_128",
-  "code_39",
-  "code_93",
-  "codabar",
-  "ean_13",
-  "ean_8",
-  "itf",
-  "upc_a",
-  "upc_e",
-  "qr_code",
-];
+// Focused high-reliability symbologies (drops ean_8/upc_e/itf/codabar that
+// frequently misread partial Code 128/Code 39 bars as random short numbers).
+const SUPPORTED_FORMATS = ["code_128", "code_39", "code_93", "qr_code"];
+
+const SCAN_INTERVAL_MS = 260;
+const POST_ACTION_SETTLE_MS = 900;
+const SAME_CARD_COOLDOWN_MS = 3000;
 
 function playTone(kind: "scan" | "confirm" | "error") {
   if (typeof window === "undefined") return;
@@ -78,6 +75,33 @@ function playTone(kind: "scan" | "confirm" | "error") {
   }
 }
 
+/**
+ * Crops the video frame to ONLY the central reticle band so stray barcodes,
+ * neighboring IDs, or background text cannot trigger false scans.
+ */
+function cropVideoReticleToCanvas(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement
+): boolean {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) return false;
+
+  const cropW = Math.round(vw * 0.84);
+  const cropH = Math.round(vh * 0.34);
+  const cropX = Math.round((vw - cropW) / 2);
+  const cropY = Math.round((vh - cropH) / 2);
+
+  if (canvas.width !== cropW || canvas.height !== cropH) {
+    canvas.width = cropW;
+    canvas.height = cropH;
+  }
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+  return true;
+}
+
 export interface BarcodeScannerModalProps {
   open: boolean;
   contextLabel: string; // e.g. "Overall Attendance" or "Session 1"
@@ -104,13 +128,27 @@ export function BarcodeScannerModal({
 }: BarcodeScannerModalProps) {
   const originStyle = useOriginStyle(open);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const roiCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const manualInputRef = React.useRef<HTMLInputElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
-  const lastScanRef = React.useRef<{ value: string; time: number }>({
+  const lastAcceptedRef = React.useRef<{ value: string; time: number }>({
     value: "",
     time: 0,
   });
+  const pauseUntilRef = React.useRef<number>(0);
   const verificationOpenRef = React.useRef(false);
+  const consensusRef = React.useRef(
+    createScanConsensusTracker({
+      windowMs: 1600,
+      rosterThreshold: 2,
+      unknownThreshold: 3,
+    })
+  );
+
+  const rosterRegNoSet = React.useMemo(
+    () => new Set(roster.map((r) => normalizeRegNo(r.reg_no))),
+    [roster]
+  );
 
   const [mounted, setMounted] = React.useState(false);
   const [cameraActive, setCameraActive] = React.useState(false);
@@ -118,6 +156,17 @@ export function BarcodeScannerModal({
   const [engineLabel, setEngineLabel] = React.useState<string>("");
   const [torchSupported, setTorchSupported] = React.useState(false);
   const [torchOn, setTorchOn] = React.useState(false);
+  const [zoomSupported, setZoomSupported] = React.useState(false);
+  const [zoomRange, setZoomRange] = React.useState<{ min: number; max: number }>({
+    min: 1,
+    max: 1,
+  });
+  const [zoomLevel, setZoomLevel] = React.useState(1);
+  const [scanProgress, setScanProgress] = React.useState<{
+    regNo: string;
+    hits: number;
+    required: number;
+  } | null>(null);
 
   const [manualValue, setManualValue] = React.useState("");
   const [verification, setVerification] =
@@ -136,19 +185,29 @@ export function BarcodeScannerModal({
     verificationOpenRef.current = Boolean(verification);
   }, [verification]);
 
-  const handleRawScan = React.useCallback(
+  const dismissVerification = React.useCallback(() => {
+    consensusRef.current.reset();
+    setScanProgress(null);
+    setVerification(null);
+    setActionError(null);
+    pauseUntilRef.current = Date.now() + POST_ACTION_SETTLE_MS;
+    manualInputRef.current?.focus();
+  }, []);
+
+  const acceptScan = React.useCallback(
     (raw: string, bypassCooldown = false) => {
       if (!raw || !raw.trim()) return;
       const now = Date.now();
       if (
         !bypassCooldown &&
-        raw === lastScanRef.current.value &&
-        now - lastScanRef.current.time < 2500
+        raw === lastAcceptedRef.current.value &&
+        now - lastAcceptedRef.current.time < SAME_CARD_COOLDOWN_MS
       ) {
         return;
       }
-      lastScanRef.current = { value: raw, time: now };
+      lastAcceptedRef.current = { value: raw, time: now };
       setActionError(null);
+      setScanProgress(null);
 
       const result = lookupScannedParticipant({
         rawValue: raw,
@@ -171,6 +230,27 @@ export function BarcodeScannerModal({
     [roster, isPresent]
   );
 
+  const handleCameraCandidate = React.useCallback(
+    (raw: string) => {
+      const now = Date.now();
+      if (verificationOpenRef.current || now < pauseUntilRef.current) return;
+
+      const check = consensusRef.current.push(raw, rosterRegNoSet, now);
+      if (!check.regNo) return;
+
+      if (check.accepted) {
+        acceptScan(check.regNo);
+      } else {
+        setScanProgress({
+          regNo: check.regNo,
+          hits: check.hits,
+          required: check.required,
+        });
+      }
+    },
+    [rosterRegNoSet, acceptScan]
+  );
+
   // Stop camera helper
   const stopCamera = React.useCallback(() => {
     const stream = streamRef.current;
@@ -183,8 +263,12 @@ export function BarcodeScannerModal({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    consensusRef.current.reset();
+    setScanProgress(null);
     setTorchOn(false);
     setTorchSupported(false);
+    setZoomSupported(false);
+    setZoomLevel(1);
   }, []);
 
   // Manage Escape key
@@ -199,7 +283,7 @@ export function BarcodeScannerModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, actionBusy, onClose]);
 
-  // Manage camera scanning lifecycle (native BarcodeDetector -> @zxing/browser fallback)
+  // Manage camera scanning lifecycle with HD autofocus, ROI crop & multi-frame consensus
   React.useEffect(() => {
     if (!open || !cameraActive) {
       stopCamera();
@@ -207,8 +291,44 @@ export function BarcodeScannerModal({
     }
 
     let cancelled = false;
-    let rafId: number | null = null;
-    let zxingControls: { stop: () => void } | null = null;
+    let timerId: number | null = null;
+
+    async function configureTrackCapabilities(track: MediaStreamTrack | undefined) {
+      if (!track) return;
+      const caps = track.getCapabilities?.() as
+        | {
+            torch?: boolean;
+            focusMode?: string[];
+            zoom?: { min: number; max: number; step?: number };
+          }
+        | undefined;
+
+      setTorchSupported(Boolean(caps?.torch));
+
+      if (caps?.focusMode?.includes("continuous")) {
+        try {
+          await track.applyConstraints({
+            advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+          });
+        } catch {
+          // Focus mode unsupported at runtime
+        }
+      }
+
+      if (caps?.zoom && caps.zoom.max > caps.zoom.min) {
+        const defaultZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.5));
+        setZoomSupported(true);
+        setZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
+        setZoomLevel(defaultZoom);
+        try {
+          await track.applyConstraints({
+            advanced: [{ zoom: defaultZoom } as MediaTrackConstraintSet],
+          });
+        } catch {
+          setZoomLevel(caps.zoom.min);
+        }
+      }
+    }
 
     async function startCamera() {
       setCameraError(null);
@@ -224,6 +344,32 @@ export function BarcodeScannerModal({
       }
 
       try {
+        // Request HD resolution + continuous autofocus for crisp 1D ID barcodes
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { min: 640, ideal: 1920 },
+            height: { min: 480, ideal: 1080 },
+          },
+          audio: false,
+        });
+        if (cancelled) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
+        }
+
+        streamRef.current = stream;
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          await video.play();
+        }
+        await configureTrackCapabilities(stream.getVideoTracks()[0]);
+
+        const roiCanvas =
+          roiCanvasRef.current ?? document.createElement("canvas");
+        roiCanvasRef.current = roiCanvas;
+
         const nativeCtor = (
           window as unknown as {
             BarcodeDetector?: NativeBarcodeDetectorCtor;
@@ -231,96 +377,76 @@ export function BarcodeScannerModal({
         ).BarcodeDetector;
 
         if (nativeCtor) {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-            audio: false,
-          });
-          if (cancelled) {
-            for (const t of stream.getTracks()) t.stop();
-            return;
-          }
-          streamRef.current = stream;
-          const video = videoRef.current;
-          if (video) {
-            video.srcObject = stream;
-            await video.play();
-          }
-
-          const track = stream.getVideoTracks()[0];
-          const caps = track?.getCapabilities?.() as
-            | { torch?: boolean }
-            | undefined;
-          setTorchSupported(Boolean(caps?.torch));
-          setEngineLabel("Native scanner");
-
+          setEngineLabel("HD Native");
           const detector = new nativeCtor({ formats: SUPPORTED_FORMATS });
-          let lastFrame = 0;
 
-          const scanLoop = async (ts: number) => {
+          const loop = async () => {
             if (cancelled) return;
             if (
               video &&
               video.readyState >= 2 &&
               !verificationOpenRef.current &&
-              ts - lastFrame > 140
+              Date.now() >= pauseUntilRef.current &&
+              cropVideoReticleToCanvas(video, roiCanvas)
             ) {
-              lastFrame = ts;
               try {
-                const hits = await detector.detect(video);
+                const hits = await detector.detect(roiCanvas);
                 const firstValue = hits[0]?.rawValue;
                 if (firstValue) {
-                  handleRawScan(firstValue);
+                  handleCameraCandidate(firstValue);
                 }
               } catch {
                 // Transient detection error; continue polling
               }
             }
-            rafId = window.requestAnimationFrame((nextTs) => {
-              void scanLoop(nextTs);
-            });
+            if (!cancelled) {
+              timerId = window.setTimeout(() => void loop(), SCAN_INTERVAL_MS);
+            }
           };
-          rafId = window.requestAnimationFrame((ts) => {
-            void scanLoop(ts);
-          });
+          timerId = window.setTimeout(() => void loop(), 350);
         } else {
-          setEngineLabel("Universal scanner");
-          const { BrowserMultiFormatReader } = await import("@zxing/browser");
-          if (cancelled || !videoRef.current) return;
-          const reader = new BrowserMultiFormatReader();
-          const controls = await reader.decodeFromConstraints(
-            {
-              video: {
-                facingMode: { ideal: "environment" },
-              },
-              audio: false,
-            },
-            videoRef.current,
-            (result) => {
-              if (cancelled || verificationOpenRef.current) return;
-              const text = result?.getText?.();
-              if (text) {
-                handleRawScan(text);
+          setEngineLabel("HD Universal");
+          const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] =
+            await Promise.all([
+              import("@zxing/browser"),
+              import("@zxing/library"),
+            ]);
+          if (cancelled || !video) return;
+
+          const hints = new Map();
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.CODE_93,
+            BarcodeFormat.QR_CODE,
+          ]);
+          hints.set(DecodeHintType.TRY_HARDER, true);
+
+          const reader = new BrowserMultiFormatReader(hints);
+
+          const loop = async () => {
+            if (cancelled) return;
+            if (
+              video.readyState >= 2 &&
+              !verificationOpenRef.current &&
+              Date.now() >= pauseUntilRef.current &&
+              cropVideoReticleToCanvas(video, roiCanvas)
+            ) {
+              try {
+                const result = reader.decodeFromCanvas(roiCanvas);
+                const text = result?.getText?.();
+                if (text) {
+                  handleCameraCandidate(text);
+                }
+              } catch {
+                // NotFoundException on empty/blurry frames — keep polling cleanly
               }
             }
-          );
-          if (cancelled) {
-            controls.stop();
-            return;
-          }
-          zxingControls = controls;
-          const activeStream = videoRef.current?.srcObject as MediaStream | null;
-          if (activeStream) {
-            streamRef.current = activeStream;
-            const track = activeStream.getVideoTracks()[0];
-            const caps = track?.getCapabilities?.() as
-              | { torch?: boolean }
-              | undefined;
-            setTorchSupported(Boolean(caps?.torch));
-          }
+            if (!cancelled) {
+              timerId = window.setTimeout(() => void loop(), SCAN_INTERVAL_MS);
+            }
+          };
+          timerId = window.setTimeout(() => void loop(), 350);
         }
       } catch (err) {
         if (cancelled) return;
@@ -337,16 +463,17 @@ export function BarcodeScannerModal({
 
     return () => {
       cancelled = true;
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (zxingControls) zxingControls.stop();
+      if (timerId !== null) window.clearTimeout(timerId);
       stopCamera();
     };
-  }, [open, cameraActive, handleRawScan, stopCamera]);
+  }, [open, cameraActive, handleCameraCandidate, stopCamera]);
 
   // Reset modal state on close
   React.useEffect(() => {
     if (!open) {
       setCameraActive(false);
+      consensusRef.current.reset();
+      setScanProgress(null);
       setVerification(null);
       setActionError(null);
       setCameraError(null);
@@ -368,10 +495,24 @@ export function BarcodeScannerModal({
     }
   }
 
+  async function cycleZoom() {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !zoomSupported) return;
+    const next = zoomLevel >= 2 ? 1 : zoomLevel >= 1.4 ? Math.min(zoomRange.max, 2.2) : Math.min(zoomRange.max, 1.5);
+    try {
+      await track.applyConstraints({
+        advanced: [{ zoom: next } as MediaTrackConstraintSet],
+      });
+      setZoomLevel(next);
+    } catch {
+      // Ignore unsupported zoom constraint
+    }
+  }
+
   function handleManualSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!manualValue.trim()) return;
-    handleRawScan(manualValue, true);
+    acceptScan(manualValue, true);
     setManualValue("");
   }
 
@@ -401,8 +542,7 @@ export function BarcodeScannerModal({
         ...prev.filter((i) => i.regNo !== row.reg_no),
       ].slice(0, 5)
     );
-    setVerification(null);
-    manualInputRef.current?.focus();
+    dismissVerification();
   }
 
   async function handleConfirmTeam(
@@ -435,8 +575,7 @@ export function BarcodeScannerModal({
         ...prev,
       ].slice(0, 5)
     );
-    setVerification(null);
-    manualInputRef.current?.focus();
+    dismissVerification();
   }
 
   if (!open || !mounted) return null;
@@ -457,7 +596,7 @@ export function BarcodeScannerModal({
     >
       <div
         style={originStyle}
-        className="motion-origin w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4 shadow-2xl"
+        className="motion-origin w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4 shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
@@ -477,7 +616,7 @@ export function BarcodeScannerModal({
               </h2>
             </div>
             <p className="caption-4 text-[var(--text-secondary)]">
-              Marking into <strong>{contextLabel}</strong> · Verify details before confirming.
+              Marking into <strong>{contextLabel}</strong> · Hold barcode inside the box until locked.
             </p>
           </div>
           <button
@@ -500,17 +639,36 @@ export function BarcodeScannerModal({
                 muted
                 className="w-full h-full object-cover"
               />
-              {/* Scanning reticle */}
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                <div className="w-full max-w-xs h-24 rounded-lg border-2 border-[var(--accent-primary)] shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] flex items-center justify-center">
-                  <span className="h-0.5 w-[90%] bg-[var(--accent-primary)]/90 animate-pulse" />
+              {/* Scanning reticle matching the exact cropped ROI (84% × 34%) */}
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <div className="w-[84%] h-[34%] rounded-lg border-2 border-[var(--accent-primary)] shadow-[0_0_0_9999px_rgba(0,0,0,0.58)] flex items-center justify-center">
+                  <span className="h-0.5 w-[92%] bg-[var(--accent-primary)]/90 animate-pulse" />
                 </div>
+                {scanProgress ? (
+                  <span className="mt-2 rounded-full bg-black/85 border border-[var(--accent-border)] px-3 py-1 caption-5 font-mono text-[var(--accent-text)]">
+                    Hold steady… {scanProgress.regNo} ({scanProgress.hits}/{scanProgress.required})
+                  </span>
+                ) : (
+                  <span className="mt-2 rounded-full bg-black/70 px-3 py-1 caption-5 text-white/85">
+                    Align only the barcode inside the frame
+                  </span>
+                )}
               </div>
               <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                 <span className="rounded-full bg-black/70 px-2.5 py-1 caption-5 font-mono text-white">
                   {engineLabel || "Camera active"}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  {zoomSupported ? (
+                    <button
+                      type="button"
+                      onClick={() => void cycleZoom()}
+                      aria-label="Cycle camera zoom"
+                      className="h-9 px-2.5 inline-flex items-center justify-center rounded-full border border-white/25 bg-black/70 caption-5 font-mono text-white"
+                    >
+                      {zoomLevel.toFixed(1)}×
+                    </button>
+                  ) : null}
                   {torchSupported ? (
                     <button
                       type="button"
@@ -531,7 +689,7 @@ export function BarcodeScannerModal({
                     onClick={() => setCameraActive(false)}
                     className="rounded-full bg-black/70 border border-white/25 px-3 py-1.5 caption-5 font-medium text-white"
                   >
-                    Stop camera
+                    Stop
                   </button>
                 </div>
               </div>
@@ -567,7 +725,7 @@ export function BarcodeScannerModal({
               type="text"
               autoComplete="off"
               aria-label="Scan with USB reader or enter registration number"
-              placeholder="USB scan or type Reg No & press Enter"
+              placeholder="USB scan or type Reg No…"
               value={manualValue}
               onChange={(e) => setManualValue(e.target.value)}
               className="pl-10 min-h-[46px] font-mono"
@@ -611,10 +769,7 @@ export function BarcodeScannerModal({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => {
-                    setVerification(null);
-                    manualInputRef.current?.focus();
-                  }}
+                  onClick={dismissVerification}
                 >
                   Scan next ID
                 </Button>
@@ -676,10 +831,7 @@ export function BarcodeScannerModal({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setVerification(null);
-                      manualInputRef.current?.focus();
-                    }}
+                    onClick={dismissVerification}
                   >
                     Scan next ID
                   </Button>
@@ -763,10 +915,7 @@ export function BarcodeScannerModal({
                     variant="secondary"
                     size="touch"
                     disabled={actionBusy}
-                    onClick={() => {
-                      setVerification(null);
-                      manualInputRef.current?.focus();
-                    }}
+                    onClick={dismissVerification}
                   >
                     Cancel
                   </Button>

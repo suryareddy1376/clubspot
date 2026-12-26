@@ -364,13 +364,13 @@ export function HolographicMemberPass() {
       onPointerLeave={handlePointerUpOrLeave}
       onPointerUp={handlePointerUpOrLeave}
       onPointerCancel={handlePointerUpOrLeave}
-      className="home-pass-stage relative mx-auto w-full max-w-[430px] pt-7 pb-3 sm:pt-8 sm:pb-6 px-2 sm:px-0 select-none"
+      className="home-pass-stage relative mx-auto w-full max-w-[430px] pt-14 pb-14 sm:pt-14 sm:pb-14 px-2 sm:px-0 select-none"
       aria-label="Interactive ClubSpot member pass preview card"
     >
-      {/* Floating depth chip 1 around the card (top-left on both mobile & desktop) */}
+      {/* Floating depth chip 1 (clear above top edge, never covers card text or logo) */}
       <div
         aria-hidden="true"
-        className="home-pass-chip-a flex absolute top-0 left-1 sm:-top-3 sm:-left-6 lg:-left-10 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 backdrop-blur-sm"
+        className="home-pass-chip-a flex absolute top-0 left-1 sm:top-0 sm:-left-6 lg:-left-10 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
       >
         <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
           <UsersThree size={13} weight="bold" className="sm:hidden" />
@@ -386,10 +386,10 @@ export function HolographicMemberPass() {
         </div>
       </div>
 
-      {/* Floating depth chip 2 around the card (bottom-right on both mobile & desktop) */}
+      {/* Floating depth chip 2 (clear below bottom edge, never covers card text or logo) */}
       <div
         aria-hidden="true"
-        className="home-pass-chip-b flex absolute bottom-2 right-1 sm:bottom-3 sm:-right-4 lg:-right-9 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 backdrop-blur-sm"
+        className="home-pass-chip-b flex absolute bottom-0 right-1 sm:bottom-0 sm:-right-4 lg:-right-9 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
       >
         <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
           <LockKey size={13} weight="bold" className="sm:hidden" />

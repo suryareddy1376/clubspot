@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarPlus,
-  CaretDown,
   ChartBar,
   Check,
   CheckCircle,
@@ -23,6 +22,11 @@ import type { MemberRole } from "@/lib/types/database";
 import { BrandLockup } from "@/components/shared/BrandLockup";
 import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
 import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
+import {
+  HomeAccordionItem,
+  SectionReveal,
+  SlidingTabs,
+} from "@/components/home/HomeTransitions";
 
 export interface MainLandingClientProps {
   signedInRole: MemberRole | null;
@@ -413,6 +417,63 @@ export function MainLandingClient({
   );
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [mobileMenuClosing, setMobileMenuClosing] = React.useState(false);
+  const menuCloseTimerRef = React.useRef<number | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+
+  // Passive touchstart listener so iOS Safari fires :active press states (39-button-press-and-hover.md)
+  React.useEffect(() => {
+    const noop = () => {};
+    document.addEventListener("touchstart", noop, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", noop);
+      if (menuCloseTimerRef.current) window.clearTimeout(menuCloseTimerRef.current);
+    };
+  }, []);
+
+  const setMenuState = React.useCallback((open: boolean) => {
+    if (menuCloseTimerRef.current) {
+      window.clearTimeout(menuCloseTimerRef.current);
+      menuCloseTimerRef.current = null;
+    }
+    if (open) {
+      setMobileMenuClosing(false);
+      setMobileMenuOpen(true);
+    } else {
+      setMobileMenuOpen(false);
+      setMobileMenuClosing(true);
+      const closeMs =
+        parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--dropdown-close-dur"
+          )
+        ) || 150;
+      menuCloseTimerRef.current = window.setTimeout(() => {
+        setMobileMenuClosing(false);
+        menuCloseTimerRef.current = null;
+      }, closeMs);
+    }
+  }, []);
+
+  // Lock page scroll and close on Escape while mobile menu is open
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuState(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen, setMenuState]);
 
   // Section 7: scroll-driven flatten for tilted dashboard frame (pure CSS transform)
   const previewWrapRef = React.useRef<HTMLDivElement | null>(null);
@@ -528,8 +589,20 @@ export function MainLandingClient({
 
   return (
     <div className="min-h-screen overflow-x-clip bg-white text-[#4B5563]">
+      {/* Dark dimmed overlay covering the entire page behind the open mobile menu */}
+      <div
+        aria-hidden="true"
+        onClick={() => setMenuState(false)}
+        className={[
+          "md:hidden fixed inset-0 z-40 bg-[#111827]/50 transition-opacity duration-200 motion-reduce:transition-none",
+          mobileMenuOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none",
+        ].join(" ")}
+      />
+
       {/* 1. NAVBAR: Frosted white with clean slide-down mobile menu */}
-      <header className="sticky top-0 z-40 border-b border-[#F1E3D7] bg-white/85 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-[#F1E3D7] bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <BrandLockup />
 
@@ -551,20 +624,21 @@ export function MainLandingClient({
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href={portalHref}
-              className="home-btn-primary home-focus hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap"
+              className="home-btn-primary t-press home-focus hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap"
             >
               <span>{primaryCtaLabel}</span>
               <ArrowRight size={15} weight="bold" aria-hidden="true" />
             </Link>
 
             <button
+              ref={menuButtonRef}
               type="button"
               aria-label={
                 mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
               }
               aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="home-focus inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#FED7AA] bg-[#FFF7ED] text-[#111827]"
+              onClick={() => setMenuState(!mobileMenuOpen)}
+              className="t-press t-press--icon home-focus inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#FED7AA] bg-[#FFF7ED] text-[#111827]"
             >
               {mobileMenuOpen ? (
                 <X size={20} weight="bold" aria-hidden="true" />
@@ -575,51 +649,54 @@ export function MainLandingClient({
           </div>
         </div>
 
-        {/* Clean animated slide-down mobile menu */}
+        {/* Origin-aware dropdown mobile menu (solid #FFFFFF, light soft shadow, above all content) */}
         <div
-          className="home-mobile-menu md:hidden"
-          data-open={mobileMenuOpen}
+          className="md:hidden absolute left-0 right-0 top-[72px] z-50 px-4 pt-2 pointer-events-none"
           aria-hidden={!mobileMenuOpen}
         >
-          <div className="home-mobile-menu-inner">
-            <nav
-              aria-label="Mobile sections"
-              className="border-t border-[#F1E3D7] bg-white/95 backdrop-blur-md px-4 py-4 space-y-1.5"
-            >
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  tabIndex={mobileMenuOpen ? 0 : -1}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="home-focus flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
-                >
-                  {link.label}
-                </a>
-              ))}
-              <div className="pt-3 mt-1 border-t border-[#F1E3D7] flex flex-col gap-2">
+          <nav
+            aria-label="Mobile sections"
+            data-origin="top-right"
+            style={{ backgroundColor: "#FFFFFF" }}
+            className={[
+              "t-dropdown rounded-2xl border border-[#F1E3D7] bg-[#FFFFFF] p-3 space-y-1 shadow-[0_18px_40px_-14px_rgba(17,24,39,0.22)]",
+              mobileMenuOpen ? "is-open" : "",
+              mobileMenuClosing ? "is-closing" : "",
+            ].join(" ")}
+          >
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                tabIndex={mobileMenuOpen ? 0 : -1}
+                onClick={() => setMenuState(false)}
+                className="home-focus flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
+              >
+                {link.label}
+              </a>
+            ))}
+            <div className="pt-2.5 mt-1 border-t border-[#F1E3D7] flex flex-col gap-2">
+              <Link
+                href={portalHref}
+                tabIndex={mobileMenuOpen ? 0 : -1}
+                onClick={() => setMenuState(false)}
+                className="home-btn-primary t-press home-focus inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold"
+              >
+                <span>{primaryCtaLabel}</span>
+                <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              </Link>
+              {signedInRole ? (
                 <Link
-                  href={portalHref}
+                  href="/login"
                   tabIndex={mobileMenuOpen ? 0 : -1}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="home-btn-primary home-focus inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold"
+                  onClick={() => setMenuState(false)}
+                  className="t-press home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#FED7AA] px-4 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
                 >
-                  <span>{primaryCtaLabel}</span>
-                  <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                  Switch account
                 </Link>
-                {signedInRole ? (
-                  <Link
-                    href="/login"
-                    tabIndex={mobileMenuOpen ? 0 : -1}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#FED7AA] px-4 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
-                  >
-                    Switch account
-                  </Link>
-                ) : null}
-              </div>
-            </nav>
-          </div>
+              ) : null}
+            </div>
+          </nav>
         </div>
       </header>
 
@@ -665,7 +742,7 @@ export function MainLandingClient({
                 <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
                   <a
                     href="#walkthrough"
-                    className="home-btn-primary home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold"
+                    className="home-btn-primary t-press home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold"
                   >
                     <span>Start Step-by-Step Guide</span>
                     <ArrowRight size={16} weight="bold" aria-hidden="true" />
@@ -673,7 +750,7 @@ export function MainLandingClient({
 
                   <Link
                     href={portalHref}
-                    className="home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#FED7AA] bg-white px-6 text-sm font-semibold text-[#111827] hover:bg-[#FFF7ED] hover:border-[#FDBA74] transition-colors shadow-[0_4px_0_0_#FED7AA,0_10px_20px_-14px_rgba(194,65,12,0.28)]"
+                    className="t-press home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#FED7AA] bg-white px-6 text-sm font-semibold text-[#111827] hover:bg-[#FFF7ED] hover:border-[#FDBA74] shadow-[0_6px_18px_-10px_rgba(194,65,12,0.18)]"
                   >
                     <span>
                       {signedInRole
@@ -817,47 +894,23 @@ export function MainLandingClient({
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-              <div className="space-y-2 max-w-2xl">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
-                  Step-by-step walkthrough
-                </p>
-                <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
-                  How to run an event from setup to export
-                </h2>
-              </div>
+              <SectionReveal
+                eyebrow="Step-by-step walkthrough"
+                heading="How to run an event from setup to export"
+                className="max-w-2xl"
+              />
 
-              <div
-                role="tablist"
-                aria-label="Filter walkthrough by role"
-                className="inline-flex flex-wrap items-center p-1 rounded-full border border-[#FED7AA] bg-white self-start shadow-[0_6px_16px_-12px_rgba(194,65,12,0.22)]"
-              >
-                {(
-                  [
-                    { id: "all", label: "All Steps (6)" },
-                    { id: "superior", label: "Superior (6)" },
-                    { id: "member", label: "Member (1)" },
-                  ] as const
-                ).map((tab) => {
-                  const selected = roleFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => handleRoleFilterChange(tab.id)}
-                      className={[
-                        "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
-                        selected
-                          ? "bg-[#C2410C] text-white"
-                          : "text-[#4B5563] hover:text-[#111827]",
-                      ].join(" ")}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <SlidingTabs
+                label="Filter walkthrough by role"
+                value={roleFilter}
+                onChange={handleRoleFilterChange}
+                options={[
+                  { id: "all", label: "All Steps (6)" },
+                  { id: "superior", label: "Superior (6)" },
+                  { id: "member", label: "Member (1)" },
+                ]}
+                className="self-start"
+              />
             </div>
 
             {roleFilter === "member" ? (
@@ -1192,14 +1245,11 @@ export function MainLandingClient({
           className="scroll-mt-20 bg-white py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
-            <div className="space-y-2 max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
-                Roles &amp; access
-              </p>
-              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
-                Two club roles, enforced in Postgres
-              </h2>
-            </div>
+            <SectionReveal
+              eyebrow="Roles & access"
+              heading="Two club roles, enforced in Postgres"
+              className="max-w-2xl"
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
               {/* Superior: solid orange 3D card */}
@@ -1287,14 +1337,11 @@ export function MainLandingClient({
           className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="space-y-2 max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
-                Permissions matrix
-              </p>
-              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
-                Exact access by role
-              </h2>
-            </div>
+            <SectionReveal
+              eyebrow="Permissions matrix"
+              heading="Exact access by role"
+              className="max-w-2xl"
+            />
 
             {/* Desktop table (md+) */}
             <div className="hidden md:block home-table-shell overflow-hidden">
@@ -1387,49 +1434,22 @@ export function MainLandingClient({
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
-              <div className="space-y-2">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
-                  Workspace preview
-                </p>
-                <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
-                  See what each role sees
-                </h2>
-              </div>
+              <SectionReveal
+                eyebrow="Workspace preview"
+                heading="See what each role sees"
+              />
 
-              <div
-                role="tablist"
-                aria-label="Preview workspace role"
-                className="inline-flex items-center p-1 rounded-full border border-[#FED7AA] bg-[#FFF7ED] self-start"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={previewRole === "superior"}
-                  onClick={() => setPreviewRole("superior")}
-                  className={[
-                    "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors",
-                    previewRole === "superior"
-                      ? "bg-[#C2410C] text-white"
-                      : "text-[#4B5563] hover:text-[#111827]",
-                  ].join(" ")}
-                >
-                  Superior view
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={previewRole === "member"}
-                  onClick={() => setPreviewRole("member")}
-                  className={[
-                    "home-focus min-h-[40px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors",
-                    previewRole === "member"
-                      ? "bg-[#C2410C] text-white"
-                      : "text-[#4B5563] hover:text-[#111827]",
-                  ].join(" ")}
-                >
-                  Member view
-                </button>
-              </div>
+              <SlidingTabs
+                label="Preview workspace role"
+                value={previewRole}
+                onChange={setPreviewRole}
+                variant="soft"
+                options={[
+                  { id: "superior", label: "Superior view" },
+                  { id: "member", label: "Member view" },
+                ]}
+                className="self-start"
+              />
             </div>
 
             <div ref={previewWrapRef} className="home-browser-perspective">
@@ -1523,51 +1543,23 @@ export function MainLandingClient({
           className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-10">
-            <div className="space-y-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
-                Rules &amp; FAQ
-              </p>
-              <h2 className="home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
-                Quick answers before event day
-              </h2>
-            </div>
+            <SectionReveal
+              eyebrow="Rules & FAQ"
+              heading="Quick answers before event day"
+            />
 
             <div className="space-y-3.5">
-              {FAQ_ITEMS.map((item, idx) => {
-                const isOpen = openFaqIndex === idx;
-                return (
-                  <div
-                    key={item.q}
-                    data-open={isOpen}
-                    className="home-faq-item overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() =>
-                        setOpenFaqIndex((prev) => (prev === idx ? null : idx))
-                      }
-                      className="home-focus w-full min-h-[60px] flex items-center justify-between gap-4 px-5 sm:px-6 py-4 text-left text-sm sm:text-base font-semibold text-[#111827] hover:text-[#C2410C] transition-colors"
-                    >
-                      <span>{item.q}</span>
-                      <CaretDown
-                        size={18}
-                        weight="bold"
-                        aria-hidden="true"
-                        className={[
-                          "shrink-0 text-[#EA580C] transition-transform duration-200",
-                          isOpen ? "rotate-180" : "",
-                        ].join(" ")}
-                      />
-                    </button>
-                    {isOpen ? (
-                      <div className="px-5 sm:px-6 pb-5 pt-1 text-sm sm:text-base leading-relaxed text-[#4B5563] border-t border-[#F1E3D7]">
-                        {item.a}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+              {FAQ_ITEMS.map((item, idx) => (
+                <HomeAccordionItem
+                  key={item.q}
+                  question={item.q}
+                  answer={item.a}
+                  open={openFaqIndex === idx}
+                  onToggle={() =>
+                    setOpenFaqIndex((prev) => (prev === idx ? null : idx))
+                  }
+                />
+              ))}
             </div>
           </div>
         </section>
@@ -1586,7 +1578,7 @@ export function MainLandingClient({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
               <Link
                 href={portalHref}
-                className="home-focus-light inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] transition-colors shadow-[0_4px_0_0_rgba(124,45,18,0.45),0_14px_28px_-14px_rgba(67,20,7,0.6)]"
+                className="t-press home-focus-light inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] shadow-[0_4px_0_0_rgba(124,45,18,0.45),0_14px_28px_-14px_rgba(67,20,7,0.6)]"
               >
                 <span>
                   {signedInRole ? primaryCtaLabel : "Sign in to start"}
@@ -1595,7 +1587,7 @@ export function MainLandingClient({
               </Link>
               <a
                 href="#walkthrough"
-                className="home-focus-light inline-flex min-h-[48px] items-center justify-center rounded-full border border-white/40 px-6 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+                className="t-press home-focus-light inline-flex min-h-[48px] items-center justify-center rounded-full border border-white/40 px-6 text-sm font-semibold text-white hover:bg-white/10"
               >
                 Start Step-by-Step Guide
               </a>

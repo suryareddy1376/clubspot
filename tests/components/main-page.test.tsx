@@ -149,4 +149,26 @@ describe("Main page (/) and /login route linkage", () => {
     expect(container.innerHTML).not.toMatch(/super_admin/i);
     expect(container.innerHTML).not.toMatch(/super admin/i);
   });
+
+  it("renders ThemeSwitcher in the home navbar and toggles between dark and light themes", () => {
+    window.localStorage.setItem("clubspot-theme", "dark");
+    render(
+      <MainLandingClient signedInRole={null} signedInName={null} />
+    );
+
+    const switcher = screen.getByRole("button", { name: /Change theme/i });
+    expect(switcher).toBeInTheDocument();
+    expect(switcher).toHaveAttribute(
+      "aria-label",
+      "Change theme (current: Dark, next: Light)"
+    );
+
+    fireEvent.click(switcher);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("clubspot-theme")).toBe("light");
+    expect(switcher).toHaveAttribute(
+      "aria-label",
+      "Change theme (current: Light, next: System)"
+    );
+  });
 });

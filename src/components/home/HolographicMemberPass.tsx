@@ -370,17 +370,17 @@ export function HolographicMemberPass() {
       {/* Floating depth chip 1 (clear above top edge, never covers card text or logo) */}
       <div
         aria-hidden="true"
-        className="home-pass-chip-a flex absolute top-0 left-1 sm:top-0 sm:-left-6 lg:-left-10 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
+        className="home-pass-chip-a flex absolute top-0 left-1 sm:top-0 sm:-left-6 lg:-left-10 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
       >
-        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
+        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--h-surface-tint)] text-[var(--h-accent-text)] border border-[var(--h-border-strong)]">
           <UsersThree size={13} weight="bold" className="sm:hidden" />
           <UsersThree size={16} weight="bold" className="hidden sm:block" />
         </span>
         <div className="leading-tight">
-          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[#111827] whitespace-nowrap">
+          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[var(--h-ink)] whitespace-nowrap">
             reg_no keyed
           </p>
-          <p className="hidden sm:block text-[11px] text-[#4B5563]">
+          <p className="hidden sm:block text-[11px] text-[var(--h-body)]">
             0 duplicate rows
           </p>
         </div>
@@ -389,17 +389,17 @@ export function HolographicMemberPass() {
       {/* Floating depth chip 2 (clear below bottom edge, never covers card text or logo) */}
       <div
         aria-hidden="true"
-        className="home-pass-chip-b flex absolute bottom-0 right-1 sm:bottom-0 sm:-right-4 lg:-right-9 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[#FED7AA] bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
+        className="home-pass-chip-b flex absolute bottom-0 right-1 sm:bottom-0 sm:-right-4 lg:-right-9 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
       >
-        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
+        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--h-surface-tint)] text-[var(--h-accent-text)] border border-[var(--h-border-strong)]">
           <LockKey size={13} weight="bold" className="sm:hidden" />
           <LockKey size={16} weight="bold" className="hidden sm:block" />
         </span>
         <div className="leading-tight">
-          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[#111827] whitespace-nowrap">
+          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[var(--h-ink)] whitespace-nowrap">
             RLS enforced
           </p>
-          <p className="hidden sm:block text-[11px] text-[#4B5563]">
+          <p className="hidden sm:block text-[11px] text-[var(--h-body)]">
             48px check-in
           </p>
         </div>

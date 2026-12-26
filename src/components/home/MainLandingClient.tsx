@@ -20,6 +20,7 @@ import {
 } from "@phosphor-icons/react";
 import type { MemberRole } from "@/lib/types/database";
 import { BrandLockup } from "@/components/shared/BrandLockup";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
 import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
 import {
@@ -295,53 +296,53 @@ function StepMockup({ stepId }: { stepId: number }) {
   switch (stepId) {
     case 1:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[var(--h-border)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B7280] mr-1">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--h-muted)] mr-1">
               Create Event Preview
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-white text-[#4B5563] border border-[#F1E3D7]">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-surface)] text-[var(--h-body)] border border-[var(--h-border)]">
               Individual
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-cta-bg)] text-white font-medium">
               Team (2–6)
             </span>
           </div>
-          <span className="font-mono text-[#111827] font-medium">
+          <span className="font-mono text-[var(--h-ink)] font-medium">
             Venue: TIFAC Core · Ongoing
           </span>
         </div>
       );
     case 2:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono border border-[#F1E3D7]">
-          <span className="inline-flex items-center gap-1.5 text-[#047857] font-medium">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono border border-[var(--h-border)]">
+          <span className="inline-flex items-center gap-1.5 text-[var(--h-emerald)] font-medium">
             <Check size={13} weight="bold" aria-hidden="true" />
             Required columns: PASS
           </span>
-          <span className="text-[#C2410C] font-medium">
+          <span className="text-[var(--h-accent-text)] font-medium">
             Departments: Normalized
           </span>
-          <span className="text-[#4B5563]">Duplicates merged: 0 dupes</span>
+          <span className="text-[var(--h-body)]">Duplicates merged: 0 dupes</span>
         </div>
       );
     case 3:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 space-y-2.5 text-xs border border-[#F1E3D7]">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 space-y-2.5 text-xs border border-[var(--h-border)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[#111827] font-medium">
+            <span className="text-[var(--h-ink)] font-medium">
               Volunteer Access ·{" "}
-              <span className="text-[#4B5563] font-normal">
+              <span className="text-[var(--h-body)] font-normal">
                 Can mark attendance
               </span>
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-white border border-[#FED7AA] text-[#111827] font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-surface)] border border-[var(--h-border-strong)] text-[var(--h-ink)] font-medium">
               Revoke
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#F1E3D7]">
-            <span className="font-mono text-[#111827] font-medium">TeamK</span>
-            <span className="font-mono text-[#047857] font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--h-border)]">
+            <span className="font-mono text-[var(--h-ink)] font-medium">TeamK</span>
+            <span className="font-mono text-[var(--h-emerald)] font-medium">
               4 / 2–5 members · Valid
             </span>
           </div>
@@ -349,24 +350,24 @@ function StepMockup({ stepId }: { stepId: number }) {
       );
     case 4:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 space-y-3 text-xs border border-[#F1E3D7]">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 space-y-3 text-xs border border-[var(--h-border)]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-full bg-white border border-[#F1E3D7] text-[#4B5563]">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-surface)] border border-[var(--h-border)] text-[var(--h-body)]">
               Overall
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-cta-bg)] text-white font-medium">
               Session 1
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-white border border-[#F1E3D7] text-[#4B5563]">
+            <span className="px-2.5 py-1 rounded-full bg-[var(--h-surface)] border border-[var(--h-border)] text-[var(--h-body)]">
               Session 2
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#F1E3D7]">
-            <div className="font-mono text-[#111827]">
-              KARE2026001 <span className="text-[#6B7280]">·</span>{" "}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--h-border)]">
+            <div className="font-mono text-[var(--h-ink)]">
+              KARE2026001 <span className="text-[var(--h-muted)]">·</span>{" "}
               <span className="font-sans font-semibold">Aarav Kumar</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#047857] text-white font-semibold">
+            <span className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[var(--h-emerald-bg)] text-white font-semibold">
               <CheckCircle size={14} weight="bold" aria-hidden="true" />
               Present
             </span>
@@ -375,14 +376,14 @@ function StepMockup({ stepId }: { stepId: number }) {
       );
     case 5:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[var(--h-border)]">
           <div className="space-y-0.5">
-            <p className="font-semibold text-[#111827]">Aarav Kumar</p>
-            <p className="font-mono text-[#4B5563] tabular-nums">
+            <p className="font-semibold text-[var(--h-ink)]">Aarav Kumar</p>
+            <p className="font-mono text-[var(--h-body)] tabular-nums">
               R1: 98 · R2: 92 · Total: 190 / 200
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#047857]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--h-emerald)]">
             <CheckCircle size={14} weight="bold" aria-hidden="true" />
             Session present
           </span>
@@ -390,14 +391,14 @@ function StepMockup({ stepId }: { stepId: number }) {
       );
     default:
       return (
-        <div className="rounded-xl bg-[#FFF7ED] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[#F1E3D7]">
+        <div className="rounded-xl bg-[var(--h-surface-soft)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs border border-[var(--h-border)]">
           <div className="space-y-0.5">
-            <p className="font-mono font-medium text-[#111827] tabular-nums">
+            <p className="font-mono font-medium text-[var(--h-ink)] tabular-nums">
               Average marks: 190 / 200
             </p>
-            <p className="text-[#4B5563]">Team + Round columns included</p>
+            <p className="text-[var(--h-body)]">Team + Round columns included</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#C2410C] text-white font-semibold">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--h-cta-bg)] text-white font-semibold">
             <FileXls size={15} weight="bold" aria-hidden="true" />
             Export event report (.xlsx)
           </span>
@@ -588,22 +589,26 @@ export function MainLandingClient({
   const frameScale = 0.95 + previewProgress * 0.05;
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-[#4B5563]">
+    <div className="min-h-screen overflow-x-clip bg-[var(--h-bg)] text-[var(--h-body)]">
       {/* Dark dimmed overlay covering the entire page behind the open mobile menu */}
       <div
         aria-hidden="true"
         onClick={() => setMenuState(false)}
+        style={{ backgroundColor: "var(--h-overlay)" }}
         className={[
-          "md:hidden fixed inset-0 z-40 bg-[#111827]/50 transition-opacity duration-200 motion-reduce:transition-none",
+          "md:hidden fixed inset-0 z-40 transition-opacity duration-200 motion-reduce:transition-none",
           mobileMenuOpen
             ? "opacity-100 pointer-events-auto"
             : "opacity-0 pointer-events-none",
         ].join(" ")}
       />
 
-      {/* 1. NAVBAR: Frosted white with clean slide-down mobile menu */}
-      <header className="sticky top-0 z-50 border-b border-[#F1E3D7] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      {/* 1. NAVBAR: Frosted surface with ThemeSwitcher and clean slide-down mobile menu */}
+      <header
+        style={{ backgroundColor: "var(--h-header-bg)" }}
+        className="sticky top-0 z-50 border-b border-[var(--h-border)] backdrop-blur-md"
+      >
+        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8">
           <BrandLockup />
 
           <nav
@@ -614,7 +619,7 @@ export function MainLandingClient({
               <a
                 key={link.href}
                 href={link.href}
-                className="home-focus text-sm font-medium text-[#4B5563] hover:text-[#111827] transition-colors rounded-md px-1 py-1 whitespace-nowrap"
+                className="home-focus text-sm font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] transition-colors rounded-md px-1 py-1 whitespace-nowrap"
               >
                 {link.label}
               </a>
@@ -622,6 +627,11 @@ export function MainLandingClient({
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeSwitcher
+              compact
+              className="home-focus t-press !rounded-full !min-h-[44px] !min-w-[44px] sm:!min-h-[40px] sm:!min-w-0 sm:!px-3.5 !bg-[var(--h-bg-soft)] !border-[var(--h-border-strong)]"
+            />
+
             <Link
               href={portalHref}
               className="home-btn-primary t-press home-focus hidden sm:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap"
@@ -638,7 +648,7 @@ export function MainLandingClient({
               }
               aria-expanded={mobileMenuOpen}
               onClick={() => setMenuState(!mobileMenuOpen)}
-              className="t-press t-press--icon home-focus inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#FED7AA] bg-[#FFF7ED] text-[#111827]"
+              className="t-press t-press--icon home-focus inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--h-border-strong)] bg-[var(--h-bg-soft)] text-[var(--h-ink)]"
             >
               {mobileMenuOpen ? (
                 <X size={20} weight="bold" aria-hidden="true" />
@@ -649,7 +659,7 @@ export function MainLandingClient({
           </div>
         </div>
 
-        {/* Origin-aware dropdown mobile menu (solid #FFFFFF, light soft shadow, above all content) */}
+        {/* Origin-aware dropdown mobile menu (solid opaque surface, soft shadow, above all content) */}
         <div
           className="md:hidden absolute left-0 right-0 top-[72px] z-50 px-4 pt-2 pointer-events-none"
           aria-hidden={!mobileMenuOpen}
@@ -657,9 +667,12 @@ export function MainLandingClient({
           <nav
             aria-label="Mobile sections"
             data-origin="top-right"
-            style={{ backgroundColor: "#FFFFFF" }}
+            style={{
+              backgroundColor: "var(--h-surface)",
+              boxShadow: "var(--home-shadow-menu)",
+            }}
             className={[
-              "t-dropdown rounded-2xl border border-[#F1E3D7] bg-[#FFFFFF] p-3 space-y-1 shadow-[0_18px_40px_-14px_rgba(17,24,39,0.22)]",
+              "t-dropdown rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] p-3 space-y-1",
               mobileMenuOpen ? "is-open" : "",
               mobileMenuClosing ? "is-closing" : "",
             ].join(" ")}
@@ -670,12 +683,12 @@ export function MainLandingClient({
                 href={link.href}
                 tabIndex={mobileMenuOpen ? 0 : -1}
                 onClick={() => setMenuState(false)}
-                className="home-focus flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
+                className="home-focus flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)]"
               >
                 {link.label}
               </a>
             ))}
-            <div className="pt-2.5 mt-1 border-t border-[#F1E3D7] flex flex-col gap-2">
+            <div className="pt-2.5 mt-1 border-t border-[var(--h-border)] flex flex-col gap-2">
               <Link
                 href={portalHref}
                 tabIndex={mobileMenuOpen ? 0 : -1}
@@ -690,7 +703,7 @@ export function MainLandingClient({
                   href="/login"
                   tabIndex={mobileMenuOpen ? 0 : -1}
                   onClick={() => setMenuState(false)}
-                  className="t-press home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#FED7AA] px-4 text-sm font-medium text-[#111827] hover:bg-[#FFF7ED]"
+                  className="t-press home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--h-border-strong)] px-4 text-sm font-medium text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)]"
                 >
                   Switch account
                 </Link>
@@ -701,37 +714,37 @@ export function MainLandingClient({
       </header>
 
       <main id="main-content">
-        {/* 2. HERO (#FFF7ED warm wash) */}
+        {/* 2. HERO (warm wash in light, obsidian-orange wash in dark) */}
         <section
           id="hero"
-          className="home-hero-backdrop border-b border-[#F1E3D7]"
+          className="home-hero-backdrop border-b border-[var(--h-border)]"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-16 sm:pb-20 lg:pt-20 lg:pb-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 sm:gap-10 lg:gap-10">
               <div className="lg:col-span-7 space-y-5 sm:space-y-6">
-                <p className="inline-flex items-center gap-2 font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+                <p className="inline-flex items-center gap-2 font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--h-accent-text)]">
                   <span
-                    className="h-[7px] w-[7px] rounded-full bg-[#EA580C]"
+                    className="h-[7px] w-[7px] rounded-full bg-[var(--h-accent)]"
                     aria-hidden="true"
                   />
                   AWS Club Portal
                 </p>
 
-                <h1 className="home-display text-[2.25rem] sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.03em] leading-[1.06] text-[#111827]">
+                <h1 className="home-display text-[2.25rem] sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.03em] leading-[1.06] text-[var(--h-ink)]">
                   Build events, track builders, run the club in one place.
                 </h1>
 
-                <p className="text-base sm:text-lg leading-relaxed text-[#4B5563] max-w-xl">
+                <p className="text-base sm:text-lg leading-relaxed text-[var(--h-body)] max-w-xl">
                   The private AWS Student Builder Group portal for{" "}
-                  <strong className="font-semibold text-[#111827]">
+                  <strong className="font-semibold text-[var(--h-ink)]">
                     Superiors
                   </strong>{" "}
                   and{" "}
-                  <strong className="font-semibold text-[#111827]">
+                  <strong className="font-semibold text-[var(--h-ink)]">
                     Members
                   </strong>
                   , keyed by{" "}
-                  <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded-md bg-white border border-[#FED7AA] text-[#C2410C]">
+                  <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded-md bg-[var(--h-code-bg-hero)] border border-[var(--h-border-strong)] text-[var(--h-accent-text)]">
                     reg_no
                   </code>
                   , structured around sessions and teams, and enforced by Postgres
@@ -750,7 +763,8 @@ export function MainLandingClient({
 
                   <Link
                     href={portalHref}
-                    className="t-press home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#FED7AA] bg-white px-6 text-sm font-semibold text-[#111827] hover:bg-[#FFF7ED] hover:border-[#FDBA74] shadow-[0_6px_18px_-10px_rgba(194,65,12,0.18)]"
+                    style={{ boxShadow: "var(--home-shadow-secondary)" }}
+                    className="t-press home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-6 text-sm font-semibold text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)] hover:border-[var(--h-border-highlight)]"
                   >
                     <span>
                       {signedInRole
@@ -764,7 +778,7 @@ export function MainLandingClient({
                   {signedInRole ? (
                     <Link
                       href="/login"
-                      className="home-focus inline-flex min-h-[44px] items-center justify-center sm:justify-start px-3 text-sm font-medium text-[#4B5563] hover:text-[#111827] underline underline-offset-4 rounded-md"
+                      className="home-focus inline-flex min-h-[44px] items-center justify-center sm:justify-start px-3 text-sm font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] underline underline-offset-4 rounded-md"
                     >
                       Switch account
                     </Link>
@@ -773,13 +787,14 @@ export function MainLandingClient({
 
                 {/* Single segmented control for guide options */}
                 <div className="pt-2 space-y-2">
-                  <span className="block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+                  <span className="block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--h-muted)]">
                     Choose your guide
                   </span>
                   <div
                     role="group"
                     aria-label="Choose your guide"
-                    className="inline-flex w-full sm:w-auto rounded-full border border-[#FED7AA] bg-white p-1 shadow-[0_8px_18px_-14px_rgba(194,65,12,0.25)]"
+                    style={{ boxShadow: "var(--home-shadow-tabs)" }}
+                    className="inline-flex w-full sm:w-auto rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface)] p-1"
                   >
                     <button
                       type="button"
@@ -787,8 +802,8 @@ export function MainLandingClient({
                       className={[
                         "home-focus flex-1 sm:flex-initial inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
                         roleFilter === "superior"
-                          ? "bg-[#C2410C] text-white"
-                          : "text-[#C2410C] hover:bg-[#FFF7ED]",
+                          ? "bg-[var(--h-cta-bg)] text-white"
+                          : "text-[var(--h-accent-text)] hover:bg-[var(--h-surface-hover)]",
                       ].join(" ")}
                     >
                       <ShieldCheck size={15} weight="bold" aria-hidden="true" />
@@ -800,8 +815,8 @@ export function MainLandingClient({
                       className={[
                         "home-focus flex-1 sm:flex-initial inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap",
                         roleFilter === "member"
-                          ? "bg-[#C2410C] text-white"
-                          : "text-[#111827] hover:bg-[#FFF7ED]",
+                          ? "bg-[var(--h-cta-bg)] text-white"
+                          : "text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)]",
                       ].join(" ")}
                     >
                       <UserCircle size={15} weight="bold" aria-hidden="true" />
@@ -819,28 +834,28 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 3. STATS (#FFFFFF): Raised 3D tiles with icons */}
+        {/* 3. STATS: Raised 3D tiles with icons */}
         <section
           id="stats"
           aria-label="Key portal guarantees"
-          className="bg-white py-16 sm:py-24"
+          className="bg-[var(--h-bg)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="home-stat-tile p-7 space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] text-[var(--h-accent)]">
                     <UsersThree size={24} weight="bold" aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827] tabular-nums">
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[var(--h-ink)] tabular-nums">
                     0
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                  <h2 className="home-display text-lg font-bold text-[var(--h-ink)]">
                     Reg No Keyed
                   </h2>
-                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                  <p className="text-sm leading-relaxed text-[var(--h-body)]">
                     0 duplicate student rows across imports
                   </p>
                 </div>
@@ -848,18 +863,18 @@ export function MainLandingClient({
 
               <div className="home-stat-tile p-7 space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] text-[var(--h-accent)]">
                     <CalendarPlus size={24} weight="bold" aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827] tabular-nums">
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[var(--h-ink)] tabular-nums">
                     48px
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                  <h2 className="home-display text-lg font-bold text-[var(--h-ink)]">
                     Session &amp; Team Ready
                   </h2>
-                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                  <p className="text-sm leading-relaxed text-[var(--h-body)]">
                     Individual or 2–6 teams · 48px mobile check-in
                   </p>
                 </div>
@@ -867,18 +882,18 @@ export function MainLandingClient({
 
               <div className="home-stat-tile p-7 space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] text-[var(--h-accent)]">
                     <LockKey size={24} weight="bold" aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[#111827]">
+                  <span className="font-mono text-3xl font-bold tracking-[-0.02em] text-[var(--h-ink)]">
                     RLS
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <h2 className="home-display text-lg font-bold text-[#111827]">
+                  <h2 className="home-display text-lg font-bold text-[var(--h-ink)]">
                     Postgres RLS Enforced
                   </h2>
-                  <p className="text-sm leading-relaxed text-[#4B5563]">
+                  <p className="text-sm leading-relaxed text-[var(--h-body)]">
                     Marks &amp; Files Vault locked to Superiors
                   </p>
                 </div>
@@ -887,10 +902,10 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 4. WALKTHROUGH (#FFF7ED): Sticky stacked cards (desktop), numbered timeline (mobile) */}
+        {/* 4. WALKTHROUGH: Sticky stacked cards (desktop), numbered timeline (mobile) */}
         <section
           id="walkthrough"
-          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+          className="scroll-mt-20 bg-[var(--h-bg-soft)] border-y border-[var(--h-border)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
@@ -914,15 +929,18 @@ export function MainLandingClient({
             </div>
 
             {roleFilter === "member" ? (
-              <div className="rounded-2xl border border-[#FDBA74] bg-white px-5 py-4 text-sm text-[#111827] leading-relaxed shadow-[0_6px_18px_-14px_rgba(194,65,12,0.2)]">
+              <div
+                style={{ boxShadow: "var(--home-shadow-secondary)" }}
+                className="rounded-2xl border border-[var(--h-border-highlight)] bg-[var(--h-surface)] px-5 py-4 text-sm text-[var(--h-ink)] leading-relaxed"
+              >
                 As a <strong className="font-semibold">Member</strong> volunteer,
                 you have access to: (1) Events where a Superior grants you{" "}
-                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C]">
+                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[var(--h-code-bg)] border border-[var(--h-border-strong)] text-[var(--h-accent-text)]">
                   Allow attendance
                 </code>
                 , (2) the Club Members directory showing Volunteered Events, and
                 (3) Participant History lookup by{" "}
-                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C]">
+                <code className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-[var(--h-code-bg)] border border-[var(--h-border-strong)] text-[var(--h-accent-text)]">
                   reg_no
                 </code>
                 .
@@ -947,11 +965,16 @@ export function MainLandingClient({
                         role="tab"
                         aria-selected={selected}
                         onClick={() => setActiveStepId(step.id)}
+                        style={
+                          selected
+                            ? { boxShadow: "var(--home-shadow-step-active)" }
+                            : undefined
+                        }
                         className={[
                           "home-focus w-full min-h-[48px] flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left transition-colors",
                           selected
-                            ? "bg-white border border-[#FDBA74] text-[#111827] shadow-[0_4px_0_0_#FED7AA,0_10px_20px_-14px_rgba(194,65,12,0.28)]"
-                            : "border border-transparent text-[#4B5563] hover:bg-white/70 hover:text-[#111827]",
+                            ? "bg-[var(--h-surface)] border border-[var(--h-border-highlight)] text-[var(--h-ink)]"
+                            : "border border-transparent text-[var(--h-body)] hover:bg-[var(--h-surface-translucent)] hover:text-[var(--h-ink)]",
                         ].join(" ")}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -959,8 +982,8 @@ export function MainLandingClient({
                             className={[
                               "font-mono text-xs font-semibold tabular-nums px-2 py-0.5 rounded-md",
                               selected
-                                ? "bg-[#C2410C] text-white"
-                                : "bg-[#FFEDD5] text-[#9A3412]",
+                                ? "bg-[var(--h-cta-bg)] text-white"
+                                : "bg-[var(--h-step-inactive-bg)] text-[var(--h-step-inactive-text)]",
                             ].join(" ")}
                           >
                             {step.code}
@@ -969,7 +992,7 @@ export function MainLandingClient({
                             {step.shortTitle}
                           </span>
                         </div>
-                        <span className="hidden xl:inline text-[11px] font-mono text-[#6B7280] shrink-0">
+                        <span className="hidden xl:inline text-[11px] font-mono text-[var(--h-muted)] shrink-0">
                           {step.access === "both" ? "Shared" : "Superior"}
                         </span>
                       </button>
@@ -978,16 +1001,16 @@ export function MainLandingClient({
                 </div>
 
                 {/* Desktop stepper controls */}
-                <div className="hidden lg:block pt-4 border-t border-[#FED7AA]/70 space-y-3">
-                  <div className="flex items-center justify-between font-mono text-xs text-[#6B7280] tabular-nums">
+                <div className="hidden lg:block pt-4 border-t border-[var(--h-border-strong)] space-y-3">
+                  <div className="flex items-center justify-between font-mono text-xs text-[var(--h-muted)] tabular-nums">
                     <span>
                       Step {activeIndex + 1} of {visibleSteps.length}
                     </span>
                     <span>{progressPercent}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#FFEDD5] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[var(--h-progress-track)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#EA580C] transition-[width] duration-300"
+                      className="h-full rounded-full bg-[var(--h-accent)] transition-[width] duration-300"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
@@ -999,7 +1022,7 @@ export function MainLandingClient({
                         const prev = visibleSteps[activeIndex - 1];
                         if (prev) setActiveStepId(prev.id);
                       }}
-                      className="home-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#FED7AA] bg-white px-3.5 text-xs font-semibold text-[#111827] hover:bg-[#FFF7ED] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="home-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-3.5 text-xs font-semibold text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       <ArrowLeft size={14} weight="bold" aria-hidden="true" />
                       <span>Previous step</span>
@@ -1033,7 +1056,7 @@ export function MainLandingClient({
               </div>
 
               {/* Mobile vertical numbered timeline (< lg) */}
-              <ol className="lg:hidden relative space-y-5 pl-11 before:absolute before:left-[17px] before:top-3 before:bottom-3 before:w-[2px] before:bg-[#FDBA74]">
+              <ol className="lg:hidden relative space-y-5 pl-11 before:absolute before:left-[17px] before:top-3 before:bottom-3 before:w-[2px] before:bg-[var(--h-timeline-line)]">
                 {visibleSteps.map((step) => {
                   const isActive = step.id === activeStep.id;
                   return (
@@ -1045,8 +1068,8 @@ export function MainLandingClient({
                         className={[
                           "home-focus absolute -left-11 top-2 flex h-9 w-9 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums border-2 transition-colors",
                           isActive
-                            ? "bg-[#C2410C] border-[#C2410C] text-white shadow-[0_6px_14px_-6px_rgba(194,65,12,0.55)]"
-                            : "bg-white border-[#FDBA74] text-[#C2410C]",
+                            ? "bg-[var(--h-cta-bg)] border-[var(--h-cta-bg)] text-white shadow-[0_6px_14px_-6px_rgba(194,65,12,0.55)]"
+                            : "bg-[var(--h-surface)] border-[var(--h-border-highlight)] text-[var(--h-accent-text)]",
                         ].join(" ")}
                       >
                         {step.code}
@@ -1059,13 +1082,13 @@ export function MainLandingClient({
                               className={[
                                 "text-[11px] font-semibold",
                                 step.access === "both"
-                                  ? "text-[#047857]"
-                                  : "text-[#9A3412]",
+                                  ? "text-[var(--h-badge-shared)]"
+                                  : "text-[var(--h-badge-superior)]",
                               ].join(" ")}
                             >
                               {step.badge}
                             </span>
-                            <span className="font-mono text-[11px] text-[#6B7280]">
+                            <span className="font-mono text-[11px] text-[var(--h-muted)]">
                               {step.portalPath}
                             </span>
                           </div>
@@ -1074,39 +1097,39 @@ export function MainLandingClient({
                             onClick={() => setActiveStepId(step.id)}
                             className="home-focus text-left w-full"
                           >
-                            <p className="home-display text-lg font-bold text-[#111827] leading-snug">
+                            <p className="home-display text-lg font-bold text-[var(--h-ink)] leading-snug">
                               {step.title}
                             </p>
                           </button>
-                          <p className="text-sm text-[#4B5563] leading-relaxed">
+                          <p className="text-sm text-[var(--h-body)] leading-relaxed">
                             {step.summary}
                           </p>
                         </div>
 
                         {isActive ? (
-                          <div className="space-y-4 pt-3 border-t border-[#F1E3D7]">
+                          <div className="space-y-4 pt-3 border-t border-[var(--h-border)]">
                             <ol className="space-y-2.5">
                               {step.subSteps.map((line, idx) => (
                                 <li
                                   key={line}
-                                  className="flex items-start gap-2.5 text-sm leading-relaxed text-[#111827]"
+                                  className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--h-ink)]"
                                 >
-                                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] font-mono text-[11px] font-semibold text-[#C2410C] tabular-nums">
+                                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] font-mono text-[11px] font-semibold text-[var(--h-accent-text)] tabular-nums">
                                     {idx + 1}
                                   </span>
                                   <span>{line}</span>
                                 </li>
                               ))}
                             </ol>
-                            <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#4B5563]">
+                            <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--h-body)]">
                               <ShieldCheck
                                 size={16}
                                 weight="bold"
-                                className="mt-0.5 shrink-0 text-[#EA580C]"
+                                className="mt-0.5 shrink-0 text-[var(--h-accent)]"
                                 aria-hidden="true"
                               />
                               <p>
-                                <strong className="font-semibold text-[#111827]">
+                                <strong className="font-semibold text-[var(--h-ink)]">
                                   Built-in guardrail:{" "}
                                 </strong>
                                 {step.guardrail}
@@ -1118,7 +1141,7 @@ export function MainLandingClient({
                           <button
                             type="button"
                             onClick={() => setActiveStepId(step.id)}
-                            className="home-focus inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C]"
+                            className="home-focus inline-flex items-center gap-1 font-mono text-xs font-semibold text-[var(--h-accent-text)]"
                           >
                             Open step details
                             <ArrowRight size={13} weight="bold" aria-hidden="true" />
@@ -1138,33 +1161,33 @@ export function MainLandingClient({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold text-[#C2410C] tabular-nums">
+                      <span className="font-mono text-xs font-bold text-[var(--h-accent-text)] tabular-nums">
                         STEP {activeStep.code}
                       </span>
-                      <span className="text-[#D1D5DB]" aria-hidden="true">
+                      <span className="text-[var(--h-divider)]" aria-hidden="true">
                         /
                       </span>
                       <span
                         className={[
                           "text-xs font-semibold",
                           activeStep.access === "both"
-                            ? "text-[#047857]"
-                            : "text-[#9A3412]",
+                            ? "text-[var(--h-badge-shared)]"
+                            : "text-[var(--h-badge-superior)]",
                         ].join(" ")}
                       >
                         {activeStep.badge}
                       </span>
                     </div>
-                    <span className="font-mono text-xs text-[#6B7280]">
+                    <span className="font-mono text-xs text-[var(--h-muted)]">
                       {activeStep.portalPath}
                     </span>
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="home-display text-[1.75rem] font-bold tracking-[-0.02em] leading-[1.2] text-[#111827]">
+                    <h3 className="home-display text-[1.75rem] font-bold tracking-[-0.02em] leading-[1.2] text-[var(--h-ink)]">
                       {activeStep.title}
                     </h3>
-                    <p className="text-base leading-relaxed text-[#4B5563]">
+                    <p className="text-base leading-relaxed text-[var(--h-body)]">
                       {activeStep.summary}
                     </p>
                   </div>
@@ -1173,9 +1196,9 @@ export function MainLandingClient({
                     {activeStep.subSteps.map((line, idx) => (
                       <li
                         key={line}
-                        className="flex items-start gap-3 text-sm leading-relaxed text-[#111827]"
+                        className="flex items-start gap-3 text-sm leading-relaxed text-[var(--h-ink)]"
                       >
-                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] font-mono text-xs font-semibold text-[#C2410C] tabular-nums">
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] font-mono text-xs font-semibold text-[var(--h-accent-text)] tabular-nums">
                           {idx + 1}
                         </span>
                         <span>{line}</span>
@@ -1183,15 +1206,15 @@ export function MainLandingClient({
                     ))}
                   </ol>
 
-                  <div className="flex items-start gap-3 pt-4 border-t border-[#F1E3D7]">
+                  <div className="flex items-start gap-3 pt-4 border-t border-[var(--h-border)]">
                     <ShieldCheck
                       size={18}
                       weight="bold"
-                      className="mt-0.5 shrink-0 text-[#EA580C]"
+                      className="mt-0.5 shrink-0 text-[var(--h-accent)]"
                       aria-hidden="true"
                     />
-                    <p className="text-sm leading-relaxed text-[#4B5563]">
-                      <strong className="font-semibold text-[#111827]">
+                    <p className="text-sm leading-relaxed text-[var(--h-body)]">
+                      <strong className="font-semibold text-[var(--h-ink)]">
                         Built-in guardrail:{" "}
                       </strong>
                       {activeStep.guardrail}
@@ -1211,22 +1234,22 @@ export function MainLandingClient({
                           type="button"
                           onClick={() => setActiveStepId(step.id)}
                           style={{ ["--stack-index" as string]: i + 1 }}
-                          className="home-stack-card home-stack-card-sticky home-focus w-full p-6 text-left hover:border-[#FDBA74] flex items-center justify-between gap-4"
+                          className="home-stack-card home-stack-card-sticky home-focus w-full p-6 text-left hover:border-[var(--h-border-highlight)] flex items-center justify-between gap-4"
                         >
                           <div className="flex items-start gap-4 min-w-0">
-                            <span className="font-mono text-sm font-bold text-[#C2410C] tabular-nums pt-0.5 shrink-0">
+                            <span className="font-mono text-sm font-bold text-[var(--h-accent-text)] tabular-nums pt-0.5 shrink-0">
                               {step.code}
                             </span>
                             <div className="space-y-1 min-w-0">
-                              <p className="home-display text-lg font-semibold text-[#111827] truncate">
+                              <p className="home-display text-lg font-semibold text-[var(--h-ink)] truncate">
                                 {step.title}
                               </p>
-                              <p className="text-sm text-[#4B5563] line-clamp-1">
+                              <p className="text-sm text-[var(--h-body)] line-clamp-1">
                                 {step.summary}
                               </p>
                             </div>
                           </div>
-                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C] shrink-0">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[var(--h-accent-text)] shrink-0">
                             View
                             <ArrowRight size={13} weight="bold" aria-hidden="true" />
                           </span>
@@ -1239,10 +1262,10 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 5. ROLES (#FFFFFF): Two layered 3D cards (Superior solid orange, Member white) */}
+        {/* 5. ROLES: Two layered 3D cards (Superior solid orange, Member surface) */}
         <section
           id="roles"
-          className="scroll-mt-20 bg-white py-16 sm:py-24"
+          className="scroll-mt-20 bg-[var(--h-bg)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             <SectionReveal
@@ -1290,39 +1313,39 @@ export function MainLandingClient({
                 </ul>
               </div>
 
-              {/* Member: crisp white 3D card */}
+              {/* Member: crisp surface 3D card */}
               <div className="home-role-card-white p-7 sm:p-8 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="home-display text-2xl font-bold text-[#111827]">
+                  <h3 className="home-display text-2xl font-bold text-[var(--h-ink)]">
                     Member
                   </h3>
-                  <span className="rounded-full bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1 font-mono text-xs font-medium text-[#9A3412]">
+                  <span className="rounded-full bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] px-3 py-1 font-mono text-xs font-medium text-[var(--h-accent-text-strong)]">
                     Club Volunteer
                   </span>
                 </div>
-                <p className="text-sm leading-relaxed text-[#4B5563]">
+                <p className="text-sm leading-relaxed text-[var(--h-body)]">
                   Focused event-day desk for fast phone check-in and student
                   lookup, without exposing marks or private club letters.
                 </p>
-                <ul className="space-y-2.5 text-sm text-[#111827]">
+                <ul className="space-y-2.5 text-sm text-[var(--h-ink)]">
                   <li className="flex items-start gap-2.5">
-                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--h-emerald)]" aria-hidden="true" />
                     <span>Volunteered Events shown automatically on profile</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--h-emerald)]" aria-hidden="true" />
                     <span>Attendance enabled only on Superior-assigned events</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--h-emerald)]" aria-hidden="true" />
                     <span>Undo own attendance marks on the same day</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[#047857]" aria-hidden="true" />
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--h-emerald)]" aria-hidden="true" />
                     <span>Look up Club Members &amp; Participant History by reg_no</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <LockKey size={16} weight="bold" className="mt-0.5 shrink-0 text-[#6B7280]" aria-hidden="true" />
+                    <LockKey size={16} weight="bold" className="mt-0.5 shrink-0 text-[var(--h-muted)]" aria-hidden="true" />
                     <span>Marks &amp; Files Vault strictly locked by RLS</span>
                   </li>
                 </ul>
@@ -1331,10 +1354,10 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 6. PERMISSIONS TABLE (#FFF7ED): Desktop table, stacked rows on mobile */}
+        {/* 6. PERMISSIONS TABLE: Desktop table, stacked rows on mobile */}
         <section
           id="permissions"
-          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+          className="scroll-mt-20 bg-[var(--h-bg-soft)] border-y border-[var(--h-border)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
             <SectionReveal
@@ -1347,36 +1370,36 @@ export function MainLandingClient({
             <div className="hidden md:block home-table-shell overflow-hidden">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#FED7AA] bg-[#FFF7ED]">
-                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#4B5563]">
+                  <tr className="border-b border-[var(--h-border-strong)] bg-[var(--h-surface-soft)]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--h-body)]">
                       Capability
                     </th>
-                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#C2410C]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--h-accent-text)]">
                       Superior
                     </th>
-                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#4B5563]">
+                    <th className="py-4 px-6 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--h-body)]">
                       Member
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1E3D7] text-sm">
+                <tbody className="divide-y divide-[var(--h-border)] text-sm">
                   {PERMISSION_ROWS.map((row) => (
                     <tr
                       key={row.capability}
-                      className="hover:bg-[#FFF7ED]/60 transition-colors"
+                      className="hover:bg-[var(--h-surface-hover)] transition-colors"
                     >
-                      <td className="py-3.5 px-6 text-[#111827]">
+                      <td className="py-3.5 px-6 text-[var(--h-ink)]">
                         {row.capability}
                       </td>
-                      <td className="py-3.5 px-6 font-semibold text-[#111827]">
+                      <td className="py-3.5 px-6 font-semibold text-[var(--h-ink)]">
                         {row.superior}
                       </td>
                       <td
                         className={[
                           "py-3.5 px-6",
                           row.member.startsWith("Locked")
-                            ? "text-[#6B7280]"
-                            : "text-[#4B5563]",
+                            ? "text-[var(--h-muted)]"
+                            : "text-[var(--h-body)]",
                         ].join(" ")}
                       >
                         {row.member}
@@ -1394,27 +1417,27 @@ export function MainLandingClient({
                   key={row.capability}
                   className="home-table-shell p-4 space-y-3"
                 >
-                  <p className="text-sm font-semibold text-[#111827] leading-snug">
+                  <p className="text-sm font-semibold text-[var(--h-ink)] leading-snug">
                     {row.capability}
                   </p>
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F1E3D7] text-xs">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--h-border)] text-xs">
                     <div className="space-y-0.5">
-                      <span className="block font-mono uppercase tracking-[0.06em] text-[#C2410C] text-[10px]">
+                      <span className="block font-mono uppercase tracking-[0.06em] text-[var(--h-accent-text)] text-[10px]">
                         Superior
                       </span>
-                      <span className="font-semibold text-[#111827]">
+                      <span className="font-semibold text-[var(--h-ink)]">
                         {row.superior}
                       </span>
                     </div>
                     <div className="space-y-0.5">
-                      <span className="block font-mono uppercase tracking-[0.06em] text-[#6B7280] text-[10px]">
+                      <span className="block font-mono uppercase tracking-[0.06em] text-[var(--h-muted)] text-[10px]">
                         Member
                       </span>
                       <span
                         className={
                           row.member.startsWith("Locked")
-                            ? "text-[#6B7280]"
-                            : "text-[#4B5563] font-medium"
+                            ? "text-[var(--h-muted)]"
+                            : "text-[var(--h-body)] font-medium"
                         }
                       >
                         {row.member}
@@ -1427,10 +1450,10 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 7. PREVIEW (#FFFFFF): Tilted dashboard frame that flattens on scroll */}
+        {/* 7. PREVIEW: Tilted dashboard frame that flattens on scroll */}
         <section
           id="preview"
-          className="scroll-mt-20 bg-white py-16 sm:py-24"
+          className="scroll-mt-20 bg-[var(--h-bg)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
@@ -1459,13 +1482,13 @@ export function MainLandingClient({
                   transform: `rotateX(${frameRotateX.toFixed(2)}deg) scale(${frameScale.toFixed(3)})`,
                 }}
               >
-                <div className="flex items-center gap-3 border-b border-[#F1E3D7] bg-[#FFF7ED] px-4 sm:px-5 py-3">
+                <div className="flex items-center gap-3 border-b border-[var(--h-border)] bg-[var(--h-surface-soft)] px-4 sm:px-5 py-3">
                   <div className="flex items-center gap-1.5" aria-hidden="true">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#EA580C]" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#FDBA74]" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#FED7AA]" />
                   </div>
-                  <div className="mx-auto max-w-xs flex-1 rounded-md bg-white border border-[#F1E3D7] px-3 py-1 text-center font-mono text-[11px] text-[#6B7280] truncate">
+                  <div className="mx-auto max-w-xs flex-1 rounded-md bg-[var(--h-surface)] border border-[var(--h-border)] px-3 py-1 text-center font-mono text-[11px] text-[var(--h-muted)] truncate">
                     {previewRole === "superior"
                       ? "clubspot.amplify.app/dashboard"
                       : "clubspot.amplify.app/events"}
@@ -1473,9 +1496,9 @@ export function MainLandingClient({
                   <span className="w-10 shrink-0 hidden sm:block" aria-hidden="true" />
                 </div>
 
-                <div className="p-6 sm:p-8 lg:p-10 space-y-8 bg-white">
+                <div className="p-6 sm:p-8 lg:p-10 space-y-8 bg-[var(--h-surface)]">
                   <div className="space-y-2.5 max-w-2xl">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#C2410C]">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--h-accent-text)]">
                       {previewRole === "superior" ? (
                         <Trophy size={14} weight="bold" aria-hidden="true" />
                       ) : (
@@ -1483,37 +1506,37 @@ export function MainLandingClient({
                       )}
                       {activePreview.badge}
                     </span>
-                    <h3 className="home-display text-2xl font-bold tracking-[-0.02em] text-[#111827]">
+                    <h3 className="home-display text-2xl font-bold tracking-[-0.02em] text-[var(--h-ink)]">
                       {activePreview.headline}
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-y border-[#F1E3D7] py-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-y border-[var(--h-border)] py-5">
                     {activePreview.metrics.map((metric) => (
                       <div key={metric.label} className="space-y-1">
-                        <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#6B7280]">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--h-muted)]">
                           {metric.label}
                         </p>
-                        <p className="font-mono text-xl font-bold tabular-nums text-[#111827]">
+                        <p className="font-mono text-xl font-bold tabular-nums text-[var(--h-ink)]">
                           {metric.value}
                         </p>
                       </div>
                     ))}
                   </div>
 
-                  <div className="divide-y divide-[#F1E3D7]">
+                  <div className="divide-y divide-[var(--h-border)]">
                     {activePreview.items.map((item) => (
                       <div
                         key={item.title}
                         className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                       >
                         <div className="space-y-0.5 min-w-0">
-                          <h4 className="home-display text-base font-semibold text-[#111827]">
+                          <h4 className="home-display text-base font-semibold text-[var(--h-ink)]">
                             {item.title}
                           </h4>
-                          <p className="text-sm text-[#4B5563]">{item.meta}</p>
+                          <p className="text-sm text-[var(--h-body)]">{item.meta}</p>
                         </div>
-                        <span className="self-start sm:self-center shrink-0 rounded-full bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1 font-mono text-[11px] font-medium text-[#C2410C]">
+                        <span className="self-start sm:self-center shrink-0 rounded-full bg-[var(--h-surface-tint)] border border-[var(--h-border-strong)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--h-accent-text)]">
                           {item.tag}
                         </span>
                       </div>
@@ -1523,7 +1546,7 @@ export function MainLandingClient({
                   <div className="pt-2 flex justify-end">
                     <Link
                       href={portalHref}
-                      className="home-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#FED7AA] bg-[#FFF7ED] px-5 text-sm font-semibold text-[#C2410C] hover:bg-[#FFEDD5] transition-colors"
+                      className="home-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface-tint)] px-5 text-sm font-semibold text-[var(--h-accent-text)] hover:bg-[var(--h-pill-hover-bg)] transition-colors"
                     >
                       <span>
                         {signedInRole ? primaryCtaLabel : "Sign in to explore"}
@@ -1537,10 +1560,10 @@ export function MainLandingClient({
           </div>
         </section>
 
-        {/* 8. FAQ (#FFF7ED): Rounded accordion */}
+        {/* 8. FAQ: Rounded accordion */}
         <section
           id="faq"
-          className="scroll-mt-20 bg-[#FFF7ED] border-y border-[#F1E3D7] py-16 sm:py-24"
+          className="scroll-mt-20 bg-[var(--h-bg-soft)] border-y border-[var(--h-border)] py-16 sm:py-24"
         >
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-10">
             <SectionReveal
@@ -1596,29 +1619,29 @@ export function MainLandingClient({
         </section>
       </main>
 
-      {/* 10. FOOTER (#FFFFFF): Clean, compact */}
-      <footer className="bg-white border-t border-[#F1E3D7]">
+      {/* 10. FOOTER: Clean, compact */}
+      <footer className="bg-[var(--h-bg)] border-t border-[var(--h-border)]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
           <div className="space-y-1.5">
             <BrandLockup />
-            <p className="text-xs text-[#6B7280]">
+            <p className="text-xs text-[var(--h-muted)]">
               Private portal for AWS Student Builder Group members.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#4B5563]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--h-body)]">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="home-focus hover:text-[#111827] transition-colors rounded-md px-0.5 py-0.5"
+                className="home-focus hover:text-[var(--h-ink)] transition-colors rounded-md px-0.5 py-0.5"
               >
                 {link.label}
               </a>
             ))}
             <Link
               href={portalHref}
-              className="home-focus font-semibold text-[#C2410C] hover:underline underline-offset-4 rounded-md px-0.5 py-0.5"
+              className="home-focus font-semibold text-[var(--h-accent-text)] hover:underline underline-offset-4 rounded-md px-0.5 py-0.5"
             >
               {signedInRole ? primaryCtaLabel : "Sign in"}
             </Link>

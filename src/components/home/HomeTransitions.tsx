@@ -125,10 +125,10 @@ export function HomeAccordionItem({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="t-acc-head t-press home-focus w-full min-h-[60px] flex items-center justify-between gap-4 px-5 sm:px-6 py-4 text-left text-sm sm:text-base font-semibold text-[#111827] hover:text-[#C2410C]"
+        className="t-acc-head t-press home-focus w-full min-h-[60px] flex items-center justify-between gap-4 px-5 sm:px-6 py-4 text-left text-sm sm:text-base font-semibold text-[var(--h-ink)] hover:text-[var(--h-accent-text)]"
       >
         <span>{question}</span>
-        <span className="t-acc-chevron shrink-0 text-[#EA580C]" aria-hidden="true">
+        <span className="t-acc-chevron shrink-0 text-[var(--h-accent)]" aria-hidden="true">
           <svg
             viewBox="0 0 16 16"
             width="18"
@@ -145,7 +145,7 @@ export function HomeAccordionItem({
       </button>
       <div className="t-acc-panel">
         <div className="t-acc-panel-inner">
-          <div className="px-5 sm:px-6 pb-5 pt-3 text-sm sm:text-base leading-relaxed text-[#4B5563] border-t border-[#F1E3D7]">
+          <div className="px-5 sm:px-6 pb-5 pt-3 text-sm sm:text-base leading-relaxed text-[var(--h-body)] border-t border-[var(--h-border)]">
             {answer}
           </div>
         </div>
@@ -208,10 +208,10 @@ export function SectionReveal({
       ref={ref}
       className={["t-stagger space-y-2", shown ? "is-shown" : "", className].join(" ")}
     >
-      <p className="t-stagger-line t-stagger-line--1 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#C2410C]">
+      <p className="t-stagger-line t-stagger-line--1 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[var(--h-accent-text)]">
         {eyebrow}
       </p>
-      <h2 className="t-stagger-line t-stagger-line--2 home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[#111827]">
+      <h2 className="t-stagger-line t-stagger-line--2 home-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.12] text-[var(--h-ink)]">
         {heading}
       </h2>
     </div>

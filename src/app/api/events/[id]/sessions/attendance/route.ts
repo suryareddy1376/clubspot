@@ -2,11 +2,27 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { sessionAttendanceBodySchema } from "@/lib/validation/schemas";
+import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { SessionAttendanceRecord } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
+
+interface AlreadyMarkedEntry {
+  registration_id: string;
+  reg_no: string;
+  full_name: string;
+  marked_by: string | null;
+  marked_by_name: string;
+  marked_at: string | null;
+}
+
+interface SetSessionAttendanceRpcResult {
+  updated_count: number;
+  records: SessionAttendanceRecord[];
+  already_marked: AlreadyMarkedEntry[];
+}
 
 export async function GET(
   request: Request,
@@ -44,7 +60,32 @@ export async function GET(
       500
     );
   }
-  return apiOk({ records: (data ?? []) as SessionAttendanceRecord[] });
+
+  const rawRecords = (data ?? []) as SessionAttendanceRecord[];
+  const markerIds = Array.from(
+    new Set(rawRecords.map((r) => r.marked_by).filter((m): m is string => Boolean(m)))
+  );
+  const nameMap = new Map<string, string>();
+  if (markerIds.length > 0) {
+    const { data: members } = await auth.supabase
+      .from("members")
+      .select("id, full_name, email")
+      .in("id", markerIds);
+    for (const m of (members ?? []) as {
+      id: string;
+      full_name: string;
+      email: string;
+    }[]) {
+      nameMap.set(m.id, m.full_name.trim() || m.email || "Member");
+    }
+  }
+
+  const records = rawRecords.map((r) => ({
+    ...r,
+    marked_by_name: r.marked_by ? nameMap.get(r.marked_by) ?? "Member" : null,
+  }));
+
+  return apiOk({ records });
 }
 
 export async function POST(
@@ -100,194 +141,75 @@ export async function POST(
 
   const uniqueRegIds = Array.from(new Set(parsed.data.registration_ids));
 
-  const [eventRes, sessionRes, regsRes] = await Promise.all([
-    auth.supabase
-      .from("events")
-      .select("name")
-      .eq("id", eventId)
-      .maybeSingle<{ name: string }>(),
-    auth.supabase
-      .from("event_sessions")
-      .select("id, name")
-      .eq("id", parsed.data.session_id)
-      .eq("event_id", eventId)
-      .maybeSingle<{ id: string; name: string }>(),
-    auth.supabase
-      .from("registrations")
-      .select("id")
-      .eq("event_id", eventId)
-      .in("id", uniqueRegIds),
-  ]);
-
-  if (!eventRes.data) {
-    return apiError("Event not found.", 404);
-  }
-  if (!sessionRes.data) {
-    return apiError("Session not found for this event.", 404);
-  }
-
-  const validRegIds = new Set(
-    ((regsRes.data ?? []) as { id: string }[]).map((r) => r.id)
+  // Single transactional RPC: validates same-event ownership, checks member
+  // same-day undo rule, leaves already-marked entries untouched, logs who
+  // changed what and when, and NEVER modifies overall registrations.attended.
+  const { data: rpcData, error: rpcError } = await auth.supabase.rpc(
+    "set_session_attendance",
+    {
+      p_event_id: eventId,
+      p_session_id: parsed.data.session_id,
+      p_registration_ids: uniqueRegIds,
+      p_attended: parsed.data.attended,
+      p_timezone: DEFAULT_CLUB_TIMEZONE,
+      p_note: parsed.data.attended
+        ? uniqueRegIds.length > 1
+          ? "Session bulk mark present"
+          : "Session mark present"
+        : isSuperiorOrAbove(auth.member.role)
+          ? "Superior session unmark"
+          : "Member same-day session undo",
+    }
   );
-  const invalidRegIds = uniqueRegIds.filter((regId) => !validRegIds.has(regId));
-  if (invalidRegIds.length > 0) {
-    return apiError(
-      "One or more registrations do not belong to this event.",
-      400
-    );
+
+  if (rpcError) {
+    const msg = rpcError.message || "Failed to update session attendance.";
+    const status = msg.toLowerCase().includes("forbidden") ? 403 : 400;
+    return apiError(msg, status);
   }
 
-  const eventName = eventRes.data.name;
-  const sessionName = sessionRes.data.name;
-  const targetLabel = `${eventName} · ${sessionName}`;
+  const result = (rpcData ?? {
+    updated_count: 0,
+    records: [],
+    already_marked: [],
+  }) as SetSessionAttendanceRpcResult;
 
-  // Snapshot previous session_attendance state for rollback if overall sync fails
-  const { data: prevSessionRows } = await auth.supabase
-    .from("session_attendance")
-    .select("session_id, event_id, registration_id, attended, marked_at, marked_by")
-    .eq("session_id", parsed.data.session_id)
-    .in("registration_id", uniqueRegIds);
-  const previousMap = new Map<string, Partial<SessionAttendanceRecord>>();
-  for (const prev of (prevSessionRows ?? []) as Partial<SessionAttendanceRecord>[]) {
-    if (prev.registration_id) {
-      previousMap.set(prev.registration_id, prev);
-    }
+  if (result.updated_count > 0) {
+    const [{ data: eventRow }, { data: sessionRow }] = await Promise.all([
+      auth.supabase
+        .from("events")
+        .select("name")
+        .eq("id", eventId)
+        .maybeSingle<{ name: string }>(),
+      auth.supabase
+        .from("event_sessions")
+        .select("name")
+        .eq("id", parsed.data.session_id)
+        .eq("event_id", eventId)
+        .maybeSingle<{ name: string }>(),
+    ]);
+
+    const targetLabel = `${eventRow?.name ?? "Event"} · ${sessionRow?.name ?? "Session"}`;
+
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "attendance.marked",
+      targetType: "event",
+      targetId: eventId,
+      targetLabel,
+      metadata: {
+        session_id: parsed.data.session_id,
+        session_name: sessionRow?.name ?? "Session",
+        count: result.updated_count,
+        attended: parsed.data.attended,
+      },
+    });
   }
 
-  const restorePreviousSessionState = async () => {
-    const toRestore: Array<{
-      session_id: string;
-      event_id: string;
-      registration_id: string;
-      attended: boolean;
-      marked_at: string | null;
-      marked_by: string | null;
-    }> = [];
-    const toDelete: string[] = [];
-
-    for (const regId of uniqueRegIds) {
-      const prev = previousMap.get(regId);
-      if (prev) {
-        toRestore.push({
-          session_id: parsed.data.session_id,
-          event_id: eventId,
-          registration_id: regId,
-          attended: Boolean(prev.attended),
-          marked_at: prev.marked_at ?? null,
-          marked_by: prev.marked_by ?? null,
-        });
-      } else {
-        toDelete.push(regId);
-      }
-    }
-
-    if (toRestore.length > 0) {
-      await auth.supabase
-        .from("session_attendance")
-        .upsert(toRestore, { onConflict: "session_id,registration_id" });
-    }
-    if (toDelete.length > 0) {
-      await auth.supabase
-        .from("session_attendance")
-        .delete()
-        .eq("session_id", parsed.data.session_id)
-        .in("registration_id", toDelete);
-    }
-  };
-
-  const nowIso = new Date().toISOString();
-  const rows = uniqueRegIds.map((regId) => ({
-    session_id: parsed.data.session_id,
-    event_id: eventId,
-    registration_id: regId,
-    attended: parsed.data.attended,
-    marked_at: parsed.data.attended ? nowIso : null,
-    marked_by: parsed.data.attended ? auth.member.id : null,
-  }));
-
-  const { data, error } = await auth.supabase
-    .from("session_attendance")
-    .upsert(rows, { onConflict: "session_id,registration_id" })
-    .select("*");
-
-  if (error) return apiError(error.message, 400);
-
-  // Sync overall event attendance (`registrations.attended`) via audited RPCs
-  // and roll back session_attendance on any failure so state never diverges.
-  if (parsed.data.attended) {
-    const { error: syncError } = await auth.supabase.rpc(
-      "bulk_mark_event_attendance",
-      {
-        p_event_id: eventId,
-        p_registration_ids: uniqueRegIds,
-        p_note: `Synced from ${sessionName}`,
-      }
-    );
-    if (syncError) {
-      await restorePreviousSessionState();
-      return apiError(
-        syncError.message || "Failed to sync overall event attendance.",
-        400
-      );
-    }
-  } else {
-    const { data: remainingAttended, error: remError } = await auth.supabase
-      .from("session_attendance")
-      .select("registration_id")
-      .eq("event_id", eventId)
-      .eq("attended", true)
-      .in("registration_id", uniqueRegIds);
-
-    if (remError) {
-      await restorePreviousSessionState();
-      return apiInternalError(
-        "events.sessions.attendance.unmark",
-        remError,
-        "Failed to verify remaining session attendance.",
-        500
-      );
-    }
-
-    const stillAttendedSet = new Set(
-      ((remainingAttended ?? []) as { registration_id: string }[]).map(
-        (r) => r.registration_id
-      )
-    );
-    const toUnmark = uniqueRegIds.filter((regId) => !stillAttendedSet.has(regId));
-    for (const regId of toUnmark) {
-      const { error: unmarkError } = await auth.supabase.rpc(
-        "set_registration_attendance",
-        {
-          p_registration_id: regId,
-          p_attended: false,
-          p_note: `Unmarked across all sessions (${sessionName})`,
-        }
-      );
-      if (unmarkError) {
-        await restorePreviousSessionState();
-        return apiError(
-          unmarkError.message ||
-            "Cannot unmark participant because overall attendance could not be updated.",
-          400
-        );
-      }
-    }
-  }
-
-  await logActivity({
-    supabase: auth.supabase,
-    actor: auth.member,
-    action: "attendance.marked",
-    targetType: "event",
-    targetId: eventId,
-    targetLabel,
-    metadata: {
-      session_id: parsed.data.session_id,
-      session_name: sessionName,
-      count: uniqueRegIds.length,
-      attended: parsed.data.attended,
-    },
+  return apiOk({
+    records: result.records ?? [],
+    updated_count: result.updated_count ?? 0,
+    already_marked: result.already_marked ?? [],
   });
-
-  return apiOk({ records: (data ?? []) as SessionAttendanceRecord[] });
 }

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
-import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
-import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { apiError, apiOk } from "@/lib/utils/api-response";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { AttendanceLogRecord } from "@/lib/types/database";
 
@@ -14,6 +13,7 @@ interface AttendanceRpcResult {
   attended: boolean;
   marked_at: string | null;
   marked_by: string | null;
+  marked_by_name?: string | null;
   action_type?: string;
 }
 
@@ -35,7 +35,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth("member");
+  // Overall attendance (single or bulk) is strictly superior-only.
+  const auth = await requireApiAuth("superior");
   if (!auth.ok) return auth.response;
 
   const { id: eventId } = await context.params;
@@ -58,30 +59,6 @@ export async function POST(
     );
   }
 
-  if (!isSuperiorOrAbove(auth.member.role)) {
-    const { data: volunteerRow, error: volunteerError } = await auth.supabase
-      .from("event_volunteers")
-      .select("can_mark_attendance")
-      .eq("event_id", eventId)
-      .eq("member_id", auth.member.id)
-      .maybeSingle<{ can_mark_attendance: boolean }>();
-
-    if (volunteerError) {
-      return apiInternalError(
-        "events.attendance.permission",
-        volunteerError,
-        "Failed to verify attendance permission.",
-        500
-      );
-    }
-    if (!volunteerRow?.can_mark_attendance) {
-      return apiError(
-        "You do not have attendance permission for this event. Ask a superior to assign you as a volunteer.",
-        403
-      );
-    }
-  }
-
   if (parsed.data.action === "toggle") {
     const { data, error } = await auth.supabase.rpc(
       "set_registration_attendance",
@@ -94,22 +71,27 @@ export async function POST(
     );
 
     if (error) {
-      return apiError(error.message, 400);
+      const status = error.message?.toLowerCase().includes("forbidden")
+        ? 403
+        : 400;
+      return apiError(error.message, status);
     }
 
     const result = data as AttendanceRpcResult;
-    await logActivity({
-      supabase: auth.supabase,
-      actor: auth.member,
-      action: "attendance.marked",
-      targetType: "event",
-      targetId: eventId,
-      targetLabel: "Event attendance",
-      metadata: {
-        registration_id: parsed.data.registrationId,
-        attended: parsed.data.attended,
-      },
-    });
+    if (result.changed) {
+      await logActivity({
+        supabase: auth.supabase,
+        actor: auth.member,
+        action: "attendance.marked",
+        targetType: "event",
+        targetId: eventId,
+        targetLabel: "Overall event attendance",
+        metadata: {
+          registration_id: parsed.data.registrationId,
+          attended: parsed.data.attended,
+        },
+      });
+    }
 
     let log: AttendanceLogRecord | null = null;
     let warning: string | undefined;
@@ -137,13 +119,19 @@ export async function POST(
 
     return apiOk({
       result,
+      already_marked_by_name:
+        !result.changed && result.attended
+          ? result.marked_by_name ?? "Member"
+          : null,
       registration: {
         registration_id: result.id,
         attended: result.attended,
         marked_at: result.marked_at,
         marked_by: result.marked_by,
         marked_by_name:
-          result.marked_by === auth.member.id ? auth.member.full_name : null,
+          result.marked_by === auth.member.id
+            ? auth.member.full_name
+            : result.marked_by_name ?? null,
       },
       log,
       warning,
@@ -163,7 +151,10 @@ export async function POST(
   );
 
   if (error) {
-    return apiError(error.message, 400);
+    const status = error.message?.toLowerCase().includes("forbidden")
+      ? 403
+      : 400;
+    return apiError(error.message, status);
   }
 
   await logActivity({
@@ -172,7 +163,7 @@ export async function POST(
     action: "attendance.marked",
     targetType: "event",
     targetId: eventId,
-    targetLabel: "Event attendance",
+    targetLabel: "Overall event attendance",
     metadata: {
       action: "bulk_mark",
       registration_count: parsed.data.registrationIds?.length ?? null,

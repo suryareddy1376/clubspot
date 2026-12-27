@@ -23,7 +23,9 @@ import type { AttendanceLogViewItem } from "@/lib/data/club-queries";
 import type {
   AttendanceLogRecord,
   EventMarkRow,
+  EventSessionRecord,
   MemberRecord,
+  SessionAttendanceRecord,
 } from "@/lib/types/database";
 import { canUserUnmarkAttendance } from "@/lib/utils/timezone";
 import { formatDateTime, formatPercent } from "@/lib/utils/format";
@@ -46,6 +48,8 @@ interface AttendancePanelProps {
   currentMember: MemberRecord;
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
+  sessions?: EventSessionRecord[];
+  sessionAttendance?: SessionAttendanceRecord[];
   onRefresh: () => Promise<void>;
   onAttendancePatch: (
     registrationId: string,
@@ -81,9 +85,24 @@ export function AttendancePanel({
   currentMember,
   roster,
   logs,
+  sessions = [],
+  sessionAttendance = [],
   onRefresh,
   onAttendancePatch,
 }: AttendancePanelProps) {
+  const sessionsByRegId = React.useMemo(() => {
+    const sessionNameMap = new Map(sessions.map((s) => [s.id, s.name]));
+    const map = new Map<string, string[]>();
+    for (const rec of sessionAttendance) {
+      if (!rec.attended) continue;
+      const name = sessionNameMap.get(rec.session_id);
+      if (!name) continue;
+      const list = map.get(rec.registration_id) ?? [];
+      list.push(name);
+      map.set(rec.registration_id, list);
+    }
+    return map;
+  }, [sessions, sessionAttendance]);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<
@@ -118,7 +137,7 @@ export function AttendancePanel({
     phone: "",
   });
   const [feedback, setFeedback] = React.useState<{
-    tone: "success" | "danger";
+    tone: "success" | "warning" | "danger";
     message: string;
   } | null>(null);
 
@@ -277,6 +296,7 @@ export function AttendancePanel({
       const payload = (await response.json()) as {
         error?: string;
         warning?: string;
+        already_marked_by_name?: string | null;
         registration?: typeof optimisticAttendance & {
           registration_id: string;
         };
@@ -318,6 +338,14 @@ export function AttendancePanel({
           }
         : undefined;
       onAttendancePatch(row.registration_id, updatedAttendance, log);
+
+      if (payload.already_marked_by_name) {
+        setFeedback({
+          tone: "warning",
+          message: `Already marked by ${payload.already_marked_by_name}`,
+        });
+        return;
+      }
 
       if (payload.warning) {
         setFeedback({ tone: "danger", message: payload.warning });
@@ -769,6 +797,18 @@ export function AttendancePanel({
                       {row.department ? ` · ${row.department}` : ""}
                       {row.team_name ? ` · ${row.team_name}` : ""}
                     </p>
+                    {sessions.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                        <span className="caption-5 font-mono text-[var(--text-secondary)]">
+                          {(sessionsByRegId.get(row.registration_id) ?? []).length} of {sessions.length}
+                        </span>
+                        {(sessionsByRegId.get(row.registration_id) ?? []).map((sn) => (
+                          <Badge key={sn} tone="neutral">
+                            {sn}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -837,6 +877,11 @@ export function AttendancePanel({
                     <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
                       Year
                     </th>
+                    {sessions.length > 0 ? (
+                      <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
+                        Sessions
+                      </th>
+                    ) : null}
                     <th className="py-2.5 px-4 caption-3 text-[var(--text-secondary)]">
                       Status
                     </th>
@@ -885,6 +930,26 @@ export function AttendancePanel({
                         <td className="py-2.5 px-4 caption-2 text-[var(--text-secondary)] whitespace-nowrap">
                           {row.year_of_study ? formatYearOfStudy(row.year_of_study) : "-"}
                         </td>
+                        {sessions.length > 0 ? (
+                          <td className="py-2.5 px-4">
+                            <div className="space-y-1">
+                              <span className="caption-3 font-mono text-[var(--text-primary)] tabular-nums">
+                                {(sessionsByRegId.get(row.registration_id) ?? []).length} of {sessions.length}
+                              </span>
+                              {(sessionsByRegId.get(row.registration_id) ?? []).length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {(sessionsByRegId.get(row.registration_id) ?? []).map((sn) => (
+                                    <Badge key={sn} tone="neutral">
+                                      {sn}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="caption-5 text-[var(--text-muted)]">None</p>
+                              )}
+                            </div>
+                          </td>
+                        ) : null}
                         <td className="py-2.5 px-4">
                           {row.attended ? (
                             <div className="space-y-0.5">

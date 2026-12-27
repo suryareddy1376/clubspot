@@ -130,6 +130,7 @@ export interface SessionAttendanceRecord {
   attended: boolean;
   marked_at: string | null;
   marked_by: string | null;
+  marked_by_name?: string | null;
   created_at: string;
   updated_at: string;
 }

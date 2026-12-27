@@ -135,7 +135,10 @@ export function EventWorkspaceClient({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabId>("attendance");
-  const [activeSessionId, setActiveSessionId] = React.useState<string>("overall");
+  const isSuperiorInit = isSuperiorOrAbove(currentMember.role);
+  const [activeSessionId, setActiveSessionId] = React.useState<string>(
+    isSuperiorInit ? "overall" : initialSessions[0]?.id ?? ""
+  );
   const [event, setEvent] = React.useState(initialEvent);
   const [roster, setRoster] = React.useState(initialRoster);
   const [logs, setLogs] = React.useState(initialLogs);
@@ -568,6 +571,7 @@ export function EventWorkspaceClient({
           ) : null}
           <SessionAttendancePanel
             eventId={event.id}
+            currentMember={currentMember}
             isTeamEvent={isTeamEvent}
             isSuperior={isSuperior}
             canMarkAttendance={canMarkAttendance}
@@ -578,14 +582,15 @@ export function EventWorkspaceClient({
             onActiveSessionChange={setActiveSessionId}
             onSessionsChanged={setSessions}
             onSessionAttendanceChanged={setSessionAttendance}
-            onOverallBulkMarked={refreshEvent}
           />
-          {activeSessionId === "overall" ? (
+          {isSuperior && activeSessionId === "overall" ? (
             <AttendancePanel
               eventId={event.id}
               currentMember={currentMember}
               roster={roster}
               logs={logs}
+              sessions={sessions}
+              sessionAttendance={sessionAttendance}
               onRefresh={refreshEvent}
               onAttendancePatch={patchAttendance}
             />

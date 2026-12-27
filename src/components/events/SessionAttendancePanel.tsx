@@ -7,7 +7,6 @@ import {
   MagnifyingGlass,
   Plus,
   Trash,
-  UsersThree,
   XCircle,
 } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
@@ -19,18 +18,31 @@ const BarcodeScannerModal = dynamic(
 import type {
   EventMarkRow,
   EventSessionRecord,
+  MemberRecord,
   SessionAttendanceRecord,
 } from "@/lib/types/database";
-import { formatDisplayDate } from "@/lib/utils/format";
+import { canUserUnmarkAttendance } from "@/lib/utils/timezone";
+import { formatDateTime, formatDisplayDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
+interface AlreadyMarkedEntry {
+  registration_id: string;
+  reg_no: string;
+  full_name: string;
+  marked_by: string | null;
+  marked_by_name: string;
+  marked_at: string | null;
+}
+
 export function SessionAttendancePanel({
   eventId,
+  currentMember,
   isTeamEvent,
   isSuperior,
   canMarkAttendance,
@@ -41,20 +53,19 @@ export function SessionAttendancePanel({
   onActiveSessionChange,
   onSessionsChanged,
   onSessionAttendanceChanged,
-  onOverallBulkMarked,
 }: {
   eventId: string;
+  currentMember: MemberRecord;
   isTeamEvent: boolean;
   isSuperior: boolean;
   canMarkAttendance: boolean;
   roster: EventMarkRow[];
   initialSessions?: EventSessionRecord[];
   initialSessionAttendance?: SessionAttendanceRecord[];
-  activeSessionId: string; // "overall" or session.id
+  activeSessionId: string; // "overall" (superior only) or session.id
   onActiveSessionChange: (id: string) => void;
   onSessionsChanged?: (sessions: EventSessionRecord[]) => void;
   onSessionAttendanceChanged?: (records: SessionAttendanceRecord[]) => void;
-  onOverallBulkMarked: () => Promise<void>;
 }) {
   const [sessions, setSessions] =
     React.useState<EventSessionRecord[]>(initialSessions);
@@ -69,9 +80,14 @@ export function SessionAttendancePanel({
   React.useEffect(() => {
     setRecords(initialSessionAttendance);
   }, [initialSessionAttendance]);
-  const loadedSessionsRef = React.useRef<Set<string>>(
-    new Set(initialSessionAttendance.map((r) => r.session_id))
-  );
+
+  // Keep members inside a session (never on Overall view)
+  React.useEffect(() => {
+    if (!isSuperior && activeSessionId === "overall" && sessions.length > 0) {
+      onActiveSessionChange(sessions[0]!.id);
+    }
+  }, [isSuperior, activeSessionId, sessions, onActiveSessionChange]);
+
   const [newName, setNewName] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
   const [creating, setCreating] = React.useState(false);
@@ -80,68 +96,90 @@ export function SessionAttendancePanel({
   const [scannerOpen, setScannerOpen] = React.useState(false);
   const [newSessionOpen, setNewSessionOpen] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
-    tone: "success" | "danger";
+    tone: "success" | "warning" | "danger";
     message: string;
   } | null>(null);
 
-  // Lazy-load session attendance only when a session pill is opened (cached thereafter)
+  const onRecordsChangedRef = React.useRef(onSessionAttendanceChanged);
   React.useEffect(() => {
-    if (
-      activeSessionId === "overall" ||
-      loadedSessionsRef.current.has(activeSessionId)
-    ) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
+    onRecordsChangedRef.current = onSessionAttendanceChanged;
+  }, [onSessionAttendanceChanged]);
+
+  const fetchSessionRecords = React.useCallback(
+    async (sessionId: string | "all") => {
       try {
+        const qs =
+          sessionId === "all"
+            ? ""
+            : `?session_id=${encodeURIComponent(sessionId)}`;
         const res = await fetch(
-          `/api/events/${eventId}/sessions/attendance?session_id=${encodeURIComponent(activeSessionId)}`,
+          `/api/events/${eventId}/sessions/attendance${qs}`,
           { cache: "no-store" }
         );
-        if (!res.ok || cancelled) return;
+        if (!res.ok) return;
         const payload = (await res.json()) as {
           records?: SessionAttendanceRecord[];
         };
-        if (cancelled) return;
-        loadedSessionsRef.current.add(activeSessionId);
-        if (payload.records && payload.records.length > 0) {
-          const fetched = payload.records;
-          setRecords((prev) => {
-            const keys = new Set(
-              fetched.map((u) => `${u.session_id}::${u.registration_id}`)
-            );
-            return [
-              ...prev.filter(
-                (r) => !keys.has(`${r.session_id}::${r.registration_id}`)
-              ),
-              ...fetched,
-            ];
-          });
-        }
+        if (!payload.records) return;
+        const fetched = payload.records;
+        setRecords((prev) => {
+          const next =
+            sessionId === "all"
+              ? fetched
+              : [
+                  ...prev.filter((r) => r.session_id !== sessionId),
+                  ...fetched,
+                ];
+          onRecordsChangedRef.current?.(next);
+          return next;
+        });
       } catch {
-        // Silent background retry on next selection
+        // Silent retry on next 5s poll
       }
-    })();
-    return () => {
-      cancelled = true;
+    },
+    [eventId]
+  );
+
+  // Refresh every 5 seconds while the screen is visible
+  React.useEffect(() => {
+    const target: string | "all" =
+      activeSessionId === "overall"
+        ? "all"
+        : activeSessionId
+          ? activeSessionId
+          : "all";
+
+    const runRefresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetchSessionRecords(target);
     };
-  }, [activeSessionId, eventId]);
+
+    runRefresh();
+    const timer = window.setInterval(runRefresh, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") runRefresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [activeSessionId, fetchSessionRecords]);
 
   const activeSession = React.useMemo(
     () =>
-      activeSessionId === "overall"
+      !activeSessionId || activeSessionId === "overall"
         ? null
         : sessions.find((s) => s.id === activeSessionId) ?? null,
     [activeSessionId, sessions]
   );
 
-  const sessionAttendanceMap = React.useMemo(() => {
-    const map = new Map<string, boolean>();
+  const sessionRecordMap = React.useMemo(() => {
+    const map = new Map<string, SessionAttendanceRecord>();
     if (!activeSession) return map;
     for (const r of records) {
       if (r.session_id === activeSession.id) {
-        map.set(r.registration_id, r.attended);
+        map.set(r.registration_id, r);
       }
     }
     return map;
@@ -241,9 +279,8 @@ export function SessionAttendancePanel({
       setRecords(nextRecords);
       onSessionsChanged?.(nextSessions);
       onSessionAttendanceChanged?.(nextRecords);
-      void onOverallBulkMarked();
       if (activeSessionId === session.id) {
-        onActiveSessionChange("overall");
+        onActiveSessionChange(isSuperior ? "overall" : nextSessions[0]?.id ?? "");
       }
       setFeedback({
         tone: "success",
@@ -257,6 +294,21 @@ export function SessionAttendancePanel({
     }
   }
 
+  function mergeSessionRecords(updated: SessionAttendanceRecord[]) {
+    if (updated.length === 0) return;
+    setRecords((prev) => {
+      const keys = new Set(
+        updated.map((u) => `${u.session_id}::${u.registration_id}`)
+      );
+      const next = [
+        ...prev.filter((r) => !keys.has(`${r.session_id}::${r.registration_id}`)),
+        ...updated,
+      ];
+      onSessionAttendanceChanged?.(next);
+      return next;
+    });
+  }
+
   async function updateSessionAttendance(
     registrationIds: string[],
     attended: boolean,
@@ -266,29 +318,6 @@ export function SessionAttendancePanel({
     if (!activeSession || registrationIds.length === 0) return;
     setBusyKey(key);
     setFeedback(null);
-
-    // Optimistic update so toggles feel instant (0ms perceived latency)
-    const snapshot = records;
-    const targetSet = new Set(
-      registrationIds.map((regId) => `${activeSession.id}::${regId}`)
-    );
-    const nowIso = new Date().toISOString();
-    setRecords((prev) => [
-      ...prev.filter(
-        (r) => !targetSet.has(`${r.session_id}::${r.registration_id}`)
-      ),
-      ...registrationIds.map((regId) => ({
-        id: `temp-${activeSession.id}-${regId}`,
-        session_id: activeSession.id,
-        event_id: eventId,
-        registration_id: regId,
-        attended,
-        marked_at: attended ? nowIso : null,
-        marked_by: null,
-        created_at: nowIso,
-        updated_at: nowIso,
-      })),
-    ]);
 
     try {
       const res = await fetch(`/api/events/${eventId}/sessions/attendance`, {
@@ -303,77 +332,47 @@ export function SessionAttendancePanel({
       const payload = (await res.json()) as {
         error?: string;
         records?: SessionAttendanceRecord[];
+        updated_count?: number;
+        already_marked?: AlreadyMarkedEntry[];
       };
-      if (!res.ok || !payload.records) {
-        setRecords(snapshot);
+      if (!res.ok) {
         setFeedback({
           tone: "danger",
           message: payload.error ?? "Could not update session attendance.",
         });
         return;
       }
-      loadedSessionsRef.current.add(activeSession.id);
-      const updated = payload.records;
-      const updatedSet = new Set(
-        updated.map((u) => `${u.session_id}::${u.registration_id}`)
-      );
-      const nextRecords = [
-        ...snapshot.filter(
-          (r) => !updatedSet.has(`${r.session_id}::${r.registration_id}`)
-        ),
-        ...updated,
-      ];
-      setRecords(nextRecords);
-      onSessionAttendanceChanged?.(nextRecords);
-      void onOverallBulkMarked();
-      setFeedback({
-        tone: "success",
-        message: `Marked ${label} ${attended ? "present" : "absent"} for ${activeSession.name}.`,
-      });
+
+      mergeSessionRecords(payload.records ?? []);
+      const already = payload.already_marked ?? [];
+      const updatedCount = payload.updated_count ?? 0;
+
+      if (attended && updatedCount === 0 && already.length > 0) {
+        const names = Array.from(
+          new Set(already.map((a) => a.marked_by_name || "Member"))
+        ).join(", ");
+        setFeedback({
+          tone: "warning",
+          message: `Already marked by ${names}`,
+        });
+      } else if (attended && already.length > 0) {
+        const names = Array.from(
+          new Set(already.map((a) => a.marked_by_name || "Member"))
+        ).join(", ");
+        setFeedback({
+          tone: "success",
+          message: `Marked ${updatedCount} present for ${activeSession.name}. ${already.length} already marked by ${names}.`,
+        });
+      } else {
+        setFeedback({
+          tone: "success",
+          message: `Marked ${label} ${attended ? "present" : "absent"} for ${activeSession.name}.`,
+        });
+      }
     } catch {
-      setRecords(snapshot);
       setFeedback({
         tone: "danger",
         message: "Network error while updating session attendance.",
-      });
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleOverallTeamBulkMark(
-    teamName: string,
-    registrationIds: string[]
-  ) {
-    setBusyKey(`overall-team-${teamName}`);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/events/${eventId}/attendance`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "bulk_mark",
-          registrationIds,
-          note: `Bulk mark team present: ${teamName}`,
-        }),
-      });
-      const payload = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setFeedback({
-          tone: "danger",
-          message: payload.error ?? "Could not mark team present.",
-        });
-        return;
-      }
-      await onOverallBulkMarked();
-      setFeedback({
-        tone: "success",
-        message: `Marked team "${teamName}" present.`,
-      });
-    } catch {
-      setFeedback({
-        tone: "danger",
-        message: "Network error while marking team present.",
       });
     } finally {
       setBusyKey(null);
@@ -400,27 +399,28 @@ export function SessionAttendancePanel({
       const payload = (await res.json()) as {
         error?: string;
         records?: SessionAttendanceRecord[];
+        updated_count?: number;
+        already_marked?: AlreadyMarkedEntry[];
       };
-      if (!res.ok || !payload.records) {
+      if (!res.ok) {
         return {
           ok: false,
           error: payload.error ?? "Could not update session attendance.",
         };
       }
-      loadedSessionsRef.current.add(activeSession.id);
-      const updated = payload.records;
-      const updatedSet = new Set(
-        updated.map((u) => `${u.session_id}::${u.registration_id}`)
-      );
-      const nextRecords = [
-        ...records.filter(
-          (r) => !updatedSet.has(`${r.session_id}::${r.registration_id}`)
-        ),
-        ...updated,
-      ];
-      setRecords(nextRecords);
-      onSessionAttendanceChanged?.(nextRecords);
-      void onOverallBulkMarked();
+      mergeSessionRecords(payload.records ?? []);
+      const already = payload.already_marked ?? [];
+      const updatedCount = payload.updated_count ?? 0;
+
+      if (updatedCount === 0 && already.length > 0) {
+        const names = Array.from(
+          new Set(already.map((a) => a.marked_by_name || "Member"))
+        ).join(", ");
+        const msg = `Already marked by ${names}`;
+        setFeedback({ tone: "warning", message: msg });
+        return { ok: false, error: msg };
+      }
+
       setFeedback({
         tone: "success",
         message: `Verified & marked ${label} present for ${activeSession.name}.`,
@@ -435,26 +435,29 @@ export function SessionAttendancePanel({
   }
 
   const sessionPresentCount = activeSession
-    ? roster.filter((r) => sessionAttendanceMap.get(r.registration_id) === true)
-        .length
+    ? roster.filter(
+        (r) => sessionRecordMap.get(r.registration_id)?.attended === true
+      ).length
     : 0;
 
   return (
     <div className="space-y-3">
-      {/* Compact Session Strip — New session form opens in BottomSheet */}
+      {/* Compact Session Strip (Overall pill is superior only) */}
       <div className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-2 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
-        <button
-          type="button"
-          onClick={() => onActiveSessionChange("overall")}
-          className={[
-            "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
-            activeSessionId === "overall"
-              ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)] font-semibold"
-              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-          ].join(" ")}
-        >
-          Overall
-        </button>
+        {isSuperior ? (
+          <button
+            type="button"
+            onClick={() => onActiveSessionChange("overall")}
+            className={[
+              "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
+              activeSessionId === "overall"
+                ? "border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)] font-semibold"
+                : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+            ].join(" ")}
+          >
+            Overall
+          </button>
+        ) : null}
 
         {sessions.map((s) => {
           const selected = activeSessionId === s.id;
@@ -464,14 +467,14 @@ export function SessionAttendancePanel({
               className={[
                 "scroll-snap-item shrink-0 inline-flex items-center rounded-full border pl-3.5 pr-1 min-h-[44px] club-transition",
                 selected
-                  ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]",
+                  ? "border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]",
               ].join(" ")}
             >
               <button
                 type="button"
                 onClick={() => onActiveSessionChange(s.id)}
-                className="caption-3 font-medium whitespace-nowrap py-1 pr-1 min-h-[38px]"
+                className="caption-3 font-medium whitespace-nowrap py-1 pr-1 min-h-[44px]"
               >
                 {s.name}
                 {s.session_date ? (
@@ -507,7 +510,7 @@ export function SessionAttendancePanel({
         ) : null}
       </div>
 
-      {/* New Session BottomSheet (never crowds the first screen) */}
+      {/* New Session BottomSheet */}
       <BottomSheet
         open={newSessionOpen}
         title="New attendance session"
@@ -524,7 +527,7 @@ export function SessionAttendancePanel({
             </label>
             <Input
               id="new-session-name"
-              placeholder={`e.g. Session ${sessions.length + 1} / Morning…`}
+              placeholder="e.g. Session 1, Morning Check-in"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               required
@@ -561,7 +564,7 @@ export function SessionAttendancePanel({
               disabled={!newName.trim()}
             >
               <Plus size={16} weight="bold" aria-hidden="true" />
-              <span>Add session</span>
+              <span>Create session</span>
             </Button>
           </div>
         </form>
@@ -571,51 +574,12 @@ export function SessionAttendancePanel({
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {/* Compact single-row horizontal team bulk-mark chips (Overall view) */}
-      {activeSessionId === "overall" && isTeamEvent && canMarkAttendance && groupedByTeam.some(([name]) => name !== "Unassigned") ? (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 caption-4 text-[var(--text-muted)]">
-            <UsersThree size={14} weight="bold" aria-hidden="true" className="text-[var(--accent-text)]" />
-            <span>Quick team check-in</span>
-          </div>
-          <div className="scroll-snap-row scrollbar-none scroll-fade-x flex items-center gap-2 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
-            {groupedByTeam
-              .filter(([teamName]) => teamName !== "Unassigned")
-              .map(([teamName, members]) => {
-                const absentIds = members
-                  .filter((m) => !m.attended)
-                  .map((m) => m.registration_id);
-                const isBusy = busyKey === `overall-team-${teamName}`;
-                const allDone = absentIds.length === 0;
-                return (
-                  <button
-                    key={teamName}
-                    type="button"
-                    disabled={allDone || isBusy}
-                    onClick={() =>
-                      void handleOverallTeamBulkMark(teamName, absentIds)
-                    }
-                    className={[
-                      "scroll-snap-item shrink-0 inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full border caption-3 whitespace-nowrap motion-squash disabled:opacity-55 disabled:pointer-events-none",
-                      allDone
-                        ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
-                        : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)]",
-                    ].join(" ")}
-                  >
-                    <CheckCircle
-                      size={14}
-                      weight={allDone ? "fill" : "bold"}
-                      aria-hidden="true"
-                    />
-                    <span>{teamName}</span>
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {members.length - absentIds.length}/{members.length}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
-        </div>
+      {/* Member view when no sessions exist yet */}
+      {!isSuperior && sessions.length === 0 ? (
+        <EmptyState
+          title="No sessions created yet"
+          description="Attendance is marked inside a session. Ask a superior to create a session for this event."
+        />
       ) : null}
 
       {/* Active Custom Session Attendance Roster */}
@@ -688,7 +652,8 @@ export function SessionAttendancePanel({
             <div className="space-y-4">
               {groupedByTeam.map(([teamName, members]) => {
                 const presentCount = members.filter(
-                  (m) => sessionAttendanceMap.get(m.registration_id) === true
+                  (m) =>
+                    sessionRecordMap.get(m.registration_id)?.attended === true
                 ).length;
                 const ids = members.map((m) => m.registration_id);
                 const isTeamBusy = busyKey === `team-${teamName}`;
@@ -697,12 +662,18 @@ export function SessionAttendancePanel({
                     key={teamName}
                     className="rounded-xl border border-[var(--border-subtle)] overflow-hidden"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg-surface-2)] border-b border-[var(--border-subtle)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)]">
                       <div className="flex items-center gap-2">
                         <span className="title-4 text-[var(--text-primary)]">
                           {teamName}
                         </span>
-                        <Badge tone={presentCount === members.length ? "success" : "neutral"}>
+                        <Badge
+                          tone={
+                            presentCount === members.length
+                              ? "success"
+                              : "neutral"
+                          }
+                        >
                           {presentCount} / {members.length} present
                         </Badge>
                       </div>
@@ -722,35 +693,55 @@ export function SessionAttendancePanel({
                               )
                             }
                           >
-                            <CheckCircle size={14} weight="bold" aria-hidden="true" />
+                            <CheckCircle
+                              size={14}
+                              weight="bold"
+                              aria-hidden="true"
+                            />
                             <span>Mark team present</span>
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={isTeamBusy}
-                            onClick={() =>
-                              void updateSessionAttendance(
-                                ids,
-                                false,
-                                `team "${teamName}"`,
-                                `team-${teamName}`
-                              )
-                            }
-                          >
-                            <XCircle size={14} weight="bold" aria-hidden="true" />
-                            <span>Clear</span>
-                          </Button>
+                          {isSuperior ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isTeamBusy}
+                              onClick={() =>
+                                void updateSessionAttendance(
+                                  ids,
+                                  false,
+                                  `team "${teamName}"`,
+                                  `team-${teamName}`
+                                )
+                              }
+                            >
+                              <XCircle
+                                size={14}
+                                weight="bold"
+                                aria-hidden="true"
+                              />
+                              <span>Clear</span>
+                            </Button>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
 
                     <div className="divide-y divide-[var(--border-subtle)]">
                       {members.map((m) => {
-                        const isPresent =
-                          sessionAttendanceMap.get(m.registration_id) === true;
+                        const rec = sessionRecordMap.get(m.registration_id);
+                        const isPresent = rec?.attended === true;
                         const rowBusy = busyKey === `row-${m.registration_id}`;
+                        const unmarkCheck = canUserUnmarkAttendance({
+                          role: currentMember.role,
+                          currentMemberId: currentMember.id,
+                          attended: isPresent,
+                          markedBy: rec?.marked_by ?? null,
+                          markedAt: rec?.marked_at ?? null,
+                        });
+                        const buttonDisabled =
+                          rowBusy || (isPresent && !unmarkCheck.allowed);
+
                         return (
                           <div
                             key={m.registration_id}
@@ -763,13 +754,26 @@ export function SessionAttendancePanel({
                               <p className="caption-5 font-mono text-[var(--text-muted)]">
                                 {m.reg_no} · {m.department}
                               </p>
+                              {isPresent ? (
+                                <p className="caption-5 text-[var(--text-muted)]">
+                                  Marked by {rec?.marked_by_name ?? "Member"}
+                                  {rec?.marked_at
+                                    ? ` · ${formatDateTime(rec.marked_at)}`
+                                    : ""}
+                                </p>
+                              ) : null}
                             </div>
                             {canMarkAttendance ? (
                               <Button
                                 type="button"
                                 variant={isPresent ? "success" : "secondary"}
                                 size="sm"
-                                disabled={rowBusy}
+                                disabled={buttonDisabled}
+                                title={
+                                  isPresent && !unmarkCheck.allowed
+                                    ? `Already marked by ${rec?.marked_by_name ?? "Member"}`
+                                    : undefined
+                                }
                                 onClick={() =>
                                   void updateSessionAttendance(
                                     [m.registration_id],
@@ -779,7 +783,11 @@ export function SessionAttendancePanel({
                                   )
                                 }
                               >
-                                {isPresent ? "Present" : "Mark present"}
+                                {isPresent
+                                  ? unmarkCheck.allowed
+                                    ? "Undo"
+                                    : "Present"
+                                  : "Mark present"}
                               </Button>
                             ) : (
                               <Badge tone={isPresent ? "success" : "neutral"}>
@@ -797,9 +805,19 @@ export function SessionAttendancePanel({
           ) : (
             <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] overflow-hidden">
               {filteredRoster.map((m) => {
-                const isPresent =
-                  sessionAttendanceMap.get(m.registration_id) === true;
+                const rec = sessionRecordMap.get(m.registration_id);
+                const isPresent = rec?.attended === true;
                 const rowBusy = busyKey === `row-${m.registration_id}`;
+                const unmarkCheck = canUserUnmarkAttendance({
+                  role: currentMember.role,
+                  currentMemberId: currentMember.id,
+                  attended: isPresent,
+                  markedBy: rec?.marked_by ?? null,
+                  markedAt: rec?.marked_at ?? null,
+                });
+                const buttonDisabled =
+                  rowBusy || (isPresent && !unmarkCheck.allowed);
+
                 return (
                   <div
                     key={m.registration_id}
@@ -812,13 +830,26 @@ export function SessionAttendancePanel({
                       <p className="caption-5 font-mono text-[var(--text-muted)]">
                         {m.reg_no} · {m.department}
                       </p>
+                      {isPresent ? (
+                        <p className="caption-5 text-[var(--text-muted)]">
+                          Marked by {rec?.marked_by_name ?? "Member"}
+                          {rec?.marked_at
+                            ? ` · ${formatDateTime(rec.marked_at)}`
+                            : ""}
+                        </p>
+                      ) : null}
                     </div>
                     {canMarkAttendance ? (
                       <Button
                         type="button"
                         variant={isPresent ? "success" : "secondary"}
                         size="sm"
-                        disabled={rowBusy}
+                        disabled={buttonDisabled}
+                        title={
+                          isPresent && !unmarkCheck.allowed
+                            ? `Already marked by ${rec?.marked_by_name ?? "Member"}`
+                            : undefined
+                        }
                         onClick={() =>
                           void updateSessionAttendance(
                             [m.registration_id],
@@ -828,7 +859,11 @@ export function SessionAttendancePanel({
                           )
                         }
                       >
-                        {isPresent ? "Present" : "Mark present"}
+                        {isPresent
+                          ? unmarkCheck.allowed
+                            ? "Undo"
+                            : "Present"
+                          : "Mark present"}
                       </Button>
                     ) : (
                       <Badge tone={isPresent ? "success" : "neutral"}>
@@ -848,7 +883,9 @@ export function SessionAttendancePanel({
           open={scannerOpen}
           contextLabel={activeSession.name}
           roster={roster}
-          isPresent={(r) => sessionAttendanceMap.get(r.registration_id) === true}
+          isPresent={(r) =>
+            sessionRecordMap.get(r.registration_id)?.attended === true
+          }
           isTeamEvent={isTeamEvent}
           onClose={() => setScannerOpen(false)}
           onConfirmPresent={(row) =>

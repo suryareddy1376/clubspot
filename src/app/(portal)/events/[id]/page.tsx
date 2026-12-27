@@ -104,13 +104,13 @@ export default async function EventDetailPage({
       .eq("event_id", id),
   ]);
 
-  const initialSessionAttendance = (sessAttRes.data ??
+  const initialSessionAttendanceRaw = (sessAttRes.data ??
     []) as SessionAttendanceRecord[];
 
   const eligibility = computeMarksEligibility({
     eventMode: event.event_mode ?? "individual",
     roster: rawRoster,
-    sessionAttendance: initialSessionAttendance,
+    sessionAttendance: initialSessionAttendanceRaw,
   });
 
   const roster = rawRoster.map((row) => ({
@@ -138,6 +138,16 @@ export default async function EventDetailPage({
     availableMembers = membersRes.data as typeof availableMembers;
   }
   const memberLookup = new Map(availableMembers.map((m) => [m.id, m]));
+
+  const initialSessionAttendance = initialSessionAttendanceRaw.map((rec) => {
+    const marker = rec.marked_by ? memberLookup.get(rec.marked_by) : undefined;
+    return {
+      ...rec,
+      marked_by_name: rec.marked_by
+        ? marker?.full_name || marker?.email || "Member"
+        : null,
+    };
+  });
 
   if (!volRes.error && volRes.data) {
     volunteers = volRes.data.map((r) => {

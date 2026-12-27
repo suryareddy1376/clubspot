@@ -936,15 +936,15 @@ export function EventWorkspaceClient({
 
       {deleteDialogOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop-scrim)] overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-event-title"
         >
           <Card
             surface={3}
-            style={deleteOriginStyle}
-            className="motion-origin w-full max-w-md space-y-4 shadow-2xl"
+            style={{ ...deleteOriginStyle, boxShadow: "var(--shadow-menu)" }}
+            className="motion-origin w-full max-w-md space-y-4"
           >
             <div>
               <h2

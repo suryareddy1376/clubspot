@@ -145,8 +145,7 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
   return (
     <div className="av-enter space-y-6">
       <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <p className="kicker-index">Private · Super Admin</p>
+        <div className="space-y-1">
           <h1 className="heading-3 text-[var(--text-primary)]">Activity log</h1>
           <p className="body-6 text-[var(--text-secondary)]">
             Member and superior activity from the last 24 hours and beyond.

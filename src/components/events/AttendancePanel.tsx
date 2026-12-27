@@ -626,7 +626,7 @@ export function AttendancePanel({
       />
 
       {/* Sticky Search + Scan ID + Overflow (rare/bulk actions safely tucked away) */}
-      <div className="sticky top-14 z-20 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-2 bg-[var(--bg-canvas)]/95 backdrop-blur-sm space-y-2 border-b border-[var(--border-subtle)] sm:border-0">
+      <div className="sticky top-14 z-20 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-2 bg-[var(--bg-canvas)] space-y-2 border-b border-[var(--border-subtle)] sm:border-0">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <MagnifyingGlass

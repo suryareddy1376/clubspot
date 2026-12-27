@@ -232,12 +232,8 @@ export function ProfileEditorClient({
 
   return (
     <div className="av-enter max-w-3xl space-y-6">
-      <div className="space-y-1.5 pb-6 border-b border-[var(--border-subtle)]">
-        <p className="kicker-index">Identity</p>
+      <div className="pb-6 border-b border-[var(--border-subtle)]">
         <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
-        <p className="body-6 text-[var(--text-secondary)]">
-          Keep your details and links up to date for fellow club members.
-        </p>
       </div>
 
       {feedback ? (
@@ -283,9 +279,6 @@ export function ProfileEditorClient({
                     : member.role === "superior"
                       ? "Superior"
                       : "Member"}
-                </Badge>
-                <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
-                  Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
                 </Badge>
               </div>
               <p className="body-6 text-[var(--text-secondary)]">

@@ -1141,7 +1141,7 @@ export function MainLandingClient({
                           <button
                             type="button"
                             onClick={() => setActiveStepId(step.id)}
-                            className="home-focus inline-flex items-center gap-1 font-mono text-xs font-semibold text-[var(--h-accent-text)]"
+                            className="home-focus inline-flex min-h-[44px] items-center gap-1 font-mono text-xs font-semibold text-[var(--h-accent-text)]"
                           >
                             Open step details
                             <ArrowRight size={13} weight="bold" aria-hidden="true" />
@@ -1629,19 +1629,19 @@ export function MainLandingClient({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--h-body)]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--h-body)]">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="home-focus hover:text-[var(--h-ink)] transition-colors rounded-md px-0.5 py-0.5"
+                className="home-focus inline-flex min-h-[44px] items-center hover:text-[var(--h-ink)] transition-colors rounded-md px-2"
               >
                 {link.label}
               </a>
             ))}
             <Link
               href={portalHref}
-              className="home-focus font-semibold text-[var(--h-accent-text)] hover:underline underline-offset-4 rounded-md px-0.5 py-0.5"
+              className="home-focus inline-flex min-h-[44px] items-center font-semibold text-[var(--h-accent-text)] hover:underline underline-offset-4 rounded-md px-2"
             >
               {signedInRole ? primaryCtaLabel : "Sign in"}
             </Link>

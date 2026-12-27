@@ -156,12 +156,9 @@ export function LoginForm({
             <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border-strong)] flex items-center justify-center shrink-0">
               <BrandMark size={24} />
             </div>
-            <div>
-              <p className="kicker-index">AWS Club Portal</p>
-              <h1 className="heading-5 text-[var(--text-primary)]">
-                Sign in to ClubSpot
-              </h1>
-            </div>
+            <h1 className="heading-5 text-[var(--text-primary)]">
+              Sign in to ClubSpot
+            </h1>
           </div>
           <p className="body-6 text-[var(--text-secondary)]">
             Private workspace for AWS Student Builder Group attendance, participants, marks, and files.

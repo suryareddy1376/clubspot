@@ -32,8 +32,7 @@ export default async function MembersDirectoryPage() {
   return (
     <div className="av-enter space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
-        <div className="space-y-1.5">
-          <p className="kicker-index">People</p>
+        <div className="space-y-1">
           <h1 className="heading-3 text-[var(--text-primary)]">
             Club Members
           </h1>
@@ -46,7 +45,7 @@ export default async function MembersDirectoryPage() {
           {isSuperiorOrAbove(currentMember.role) ? (
             <Link
               href="/admin/members"
-              className="inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] button-md rounded-lg bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary-hover)] club-transition shrink-0"
+              className="inline-flex items-center justify-center px-4 py-2 min-h-[44px] button-md rounded-xl bg-[var(--accent-cta)] text-[var(--accent-cta-ink)] shadow-[var(--shadow-cta)] hover:bg-[var(--accent-primary-hover)] club-transition shrink-0"
             >
               Add / Manage permissions
             </Link>

@@ -3,7 +3,9 @@
 import * as React from "react";
 import {
   Barcode,
+  CalendarBlank,
   CheckCircle,
+  LockKey,
   MagnifyingGlass,
   Plus,
   Trash,
@@ -27,7 +29,6 @@ import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
@@ -81,9 +82,13 @@ export function SessionAttendancePanel({
     setRecords(initialSessionAttendance);
   }, [initialSessionAttendance]);
 
-  // Keep members inside a session (never on Overall view)
+  // Keep members inside a valid session (never on Overall view or a stale session)
   React.useEffect(() => {
-    if (!isSuperior && activeSessionId === "overall" && sessions.length > 0) {
+    if (
+      !isSuperior &&
+      sessions.length > 0 &&
+      !sessions.some((s) => s.id === activeSessionId)
+    ) {
       onActiveSessionChange(sessions[0]!.id);
     }
   }, [isSuperior, activeSessionId, sessions, onActiveSessionChange]);
@@ -140,8 +145,11 @@ export function SessionAttendancePanel({
     [eventId]
   );
 
-  // Refresh every 5 seconds while the screen is visible
+  // Refresh every 5 seconds while the screen is visible (only when user can view session data)
   React.useEffect(() => {
+    if (!isSuperior && !canMarkAttendance) return;
+    if (!isSuperior && sessions.length === 0) return;
+
     const target: string | "all" =
       activeSessionId === "overall"
         ? "all"
@@ -164,7 +172,7 @@ export function SessionAttendancePanel({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [activeSessionId, fetchSessionRecords]);
+  }, [activeSessionId, fetchSessionRecords, isSuperior, canMarkAttendance, sessions.length]);
 
   const activeSession = React.useMemo(
     () =>
@@ -440,6 +448,51 @@ export function SessionAttendancePanel({
       ).length
     : 0;
 
+  // Big clear screen for members when superior has not allocated attendance permission
+  if (!isSuperior && !canMarkAttendance) {
+    return (
+      <Card
+        padding="lg"
+        className="flex min-h-[340px] flex-col items-center justify-center text-center space-y-4 border-[var(--border-strong)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]">
+          <LockKey size={30} weight="bold" aria-hidden="true" />
+        </div>
+        <div className="space-y-2 max-w-lg">
+          <h2 className="heading-4 text-[var(--text-primary)]">
+            Attendance session not allocated
+          </h2>
+          <p className="body-3 text-[var(--text-secondary)]">
+            A superior has not allocated you to mark attendance for this event yet.
+            Once assigned as an attendance volunteer, you can mark participants inside each session.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
+  // Big clear screen for allocated members when no sessions have been created yet
+  if (!isSuperior && sessions.length === 0) {
+    return (
+      <Card
+        padding="lg"
+        className="flex min-h-[340px] flex-col items-center justify-center text-center space-y-4 border-[var(--border-strong)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-surface)] text-[var(--accent-text)]">
+          <CalendarBlank size={30} weight="bold" aria-hidden="true" />
+        </div>
+        <div className="space-y-2 max-w-lg">
+          <h2 className="heading-4 text-[var(--text-primary)]">
+            Attendance session not allocated for this current session
+          </h2>
+          <p className="body-3 text-[var(--text-secondary)]">
+            Attendance can only be marked inside a session. Ask a superior to create a session for this event.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-3">
       {/* Compact Session Strip (Overall pill is superior only) */}
@@ -572,14 +625,6 @@ export function SessionAttendancePanel({
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
-      ) : null}
-
-      {/* Member view when no sessions exist yet */}
-      {!isSuperior && sessions.length === 0 ? (
-        <EmptyState
-          title="No sessions created yet"
-          description="Attendance is marked inside a session. Ask a superior to create a session for this event."
-        />
       ) : null}
 
       {/* Active Custom Session Attendance Roster */}

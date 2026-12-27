@@ -563,12 +563,6 @@ export function EventWorkspaceClient({
       {/* Active Panel */}
       {activeTab === "attendance" ? (
         <div className="space-y-4">
-          {!canMarkAttendance ? (
-            <InlineAlert
-              tone="warning"
-              message="View-only attendance: ask a superior to assign you as a volunteer with attendance permission for this event."
-            />
-          ) : null}
           <SessionAttendancePanel
             eventId={event.id}
             currentMember={currentMember}

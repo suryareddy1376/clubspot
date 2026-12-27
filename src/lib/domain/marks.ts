@@ -12,8 +12,18 @@ export interface RoundScoreBreakdownItem {
 
 export interface AggregatedParticipantScore {
   scored: boolean;
+  /** Average score across scored rounds (normalized percentage 0-100 when rounds exist). */
   marks: number | null;
+  /** 100 when rounds exist, or default/legacy max marks for older single-score events. */
   maxMarks: number;
+  /** Raw sum of scored round marks (kept as secondary context). */
+  totalMarks?: number;
+  /** Sum of all round max_marks (kept as secondary context). */
+  totalMaxMarks?: number;
+  /** Number of rounds with recorded marks for this participant. */
+  scoredRounds?: number;
+  /** Total number of rounds configured on the event. */
+  totalRounds?: number;
   roundBreakdown: RoundScoreBreakdownItem[];
 }
 
@@ -95,8 +105,7 @@ export function computeMarksEligibility(params: {
 /**
  * Single shared rule for event marks across Event Dashboard, Participant History,
  * and Excel report exports:
- * - If the event has custom rounds (`rounds.length > 0`), total marks = SUM(round scores)
- *   out of SUM(round.max_marks), counting only participants with >= 1 scored round.
+ * - If the event has custom rounds (`rounds.length > 0`), score = normalized AVERAGE % across scored rounds (0-100); raw sums kept as context.
  * - Otherwise, fall back to legacy `event_marks` (`marks / defaultMaxMarks`).
  */
 export function aggregateParticipantEventScore(params: {
@@ -117,24 +126,30 @@ export function aggregateParticipantEventScore(params: {
     const totalMax = rounds.reduce((sum, r) => sum + Number(r.max_marks), 0);
     let scoredCount = 0;
     let totalMarks = 0;
+    let pctSum = 0;
 
     const roundBreakdown: RoundScoreBreakdownItem[] = rounds.map((r) => {
       const rm = byRound.get(r.id);
+      const maxVal = Number(r.max_marks);
       if (rm) {
+        const val = Number(rm.marks);
         scoredCount += 1;
-        totalMarks += Number(rm.marks);
+        totalMarks += val;
+        if (maxVal > 0) {
+          pctSum += (val / maxVal) * 100;
+        }
         return {
           roundId: r.id,
           roundName: r.name,
-          marks: Number(rm.marks),
-          maxMarks: Number(rm.max_marks),
+          marks: val,
+          maxMarks: maxVal,
         };
       }
       return {
         roundId: r.id,
         roundName: r.name,
         marks: null,
-        maxMarks: Number(r.max_marks),
+        maxMarks: maxVal,
       };
     });
 
@@ -142,15 +157,25 @@ export function aggregateParticipantEventScore(params: {
       return {
         scored: false,
         marks: null,
-        maxMarks: totalMax,
+        maxMarks: 100,
+        totalMarks: 0,
+        totalMaxMarks: Math.round(totalMax * 100) / 100,
+        scoredRounds: 0,
+        totalRounds: rounds.length,
         roundBreakdown,
       };
     }
 
+    const avgPct = Math.round((pctSum / scoredCount) * 100) / 100;
+
     return {
       scored: true,
-      marks: Math.round(totalMarks * 100) / 100,
-      maxMarks: Math.round(totalMax * 100) / 100,
+      marks: avgPct,
+      maxMarks: 100,
+      totalMarks: Math.round(totalMarks * 100) / 100,
+      totalMaxMarks: Math.round(totalMax * 100) / 100,
+      scoredRounds: scoredCount,
+      totalRounds: rounds.length,
       roundBreakdown,
     };
   }

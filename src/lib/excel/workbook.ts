@@ -326,12 +326,12 @@ export async function buildEventReportWorkbook(params: {
       width: 16,
     })),
     {
-      header: rounds.length > 0 ? "Total Marks" : "marks",
+      header: rounds.length > 0 ? "Average Marks (%)" : "marks",
       key: "marks",
-      width: 14,
+      width: 18,
     },
     {
-      header: rounds.length > 0 ? "Max Marks" : "max_marks",
+      header: rounds.length > 0 ? "Out Of" : "max_marks",
       key: "max_marks",
       width: 14,
     },
@@ -616,8 +616,12 @@ export async function buildMarksExportWorkbook(params: {
       key: `round_${r.id}`,
       width: 16,
     })),
-    { header: "Total Marks", key: "marks", width: 14 },
-    { header: "Max Marks", key: "max_marks", width: 14 },
+    {
+      header: rounds.length > 0 ? "Average Marks (%)" : "Marks",
+      key: "marks",
+      width: 18,
+    },
+    { header: rounds.length > 0 ? "Out Of" : "Max Marks", key: "max_marks", width: 14 },
     { header: "Percent (%)", key: "percent", width: 14 },
     { header: "Remarks", key: "remarks", width: 30 },
   ];

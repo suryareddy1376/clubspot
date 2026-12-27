@@ -133,9 +133,9 @@ const WALKTHROUGH_STEPS: readonly [WalkthroughStep, ...WalkthroughStep[]] = [
     summary:
       "Create unlimited scoring rounds, enter scores side-by-side in the All Rounds Matrix, and sort participants ascending or descending.",
     subSteps: [
-      "Click + Add round to add rounds with custom max marks (e.g., Round 1 / 100, Round 2 / 100), or use Base marks (Single score) for single-score events.",
-      "Switch to All Rounds (Matrix) to enter scores side-by-side and batch-save, or filter by Eligible (any session / team), department, and Marks: High → Low / Low → High.",
-      "On team events, open Teams to inspect each team's combined total, average per member, and individual round scores side by side.",
+      "Click + Add round to add rounds with custom max marks (e.g., Session 1 / 100, Session 2 / 100).",
+      "Switch to All Rounds (Matrix) to enter scores side-by-side and batch-save. ClubSpot automatically computes each student's average across scored rounds.",
+      "On team events, open Teams to inspect each team's combined average, member scores, and individual round scores side by side.",
     ],
     guardrail:
       "Any-Session & Team Eligibility Rule: anyone present in any session (or any teammate in a team where at least one member attended a session) is automatically eligible for marks, while absent teammates remain accurately marked absent in attendance analytics.",

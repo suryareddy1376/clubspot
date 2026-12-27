@@ -103,9 +103,7 @@ export function EventMarksPanel({
     setRoundMarks(initialRoundMarks);
   }, [initialRoundMarks]);
 
-  const [viewMode, setViewMode] = React.useState<ViewMode>(
-    initialRounds.length > 0 ? "all_rounds" : "base"
-  );
+  const [viewMode, setViewMode] = React.useState<ViewMode>("all_rounds");
   const [scoringScope, setScoringScope] = React.useState<"team" | "member">(
     eventMode === "team" ? "team" : "member"
   );
@@ -222,15 +220,24 @@ export function EventMarksPanel({
   }, [roundMarks]);
 
   const totalRoundMarksByReg = React.useMemo(() => {
-    const map = new Map<string, { marks: number; maxMarks: number; count: number }>();
+    const map = new Map<
+      string,
+      { marks: number; maxMarks: number; pctSum: number; count: number }
+    >();
     for (const rm of roundMarks) {
       const current = map.get(rm.registration_id) ?? {
         marks: 0,
         maxMarks: 0,
+        pctSum: 0,
         count: 0,
       };
-      current.marks += Number(rm.marks);
-      current.maxMarks += Number(rm.max_marks);
+      const val = Number(rm.marks);
+      const maxVal = Number(rm.max_marks);
+      current.marks += val;
+      current.maxMarks += maxVal;
+      if (maxVal > 0) {
+        current.pctSum += (val / maxVal) * 100;
+      }
       current.count += 1;
       map.set(rm.registration_id, current);
     }
@@ -327,7 +334,7 @@ export function EventMarksPanel({
       }
       if (rounds.length > 0) {
         const total = totalRoundMarksByReg.get(row.registration_id);
-        if (total) return total.marks;
+        if (total && total.count > 0) return total.pctSum / total.count;
       }
       return row.marks !== null ? Number(row.marks) : -1;
     };
@@ -627,7 +634,7 @@ export function EventMarksPanel({
       setRounds(nextRounds);
       setRoundMarks((prev) => prev.filter((rm) => rm.round_id !== round.id));
       if (viewMode === round.id || nextRounds.length === 0) {
-        setViewMode(nextRounds.length > 0 ? "all_rounds" : "base");
+        setViewMode("all_rounds");
       }
       setFeedback({
         tone: "success",
@@ -899,7 +906,7 @@ export function EventMarksPanel({
               Rounds & marks
             </h2>
             <p className="caption-2 text-[var(--text-secondary)]">
-              Add as many rounds as needed. Use <strong>All Rounds (Matrix)</strong> to enter Round 1, Round 2, etc. side-by-side and save all at once.
+              Add rounds (such as Session 1 and Session 2). <strong>All Rounds</strong> automatically calculates each participant&apos;s average across scored rounds.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1002,19 +1009,6 @@ export function EventMarksPanel({
               </div>
             );
           })}
-
-          <button
-            type="button"
-            onClick={() => setViewMode("base")}
-            className={[
-              "scroll-snap-item shrink-0 px-3.5 min-h-[44px] rounded-full caption-3 border whitespace-nowrap motion-squash",
-              viewMode === "base"
-                ? "border-[var(--accent-border)] bg-[var(--accent-primary)]/15 text-[var(--accent-text)] font-semibold"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            ].join(" ")}
-          >
-            Base marks
-          </button>
 
           <button
             type="button"
@@ -1185,7 +1179,23 @@ export function EventMarksPanel({
         </Card>
       ) : null}
 
-      {eventMode === "team" && scoringScope === "team" ? (
+      {rounds.length === 0 ? (
+        <EmptyState
+          title="No scoring rounds yet"
+          description="Add Session 1, Session 2, or any custom round to start entering marks. All Rounds automatically calculates each participant's average score."
+          action={
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => setNewRoundOpen(true)}
+            >
+              <Plus size={16} weight="bold" aria-hidden="true" />
+              <span>Add first round</span>
+            </Button>
+          }
+        />
+      ) : eventMode === "team" && scoringScope === "team" ? (
         <TeamMarksPanel
           eventId={eventId}
           defaultMaxMarks={defaultMaxMarks}
@@ -1195,7 +1205,7 @@ export function EventMarksPanel({
           rounds={rounds}
           roundMarks={roundMarks}
           activeRound={activeRound}
-          useBaseMarks={viewMode === "base"}
+          useBaseMarks={false}
           onRoundMarksSaved={(saved) =>
             mergeSavedRoundMarks(
               saved,
@@ -1373,7 +1383,7 @@ export function EventMarksPanel({
                     </th>
                   ))}
                   <th className="py-3 px-3 caption-3 text-[var(--text-secondary)] whitespace-nowrap">
-                    Total
+                    Average
                   </th>
                   <th className="py-3 px-4 text-right caption-3 text-[var(--text-secondary)] whitespace-nowrap">
                     Save
@@ -1385,18 +1395,29 @@ export function EventMarksPanel({
                   const rowDirty = rounds.some((r) =>
                     dirtyCells.has(cellKey(row.registration_id, r.id))
                   );
-                  const liveTotal = rounds.reduce((sum, r) => {
+                  let liveTotal = 0;
+                  let liveMax = 0;
+                  let livePctSum = 0;
+                  let scoredRoundsCount = 0;
+                  for (const r of rounds) {
                     const raw = (
                       matrixDrafts[cellKey(row.registration_id, r.id)] ?? ""
                     ).trim();
-                    const n = raw === "" ? 0 : Number(raw);
-                    return sum + (Number.isFinite(n) ? n : 0);
-                  }, 0);
-                  const hasAnyScore = rounds.some(
-                    (r) =>
-                      (matrixDrafts[cellKey(row.registration_id, r.id)] ?? "").trim() !==
-                      ""
-                  );
+                    if (raw === "") continue;
+                    const n = Number(raw);
+                    const maxVal = Number(r.max_marks);
+                    if (!Number.isFinite(n)) continue;
+                    liveTotal += n;
+                    liveMax += maxVal;
+                    if (maxVal > 0) {
+                      livePctSum += (n / maxVal) * 100;
+                    }
+                    scoredRoundsCount += 1;
+                  }
+                  const hasAnyScore = scoredRoundsCount > 0;
+                  const liveAverage = hasAnyScore
+                    ? Math.round((livePctSum / scoredRoundsCount) * 100) / 100
+                    : 0;
                   const isSaving = savingId === row.registration_id;
 
                   return (
@@ -1468,13 +1489,12 @@ export function EventMarksPanel({
 
                       <td className="py-3 px-3 whitespace-nowrap">
                         {hasAnyScore ? (
-                          <div className="font-mono tabular-nums">
-                            <span className="body-4 text-[var(--text-primary)]">
-                              {liveTotal}
+                          <div className="font-mono tabular-nums space-y-0.5">
+                            <span className="body-4 text-[var(--text-primary)] block">
+                              {liveAverage}%
                             </span>
-                            <span className="caption-5 text-[var(--text-muted)]">
-                              {" "}
-                              / {totalPossibleMax}
+                            <span className="caption-5 text-[var(--text-muted)] block">
+                              {Math.round(liveTotal * 100) / 100}/{Math.round(liveMax * 100) / 100} ({scoredRoundsCount}/{rounds.length})
                             </span>
                           </div>
                         ) : (

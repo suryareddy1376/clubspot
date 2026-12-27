@@ -562,11 +562,7 @@ export function computeOverallClubReport(params: {
       const stats = eventAgg.get(ev.id)!;
       const evRounds = roundsByEvent.get(ev.id) ?? [];
       const maxMarks =
-        evRounds.length > 0
-          ? roundTwoDecimals(
-              evRounds.reduce((sum, r) => sum + Number(r.max_marks), 0)
-            )
-          : Number(ev.default_max_marks) || 100;
+        evRounds.length > 0 ? 100 : Number(ev.default_max_marks) || 100;
       const gradedCount = stats.gradedScores.length;
       const averageMarks =
         gradedCount > 0

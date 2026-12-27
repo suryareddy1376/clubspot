@@ -239,7 +239,8 @@ describe("dashboard analytics", () => {
       ],
     });
 
-    // Multi-round event totals: p1 = 170/200, p2 = 70/200
+    // Multi-round event averages (normalized % across scored rounds):
+    // p1 = avg(80%, 90%) = 85, p2 = avg(70%) = 70 -> event avg = 77.5, max = 100
     expect(report.events[0]).toMatchObject({
       eventId: "e1",
       venue: "Main Hall",
@@ -249,9 +250,9 @@ describe("dashboard analytics", () => {
       registeredCount: 3,
       attendedCount: 2,
       gradedCount: 2,
-      averageMarks: 120,
-      highestMarks: 170,
-      maxMarks: 200,
+      averageMarks: 77.5,
+      highestMarks: 85,
+      maxMarks: 100,
     });
     // Legacy base marks fallback for event without rounds
     expect(report.events[1]).toMatchObject({
@@ -283,16 +284,16 @@ describe("dashboard analytics", () => {
       },
     ]);
 
-    // p1 sorted first (2 attended, 215/250 = 86%)
+    // p1 sorted first (2 attended: e1 avg 85/100 + e2 legacy 45/50 = 130/150 = 86.7%)
     expect(report.participants[0]).toMatchObject({
       regNo: "REG001",
       eventsRegistered: 2,
       eventsAttended: 2,
       attendanceRate: 100,
       eventsGraded: 2,
-      totalMarks: 215,
-      totalMaxMarks: 250,
-      averagePercent: 86,
+      totalMarks: 130,
+      totalMaxMarks: 150,
+      averagePercent: 86.7,
     });
     expect(report.participants[2]).toMatchObject({
       regNo: "REG003",

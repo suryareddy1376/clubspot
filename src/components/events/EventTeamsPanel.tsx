@@ -607,7 +607,7 @@ export function EventTeamsPanel({
                           : null}
                         {isSuperior ? (
                           <th className="py-2.5 px-3 caption-4 text-[var(--text-secondary)] whitespace-nowrap">
-                            Individual Total
+                            Average
                           </th>
                         ) : null}
                         {isSuperior ? (

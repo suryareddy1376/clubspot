@@ -407,8 +407,8 @@ describe("ExcelJS workbook generation and parsing round-trips", () => {
     expect(headers).toContain("Team");
     expect(headers).toContain("Round 1 (/100)");
     expect(headers).toContain("Round 2 (/100)");
-    expect(headers).toContain("Total Marks");
-    expect(headers).toContain("Max Marks");
+    expect(headers).toContain("Average Marks (%)");
+    expect(headers).toContain("Out Of");
     const row2 = sheet?.getRow(2).values as unknown[];
     expect(row2).toContain("Team Alpha");
     expect(row2).toContain(98);

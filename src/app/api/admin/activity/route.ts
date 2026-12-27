@@ -242,3 +242,28 @@ export async function GET(request: Request) {
 
   return apiOk({ logs: resolvedLogs, total: count ?? 0, metrics });
 }
+
+export async function DELETE() {
+  const auth = await requireApiAuth("member");
+  if (!auth.ok) return auth.response;
+  if (!isSuperAdmin(auth.member.role)) {
+    return apiError("Forbidden.", 403);
+  }
+
+  const { data, error } = await auth.supabase.rpc("clear_activity_logs");
+  if (error) {
+    const msg = error.message || "Failed to clear activity logs.";
+    if (msg.toLowerCase().includes("forbidden")) {
+      return apiError("Forbidden.", 403);
+    }
+    return apiInternalError(
+      "admin.activity.DELETE",
+      error,
+      "Failed to clear activity logs.",
+      500
+    );
+  }
+
+  const payload = (data ?? { deleted_count: 0 }) as { deleted_count?: number };
+  return apiOk({ deleted_count: Number(payload.deleted_count ?? 0) });
+}

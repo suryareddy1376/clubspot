@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ShieldCheck, Trash } from "@phosphor-icons/react";
 import type { MemberRecord } from "@/lib/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { InlineAlert } from "@/components/ui/InlineAlert";
+import { Modal } from "@/components/ui/Modal";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import {
   formatActivityActionLabel,
@@ -80,6 +81,12 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [clearing, setClearing] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -139,8 +146,56 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
     setOffset(0);
   }
 
+  async function handleClearLogs() {
+    setClearing(true);
+    setFeedback(null);
+    setErrorMessage(null);
+    try {
+      const response = await fetch("/api/admin/activity", {
+        method: "DELETE",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        deleted_count?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not clear activity log.");
+      }
+      const deletedCount = Number(payload.deleted_count ?? 0);
+      setLogs([]);
+      setTotal(0);
+      setOffset(0);
+      setMetrics({
+        total_actions: 0,
+        profile_views: 0,
+        active_members: 0,
+        most_viewed_profile: null,
+      });
+      setConfirmOpen(false);
+      setFeedback({
+        tone: "success",
+        message:
+          deletedCount === 0
+            ? "Activity log is already empty."
+            : `Cleared ${deletedCount} activity log ${deletedCount === 1 ? "entry" : "entries"}.`,
+      });
+    } catch (error: unknown) {
+      setConfirmOpen(false);
+      setFeedback({
+        tone: "danger",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not clear activity log.",
+      });
+    } finally {
+      setClearing(false);
+    }
+  }
+
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
+  const hasLogs = total > 0 || (metrics?.total_actions ?? 0) > 0;
 
   return (
     <div className="av-enter space-y-6">
@@ -151,11 +206,55 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
             Member and superior activity from the last 24 hours and beyond.
           </p>
         </div>
-        <Badge tone="accent">
-          <ShieldCheck size={14} weight="bold" aria-hidden="true" />
-          Restricted audit view
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="accent">
+            <ShieldCheck size={14} weight="bold" aria-hidden="true" />
+            Restricted audit view
+          </Badge>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={loading || clearing || !hasLogs}
+            onClick={() => setConfirmOpen(true)}
+          >
+            <Trash size={14} weight="bold" aria-hidden="true" />
+            Clear log
+          </Button>
+        </div>
       </div>
+
+      {feedback ? (
+        <InlineAlert tone={feedback.tone} message={feedback.message} />
+      ) : null}
+
+      <Modal
+        open={confirmOpen}
+        title="Clear activity log?"
+        description="This permanently deletes all activity log entries for every member and superior, even if filters are active. This cannot be undone."
+        onClose={() => {
+          if (!clearing) setConfirmOpen(false);
+        }}
+      >
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <Button
+            variant="secondary"
+            size="touch"
+            disabled={clearing}
+            onClick={() => setConfirmOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            size="touch"
+            loading={clearing}
+            onClick={() => void handleClearLogs()}
+          >
+            <Trash size={16} weight="bold" aria-hidden="true" />
+            Clear all logs
+          </Button>
+        </div>
+      </Modal>
 
       <section aria-label="Activity summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="space-y-2">

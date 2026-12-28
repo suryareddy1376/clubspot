@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,7 +29,6 @@ export function LoginForm({
   backendConfigured,
   initialBanner,
 }: LoginFormProps) {
-  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [fieldErrors, setFieldErrors] = React.useState<{
@@ -99,6 +97,10 @@ export function LoginForm({
 
       if (!verifyRes.ok || !payload.member) {
         await backend.auth.signOut().catch(() => undefined);
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          cache: "no-store",
+        }).catch(() => undefined);
         setSubmitError(
           payload.error ?? "Sign in failed. Check your credentials and try again."
         );
@@ -106,7 +108,9 @@ export function LoginForm({
       }
 
       const destination = getRoleHome(payload.member.role);
-      router.replace(destination);
+      // Full navigation guarantees the fresh session cookie is sent on SSR and
+      // clears any stale router cache from a previous user session.
+      window.location.replace(destination);
     } catch {
       setSubmitError(
         "Network error while signing in. Check your connection and try again."

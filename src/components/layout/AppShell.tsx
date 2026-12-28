@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   CalendarCheck,
   ChartBar,
@@ -27,6 +27,7 @@ import { BrandMark } from "@/components/shared/BrandMark";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { CommandPalette } from "./CommandPalette";
 import { getRoleHome, isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { createAmplifyBrowserClient } from "@/lib/aws/client";
 
 interface NavItem {
   href: string;
@@ -112,7 +113,6 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   // Drawer starts closed on mobile/tablet; desktop sidebar collapse persists in localStorage
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -226,9 +226,19 @@ export function AppShell({
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      // Clear browser SDK session/cookies first, then revoke server sessions &
+      // invalidate the in-memory member cache.
+      await createAmplifyBrowserClient()
+        .auth.signOut()
+        .catch(() => undefined);
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        cache: "no-store",
+      }).catch(() => undefined);
     } finally {
-      router.replace("/login");
+      // Full navigation wipes Next.js staleTimes router cache so the previous
+      // user's pages/data can never linger on re-login.
+      window.location.replace("/login");
     }
   }
 

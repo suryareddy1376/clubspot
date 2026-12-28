@@ -66,7 +66,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname === "/") {
-    return NextResponse.next();
+    return withNoCache(NextResponse.next(), request);
   }
 
   if (isPublicPath(pathname)) {

@@ -121,10 +121,9 @@ describe("Main page (/) and /login route linkage", () => {
     for (const link of dashboardLinks) {
       expect(link).toHaveAttribute("href", "/dashboard");
     }
-    expect(screen.getByRole("link", { name: "Switch account" })).toHaveAttribute(
-      "href",
-      "/login"
-    );
+    expect(
+      screen.getByRole("button", { name: "Switch account" })
+    ).toBeInTheDocument();
   });
 
   it("routes a super admin to the dashboard and NEVER renders super_admin or Super Admin", () => {

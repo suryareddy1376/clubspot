@@ -22,6 +22,7 @@ import type { MemberRole } from "@/lib/types/database";
 import { BrandLockup } from "@/components/shared/BrandLockup";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
+import { createAmplifyBrowserClient } from "@/lib/aws/client";
 import dynamic from "next/dynamic";
 
 const HolographicMemberPass = dynamic(
@@ -542,6 +543,22 @@ export function MainLandingClient({
     : "Sign in";
 
   const firstName = signedInName?.trim().split(/\s+/)[0] || null;
+  const [switchingAccount, setSwitchingAccount] = React.useState(false);
+
+  async function handleSwitchAccount() {
+    setSwitchingAccount(true);
+    try {
+      await createAmplifyBrowserClient()
+        .auth.signOut()
+        .catch(() => undefined);
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        cache: "no-store",
+      }).catch(() => undefined);
+    } finally {
+      window.location.replace("/login");
+    }
+  }
 
   const visibleSteps = React.useMemo(() => {
     if (roleFilter === "member") {
@@ -715,14 +732,18 @@ export function MainLandingClient({
                 <ArrowRight size={15} weight="bold" aria-hidden="true" />
               </Link>
               {signedInRole ? (
-                <Link
-                  href="/login"
+                <button
+                  type="button"
+                  disabled={switchingAccount}
                   tabIndex={mobileMenuOpen ? 0 : -1}
-                  onClick={() => setMenuState(false)}
-                  className="t-press home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--h-border-strong)] px-4 text-sm font-medium text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)]"
+                  onClick={() => {
+                    setMenuState(false);
+                    void handleSwitchAccount();
+                  }}
+                  className="t-press home-focus inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--h-border-strong)] px-4 text-sm font-medium text-[var(--h-ink)] hover:bg-[var(--h-surface-hover)] disabled:opacity-60"
                 >
-                  Switch account
-                </Link>
+                  {switchingAccount ? "Signing out..." : "Switch account"}
+                </button>
               ) : null}
             </div>
           </nav>
@@ -792,12 +813,14 @@ export function MainLandingClient({
                   </Link>
 
                   {signedInRole ? (
-                    <Link
-                      href="/login"
-                      className="home-focus inline-flex min-h-[44px] items-center justify-center sm:justify-start px-3 text-sm font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] underline underline-offset-4 rounded-md"
+                    <button
+                      type="button"
+                      disabled={switchingAccount}
+                      onClick={() => void handleSwitchAccount()}
+                      className="home-focus inline-flex min-h-[44px] items-center justify-center sm:justify-start px-3 text-sm font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] underline underline-offset-4 rounded-md disabled:opacity-60"
                     >
-                      Switch account
-                    </Link>
+                      {switchingAccount ? "Signing out..." : "Switch account"}
+                    </button>
                   ) : null}
                 </div>
 

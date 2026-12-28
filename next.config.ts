@@ -90,15 +90,23 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Edge-cacheable public landing page (no auth cookies / private data)
+      // Never edge-cache "/" because it reflects the visitor's signed-in state
+      // (Open Dashboard/Events vs Sign in).
       {
         source: "/",
         headers: [
           ...securityHeaders,
           {
             key: "Cache-Control",
-            value:
-              "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+            value: "private, no-store, no-cache, must-revalidate",
+          },
+          {
+            key: "Pragma",
+            value: "no-cache",
+          },
+          {
+            key: "Expires",
+            value: "0",
           },
         ],
       },

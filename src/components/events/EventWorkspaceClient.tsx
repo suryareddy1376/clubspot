@@ -55,30 +55,62 @@ const TabFallback = () => (
   />
 );
 
+const loadImportParticipantsPanel = () => import("./ImportParticipantsPanel");
+const loadEventMarksPanel = () => import("./EventMarksPanel");
+const loadEventDashboardPanel = () => import("./EventDashboardPanel");
+const loadEventVolunteersPanel = () => import("./EventVolunteersPanel");
+const loadEventTeamsPanel = () => import("./EventTeamsPanel");
+const loadSessionAttendancePanel = () => import("./SessionAttendancePanel");
+
 const ImportParticipantsPanel = dynamic(
-  () => import("./ImportParticipantsPanel").then((m) => m.ImportParticipantsPanel),
+  () => loadImportParticipantsPanel().then((m) => m.ImportParticipantsPanel),
   { loading: TabFallback }
 );
 const EventMarksPanel = dynamic(
-  () => import("./EventMarksPanel").then((m) => m.EventMarksPanel),
+  () => loadEventMarksPanel().then((m) => m.EventMarksPanel),
   { loading: TabFallback }
 );
 const EventDashboardPanel = dynamic(
-  () => import("./EventDashboardPanel").then((m) => m.EventDashboardPanel),
+  () => loadEventDashboardPanel().then((m) => m.EventDashboardPanel),
   { loading: TabFallback }
 );
 const EventVolunteersPanel = dynamic(
-  () => import("./EventVolunteersPanel").then((m) => m.EventVolunteersPanel),
+  () => loadEventVolunteersPanel().then((m) => m.EventVolunteersPanel),
   { loading: TabFallback }
 );
 const EventTeamsPanel = dynamic(
-  () => import("./EventTeamsPanel").then((m) => m.EventTeamsPanel),
+  () => loadEventTeamsPanel().then((m) => m.EventTeamsPanel),
   { loading: TabFallback }
 );
 const SessionAttendancePanel = dynamic(
-  () => import("./SessionAttendancePanel").then((m) => m.SessionAttendancePanel),
+  () => loadSessionAttendancePanel().then((m) => m.SessionAttendancePanel),
   { loading: TabFallback }
 );
+
+function prefetchTabChunk(tabId: TabId): void {
+  switch (tabId) {
+    case "attendance":
+      void loadSessionAttendancePanel();
+      break;
+    case "teams":
+      void loadEventTeamsPanel();
+      break;
+    case "volunteers":
+      void loadEventVolunteersPanel();
+      break;
+    case "import":
+      void loadImportParticipantsPanel();
+      break;
+    case "marks":
+      void loadEventMarksPanel();
+      break;
+    case "dashboard":
+      void loadEventDashboardPanel();
+      break;
+    default:
+      break;
+  }
+}
 
 type TabId =
   | "attendance"
@@ -547,6 +579,8 @@ export function EventWorkspaceClient({
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
+              onMouseEnter={() => prefetchTabChunk(tab.id)}
+              onFocus={() => prefetchTabChunk(tab.id)}
               className={[
                 "scroll-snap-item shrink-0 py-2.5 min-h-[44px] border-b-2 whitespace-nowrap title-4 motion-squash",
                 selected

@@ -33,24 +33,36 @@ export function MemberAvatar({
 
   const sizePx = size === "lg" ? 80 : size === "sm" ? 36 : 48;
 
+  const initials = getInitials(fullName, email);
+
   if (hasPhoto) {
     const src = photoPath
       ? `/api/members/${memberId}/photo?v=${encodeURIComponent(photoPath)}`
       : `/api/members/${memberId}/photo`;
     return (
-      /* eslint-disable-next-line @next/next/no-img-element */
-      <img
-        src={src}
-        alt={`${fullName.trim() || email} profile photo`}
-        width={sizePx}
-        height={sizePx}
-        loading="lazy"
-        decoding="async"
+      <div
         className={[
           sizeClass,
-          "object-cover border border-[var(--border-strong)] bg-[var(--bg-surface-2)] shrink-0",
+          "relative overflow-hidden border border-[var(--border-strong)] bg-[var(--accent-surface)] text-[var(--accent-text)] shrink-0",
         ].join(" ")}
-      />
+      >
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center font-semibold select-none"
+        >
+          {initials}
+        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={`${fullName.trim() || email} profile photo`}
+          width={sizePx}
+          height={sizePx}
+          loading="lazy"
+          decoding="async"
+          className="relative h-full w-full object-cover"
+        />
+      </div>
     );
   }
 
@@ -62,7 +74,7 @@ export function MemberAvatar({
         "flex items-center justify-center font-semibold bg-[var(--accent-surface)] text-[var(--accent-text)] border border-[var(--accent-border)] shrink-0",
       ].join(" ")}
     >
-      {getInitials(fullName, email)}
+      {initials}
     </div>
   );
 }

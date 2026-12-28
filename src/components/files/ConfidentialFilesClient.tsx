@@ -254,7 +254,7 @@ export function ConfidentialFilesClient({
       } else {
         setFeedback({
           tone: "success",
-          message: "Confidential file uploaded securely to private Drive storage.",
+          message: "Confidential file uploaded securely to private AWS S3 Vault.",
         });
       }
 
@@ -291,7 +291,7 @@ export function ConfidentialFilesClient({
       setRenamingId(null);
       setFeedback({
         tone: "success",
-        message: "Display name updated. Underlying Drive file and link stayed unchanged.",
+        message: "Display name updated. Underlying AWS S3 Vault object stayed unchanged.",
       });
       await refreshFiles();
     } finally {
@@ -341,7 +341,7 @@ export function ConfidentialFilesClient({
           {!driveConfigured && oauthClientConfigured ? (
             <Button variant="secondary" size="touch" onClick={handleConnectDrive}>
               <Plug size={18} weight="bold" aria-hidden="true" />
-              <span>Connect Google Drive</span>
+              <span>Connect AWS S3 Vault</span>
             </Button>
           ) : null}
 
@@ -421,7 +421,7 @@ export function ConfidentialFilesClient({
           title="No confidential files found"
           description={
             files.length === 0
-              ? "Upload permission letters or Excel sheets once Google Drive credentials are connected."
+              ? "Upload permission letters or Excel sheets once AWS S3 Vault credentials are configured."
               : "No files matched your search query."
           }
         />
@@ -569,7 +569,7 @@ export function ConfidentialFilesClient({
               <FieldWrapper
                 id="file-display-name"
                 label="Display name"
-                hint="Shown in the portal list; can be renamed later without changing Google Drive."
+                hint="Shown in the portal list; can be renamed later without changing the AWS S3 Vault object."
                 required
               >
                 <Input

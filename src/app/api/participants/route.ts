@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const cleanText = rawQuery.replace(/[,%()]/g, " ").trim();
     const cleanReg = normalizeRegNo(cleanText);
     query = query.or(
-      `reg_no.ilike.%${cleanReg}%,full_name.ilike.%${cleanText}%`
+      `reg_no.ilike.${cleanReg}%,full_name.ilike.%${cleanText}%`
     );
   }
 

@@ -14,14 +14,25 @@ export function createBackendAuthAdmin() {
   });
 }
 
+let cachedAdminDataClient: {
+  url: string;
+  client: ReturnType<typeof createClient>;
+} | null = null;
+
 /**
  * Server-only Amplify Gen 3 Data client signed as service_role via AWS SigV4.
- * Bypasses RLS — call ONLY for trusted server admin operations (member provisioning,
+ * Cached at module scope to reuse AWS credentials across warm invocations.
+ * Bypasses RLS: call ONLY for trusted server admin operations (member provisioning,
  * super_admin audit writes, or cross-user checks after verifying caller role).
  */
 export function createBackendAdminDataClient() {
   const url = getBackendAdminUrl();
-  return createClient(url, {
+  if (cachedAdminDataClient && cachedAdminDataClient.url === url) {
+    return cachedAdminDataClient.client;
+  }
+  const client = createClient(url, {
     awsCredentialsProvider: fromNodeProviderChain(),
   });
+  cachedAdminDataClient = { url, client };
+  return client;
 }

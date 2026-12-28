@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireActiveMember } from "@/lib/auth/session";
 import { getServerBackendContext } from "@/lib/aws/server";
-import { getEventRoster, listConfidentialFiles } from "@/lib/data/club-queries";
+import { getEventRoster } from "@/lib/data/club-queries";
 import { computeEventAnalytics } from "@/lib/domain/analytics";
 import {
   applyAggregatedRoundTotalsToRoster,
   computeMarksEligibility,
 } from "@/lib/domain/marks";
 import type {
+  ConfidentialFileRecord,
   EventRecord,
   EventRoundRecord,
   EventSessionRecord,
@@ -19,7 +21,10 @@ import type {
 } from "@/lib/types/database";
 import { EventWorkspaceClient } from "@/components/events/EventWorkspaceClient";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
-import { logActivity } from "@/lib/audit/log-activity";
+import {
+  captureRequestAuditMeta,
+  logActivity,
+} from "@/lib/audit/log-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -35,32 +40,18 @@ export default async function EventDetailPage({
 
   const member = await requireActiveMember();
   const { client: supabase } = await getServerBackendContext();
+  const isSuperior = isSuperiorOrAbove(member.role);
 
-  const { data: event } = await supabase
-    .from("events")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle<EventRecord>();
+  // Empty map prevents getEventRoster() from issuing a duplicate members scan;
+  // real names are resolved once from the single members query below.
+  const emptyMemberNames = new Map<string, string>();
 
-  if (!event) {
-    notFound();
-  }
-
-  // Non-blocking audit log so it never delays page render
-  void logActivity({
-    supabase,
-    actor: member,
-    action: "event.viewed",
-    targetType: "event",
-    targetId: event.id,
-    targetLabel: event.name,
-    dedupeWindowSeconds: 60,
-  });
-
-  // Single parallel batch for all independent event queries (session_attendance is lazy-loaded on demand)
+  // Single parallel batch (eliminates the sequential events -> child-queries
+  // waterfall and fetches members exactly ONCE per request).
   const [
-    { roster: rawRoster, logs },
-    allFiles,
+    eventRes,
+    { roster: rawRosterPre, logs: rawLogs },
+    filesRes,
     volRes,
     membersRes,
     roundsRes,
@@ -68,10 +59,18 @@ export default async function EventDetailPage({
     sessionsRes,
     sessAttRes,
   ] = await Promise.all([
-    getEventRoster(supabase, id, member.role, Number(event.default_max_marks)),
-    isSuperiorOrAbove(member.role)
-      ? listConfidentialFiles(supabase)
-      : Promise.resolve([]),
+    supabase
+      .from("events")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle<EventRecord>(),
+    getEventRoster(supabase, id, member.role, 100, emptyMemberNames),
+    isSuperior
+      ? supabase
+          .from("files")
+          .select("*")
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
     supabase
       .from("event_volunteers")
       .select("id, event_id, member_id, can_mark_attendance, added_by, created_at")
@@ -89,7 +88,7 @@ export default async function EventDetailPage({
       .eq("event_id", id)
       .order("round_order", { ascending: true })
       .order("created_at", { ascending: true }),
-    isSuperiorOrAbove(member.role)
+    isSuperior
       ? supabase.from("round_marks").select("*").eq("event_id", id)
       : Promise.resolve({ data: [], error: null }),
     supabase
@@ -103,6 +102,80 @@ export default async function EventDetailPage({
       .select("*")
       .eq("event_id", id),
   ]);
+
+  const event = eventRes.data;
+  if (!event) {
+    notFound();
+  }
+
+  // Capture request headers during the active request and defer audit write
+  // with Next.js 15 after() so Lambda finishes the write after sending the response.
+  const requestMeta = await captureRequestAuditMeta();
+  after(() =>
+    logActivity({
+      supabase,
+      actor: member,
+      action: "event.viewed",
+      targetType: "event",
+      targetId: event.id,
+      targetLabel: event.name,
+      dedupeWindowSeconds: 60,
+      requestMeta,
+    })
+  );
+
+  let availableMembers: Pick<
+    MemberRecord,
+    "id" | "full_name" | "email" | "role" | "department"
+  >[] = [];
+  if (!membersRes.error && membersRes.data) {
+    availableMembers = membersRes.data as typeof availableMembers;
+  }
+  const memberLookup = new Map(availableMembers.map((m) => [m.id, m]));
+  const memberNameMap = new Map(
+    availableMembers.map((m) => [m.id, m.full_name.trim() || m.email])
+  );
+
+  // Backfill event default_max_marks and resolved member names from single fetch.
+  const defaultMaxMarks = Number(event.default_max_marks);
+  const rawRoster = rawRosterPre.map((row) => ({
+    ...row,
+    max_marks: row.mark_id === null ? defaultMaxMarks : row.max_marks,
+    marked_by_name: row.marked_by
+      ? (memberNameMap.get(row.marked_by) ?? "Club Member")
+      : null,
+  }));
+  const logs = rawLogs.map((log) => ({
+    ...log,
+    changedByName: memberNameMap.get(log.changed_by) ?? "Club Member",
+  }));
+
+  // Resolve file event names using only referenced event IDs.
+  const rawFiles = ((filesRes.data ?? []) as ConfidentialFileRecord[]);
+  const otherEventIds = Array.from(
+    new Set(
+      rawFiles
+        .map((f) => f.event_id)
+        .filter((evId): evId is string => Boolean(evId) && evId !== event.id)
+    )
+  );
+  const eventNameMap = new Map<string, string>([[event.id, event.name]]);
+  if (isSuperior && otherEventIds.length > 0) {
+    const { data: extraEvents } = await supabase
+      .from("events")
+      .select("id, name")
+      .in("id", otherEventIds);
+    for (const ev of (extraEvents ?? []) as { id: string; name: string }[]) {
+      eventNameMap.set(ev.id, ev.name);
+    }
+  }
+  const allFiles = rawFiles.map((file) => ({
+    ...file,
+    eventName: file.event_id ? (eventNameMap.get(file.event_id) ?? null) : null,
+    uploadedByName: file.uploaded_by
+      ? (memberNameMap.get(file.uploaded_by) ?? null)
+      : null,
+  }));
 
   const initialSessionAttendanceRaw = (sessAttRes.data ??
     []) as SessionAttendanceRecord[];
@@ -126,18 +199,9 @@ export default async function EventDetailPage({
   );
 
   let volunteers: EventVolunteerViewItem[] = [];
-  let availableMembers: Pick<
-    MemberRecord,
-    "id" | "full_name" | "email" | "role" | "department"
-  >[] = [];
   let initialRounds: EventRoundRecord[] = [];
   let initialRoundMarks: RoundMarkRecord[] = [];
   let initialSessions: EventSessionRecord[] = [];
-
-  if (!membersRes.error && membersRes.data) {
-    availableMembers = membersRes.data as typeof availableMembers;
-  }
-  const memberLookup = new Map(availableMembers.map((m) => [m.id, m]));
 
   const initialSessionAttendance = initialSessionAttendanceRaw.map((rec) => {
     const marker = rec.marked_by ? memberLookup.get(rec.marked_by) : undefined;
@@ -181,10 +245,10 @@ export default async function EventDetailPage({
     roster,
     rounds: initialRounds,
     roundMarks: initialRoundMarks,
-    defaultMaxMarks: Number(event.default_max_marks),
+    defaultMaxMarks,
   });
 
-  const computedAnalytics = isSuperiorOrAbove(member.role)
+  const computedAnalytics = isSuperior
     ? computeEventAnalytics(
         aggregatedRosterForAnalytics.map((r) => ({
           department: r.department,
@@ -196,7 +260,7 @@ export default async function EventDetailPage({
     : null;
 
   const canMarkAttendance =
-    isSuperiorOrAbove(member.role) ||
+    isSuperior ||
     volunteers.some(
       (v) => v.member_id === member.id && v.can_mark_attendance
     );

@@ -62,23 +62,8 @@ export function LoginForm({
 
     setSubmitting(true);
     try {
-      // 1. Rate-limit check on server
-      const checkRes = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: parsed.data.email, action: "check" }),
-      });
-      if (!checkRes.ok) {
-        const errPayload = (await checkRes.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        setSubmitError(
-          errPayload.error ?? "Too many login attempts. Please wait and try again."
-        );
-        return;
-      }
-
-      // 2. Authenticate directly against Amplify Gen 3 Auth (writes session cookie)
+      // 1. Authenticate directly against Amplify Gen 3 Auth (writes session cookie;
+      //    Amplify Auth + AWS WAF handle edge throttling).
       const backend = createAmplifyBrowserClient();
       const { error: signInError } = await backend.auth.signIn.email({
         email: parsed.data.email,
@@ -100,7 +85,7 @@ export function LoginForm({
         return;
       }
 
-      // 3. Verify active ClubSpot member record & fetch role destination
+      // 2. Verify active ClubSpot member record & fetch role destination
       const verifyRes = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -122,7 +107,6 @@ export function LoginForm({
 
       const destination = getRoleHome(payload.member.role);
       router.replace(destination);
-      router.refresh();
     } catch {
       setSubmitError(
         "Network error while signing in. Check your connection and try again."

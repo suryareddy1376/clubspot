@@ -794,8 +794,8 @@ export function AttendancePanel({
                     </div>
                     <p className="caption-5 text-[var(--text-muted)] truncate font-mono">
                       {row.reg_no}
-                      {row.department ? ` · ${row.department}` : ""}
-                      {row.team_name ? ` · ${row.team_name}` : ""}
+                      {row.department?.trim() ? ` · ${row.department.trim()}` : ""}
+                      {row.team_name?.trim() ? ` · ${row.team_name.trim()}` : ""}
                     </p>
                     {sessions.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -918,9 +918,9 @@ export function AttendancePanel({
                           >
                             {row.full_name}
                           </Link>
-                          {row.team_name ? (
+                          {row.team_name?.trim() ? (
                             <span className="ml-2 caption-5 text-[var(--text-muted)]">
-                              · {row.team_name}
+                              · {row.team_name.trim()}
                             </span>
                           ) : null}
                         </td>

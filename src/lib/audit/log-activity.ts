@@ -34,6 +34,22 @@ export type ActivityAction =
   | "member.deactivated"
   | "search.executed";
 
+export interface RequestAuditMeta {
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+/** Captures client IP and user-agent during an active request (safe to pass into after()). */
+export async function captureRequestAuditMeta(): Promise<RequestAuditMeta> {
+  const requestHeaders = await headers();
+  const ipAddress =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    requestHeaders.get("x-real-ip") ??
+    null;
+  const userAgent = requestHeaders.get("user-agent")?.slice(0, 250) ?? null;
+  return { ipAddress, userAgent };
+}
+
 export interface LogActivityInput {
   supabase: BackendDataClient;
   actor: { id: string; role: MemberRole };
@@ -43,6 +59,7 @@ export interface LogActivityInput {
   targetLabel?: string | null;
   metadata?: Record<string, unknown>;
   dedupeWindowSeconds?: number;
+  requestMeta?: RequestAuditMeta;
 }
 
 export async function logActivity({
@@ -54,6 +71,7 @@ export async function logActivity({
   targetLabel = null,
   metadata = {},
   dedupeWindowSeconds = 0,
+  requestMeta,
 }: LogActivityInput): Promise<void> {
   if (actor.role === "super_admin") return;
 
@@ -79,12 +97,8 @@ export async function logActivity({
       }
     }
 
-    const requestHeaders = await headers();
-    const ipAddress =
-      requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      requestHeaders.get("x-real-ip") ??
-      null;
-    const userAgent = requestHeaders.get("user-agent")?.slice(0, 250) ?? null;
+    const { ipAddress, userAgent } =
+      requestMeta ?? (await captureRequestAuditMeta());
 
     const { error } = await supabase.from("activity_logs").insert({
       actor_id: actor.id,

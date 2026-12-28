@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import {
   ArrowLeft,
@@ -16,7 +17,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
-import { logActivity } from "@/lib/audit/log-activity";
+import {
+  captureRequestAuditMeta,
+  logActivity,
+} from "@/lib/audit/log-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -49,19 +53,23 @@ export default async function MemberProfileViewPage({
 
   const isSelf = profile.id === currentMember.id;
   if (!isSelf) {
-    await logActivity({
-      supabase,
-      actor: currentMember,
-      action: "profile.viewed",
-      targetType: "member",
-      targetId: profile.id,
-      targetLabel: profile.full_name,
-      metadata: {
-        target_role: profile.role,
-        target_department: profile.department,
-      },
-      dedupeWindowSeconds: 60,
-    });
+    const requestMeta = await captureRequestAuditMeta();
+    after(() =>
+      logActivity({
+        supabase,
+        actor: currentMember,
+        action: "profile.viewed",
+        targetType: "member",
+        targetId: profile.id,
+        targetLabel: profile.full_name,
+        metadata: {
+          target_role: profile.role,
+          target_department: profile.department,
+        },
+        dedupeWindowSeconds: 60,
+        requestMeta,
+      })
+    );
   }
 
   const displayName = profile.full_name.trim() || profile.email;

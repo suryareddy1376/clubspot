@@ -153,28 +153,51 @@ export function ParticipantsSearchClient({
     const trimmed = query.trim();
     if (!trimmed) {
       setItems(initialParticipants);
+      setLoading(false);
       return;
     }
 
+    // Fast path: when all initial rows are already in memory (< 100 cap),
+    // filter locally for instant 0ms search without network round-trips.
+    if (initialParticipants.length < 100) {
+      const lower = trimmed.toLowerCase();
+      setItems(
+        initialParticipants.filter(
+          (p) =>
+            p.reg_no.toLowerCase().includes(lower) ||
+            p.full_name.toLowerCase().includes(lower) ||
+            p.department.toLowerCase().includes(lower)
+        )
+      );
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(
           `/api/participants?q=${encodeURIComponent(trimmed)}&limit=100`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: controller.signal }
         );
-        if (res.ok) {
+        if (res.ok && !controller.signal.aborted) {
           const payload = (await res.json()) as {
             participants: ParticipantListItem[];
           };
           setItems(payload.participants);
         }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 180);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, initialParticipants]);
 
   return (
@@ -203,8 +226,15 @@ export function ParticipantsSearchClient({
             placeholder="Search reg no or name…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-11 min-h-[46px] text-base rounded-full bg-[var(--bg-surface)]"
+            className="pl-11 pr-10 min-h-[46px] text-base rounded-full bg-[var(--bg-surface)]"
           />
+          {loading ? (
+            <span
+              role="status"
+              aria-label="Searching participants"
+              className="club-spinner absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+          ) : null}
         </div>
 
         <div

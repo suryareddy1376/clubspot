@@ -35,7 +35,7 @@ export async function PATCH(
     );
   }
 
-  // Only updates display_name in Postgres; Google Drive file ID and link remain unchanged.
+  // Only updates display_name in Postgres; AWS S3 Vault object key remains unchanged.
   const { data, error } = await auth.supabase
     .from("files")
     .update({ display_name: parsed.data.display_name })

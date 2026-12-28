@@ -1,4 +1,4 @@
-import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateMemberCache, requireApiAuth } from "@/lib/auth/session";
 import {
   deleteMemberPhoto,
   isPhotosStorageConfigured,
@@ -103,6 +103,7 @@ export async function POST(request: Request) {
   if (previousPath && previousPath !== storagePath) {
     await deleteMemberPhoto(previousPath).catch(() => undefined);
   }
+  invalidateMemberCache(auth.member.id);
 
   await logActivity({
     supabase: auth.supabase,
@@ -139,6 +140,7 @@ export async function DELETE() {
       400
     );
   }
+  invalidateMemberCache(auth.member.id);
 
   await logActivity({
     supabase: auth.supabase,

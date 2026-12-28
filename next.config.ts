@@ -31,10 +31,9 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
     staleTimes: {
-      // Always fetch fresh server data on dynamic portal route navigation so
-      // attendance, marks, and profile changes appear immediately; keep static
-      // shells cached briefly for snappy transitions.
-      dynamic: 0,
+      // Cache dynamic portal routes briefly for snappy sidebar back/forth
+      // navigation; mutations refresh fresh state via router.refresh().
+      dynamic: 30,
       static: 300,
     },
   },

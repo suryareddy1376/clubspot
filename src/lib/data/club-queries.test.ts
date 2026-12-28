@@ -34,10 +34,18 @@ describe("member attendance lookup", () => {
       from: vi.fn((table: string) => {
         if (table === "participants") {
           return {
-            select: vi.fn().mockResolvedValue({
-              data: participants,
-              error: null,
-            }),
+            select: vi.fn(() => ({
+              in: vi.fn((col: string, vals: string[]) =>
+                Promise.resolve({
+                  data: participants.filter((p) =>
+                    col === "email"
+                      ? vals.includes((p.email ?? "").toLowerCase())
+                      : vals.includes(p.reg_no)
+                  ),
+                  error: null,
+                })
+              ),
+            })),
           };
         }
         return {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateMemberCache, requireApiAuth } from "@/lib/auth/session";
 import { isBackendConfigured } from "@/lib/env";
 import {
   createBackendAdminDataClient,
@@ -140,6 +140,7 @@ export async function PATCH(
 
     if (error) return apiError(error.message, 400);
     if (!updated) return apiError("Member not found.", 404);
+    invalidateMemberCache(updated.id);
 
     let authUpdateError: string | null = null;
     if (parsedAdmin.data.is_active !== undefined && isBackendConfigured()) {
@@ -213,6 +214,7 @@ export async function PATCH(
       400
     );
   }
+  invalidateMemberCache(updatedProfile.id);
 
   await logActivity({
     supabase: auth.supabase,

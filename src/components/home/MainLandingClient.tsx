@@ -22,7 +22,23 @@ import type { MemberRole } from "@/lib/types/database";
 import { BrandLockup } from "@/components/shared/BrandLockup";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { getRoleHome, isSuperiorOrAbove } from "@/lib/auth/roles";
-import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
+import dynamic from "next/dynamic";
+
+const HolographicMemberPass = dynamic(
+  () =>
+    import("@/components/home/HolographicMemberPass").then(
+      (m) => m.HolographicMemberPass
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="mx-auto w-full max-w-[360px] aspect-[1.586/1] rounded-[20px] border border-[var(--h-border-strong)] bg-[var(--h-bg-soft)] shadow-sm"
+      />
+    ),
+  }
+);
 import {
   HomeAccordionItem,
   SectionReveal,

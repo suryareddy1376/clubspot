@@ -3,10 +3,12 @@ import { normalizeRegNo } from "@/lib/validation/schemas";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
   computeOverallClubReport,
-  computeOverallDashboard,
+  type DepartmentBreakdownItem,
+  type EventTrendPoint,
   type OverallClubReportData,
   type OverallDashboardSummary,
 } from "@/lib/domain/analytics";
+import { normalizeDepartment } from "@/lib/domain/departments";
 import {
   aggregateParticipantEventScore,
   type RoundScoreBreakdownItem,
@@ -52,53 +54,31 @@ export interface AttendanceLogViewItem extends AttendanceLogRecord {
   changedByName: string;
 }
 
-/** Fetches all events ordered newest first, enriched with registration and attendance counts. */
+/** Fetches all non-archived events ordered newest first via v_events_with_counts. */
 export async function listEventsWithCounts(
   supabase: BackendDataClient
 ): Promise<EventWithCounts[]> {
-  const [eventsRes, regsRes] = await Promise.all([
-    supabase
-      .from("events")
-      .select("*")
-      .is("archived_at", null)
-      .order("event_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase.from("registrations").select("event_id, attended"),
-  ]);
+  const { data, error } = await supabase
+    .from("v_events_with_counts")
+    .select("*")
+    .order("event_date", { ascending: false })
+    .order("created_at", { ascending: false });
 
-  if (eventsRes.error) {
-    throw new Error(eventsRes.error.message);
-  }
-  if (regsRes.error) {
-    throw new Error(regsRes.error.message);
+  if (error) {
+    throw new Error(error.message);
   }
 
-  const eventList = (eventsRes.data ?? []) as EventRecord[];
-  if (eventList.length === 0) {
-    return [];
-  }
+  type EventCountViewRow = EventRecord & {
+    registered_count?: number | string | null;
+    attended_count?: number | string | null;
+  };
 
-  const countsByEvent = new Map<
-    string,
-    { registered: number; attended: number }
-  >();
-
-  for (const reg of (regsRes.data ?? []) as { event_id: string; attended: boolean }[]) {
-    const entry = countsByEvent.get(reg.event_id) ?? {
-      registered: 0,
-      attended: 0,
-    };
-    entry.registered += 1;
-    if (reg.attended) entry.attended += 1;
-    countsByEvent.set(reg.event_id, entry);
-  }
-
-  return eventList.map((ev) => {
-    const counts = countsByEvent.get(ev.id) ?? { registered: 0, attended: 0 };
+  return ((data ?? []) as EventCountViewRow[]).map((row) => {
+    const { registered_count, attended_count, ...event } = row;
     return {
-      ...ev,
-      registeredCount: counts.registered,
-      attendedCount: counts.attended,
+      ...event,
+      registeredCount: Number(registered_count ?? 0),
+      attendedCount: Number(attended_count ?? 0),
     };
   });
 }
@@ -108,7 +88,8 @@ export async function getEventRoster(
   supabase: BackendDataClient,
   eventId: string,
   role: MemberRole,
-  defaultMaxMarks: number
+  defaultMaxMarks: number,
+  preloadedMemberNameMap?: ReadonlyMap<string, string>
 ): Promise<{
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
@@ -137,7 +118,9 @@ export async function getEventRoster(
       `
       )
       .eq("event_id", eventId),
-    supabase.from("members").select("id, full_name, email"),
+    preloadedMemberNameMap
+      ? Promise.resolve({ data: null, error: null })
+      : supabase.from("members").select("id, full_name, email"),
     supabase
       .from("attendance_log")
       .select("*")
@@ -162,17 +145,21 @@ export async function getEventRoster(
     throw new Error(marksRes.error.message);
   }
 
-  const membersData = membersRes.data;
   const logsData = logsRes.data;
 
-  const memberNameMap = new Map<string, string>();
-  for (const m of (membersData ?? []) as {
-    id: string;
-    full_name: string;
-    email: string;
-  }[]) {
-    memberNameMap.set(m.id, m.full_name.trim() || m.email);
-  }
+  const memberNameMap: ReadonlyMap<string, string> =
+    preloadedMemberNameMap ??
+    (() => {
+      const map = new Map<string, string>();
+      for (const m of (membersRes.data ?? []) as {
+        id: string;
+        full_name: string;
+        email: string;
+      }[]) {
+        map.set(m.id, m.full_name.trim() || m.email);
+      }
+      return map;
+    })();
 
   type RawRegJoin = {
     id: string;
@@ -472,7 +459,11 @@ export async function getParticipantDetail(
 /** Lists confidential files for superiors with optional search and category filters. */
 export async function listConfidentialFiles(
   supabase: BackendDataClient,
-  filters?: { query?: string; category?: string; eventId?: string }
+  filters?: { query?: string; category?: string; eventId?: string },
+  preloadedLookups?: {
+    memberNameMap?: ReadonlyMap<string, string>;
+    eventNameMap?: ReadonlyMap<string, string>;
+  }
 ): Promise<
   (ConfidentialFileRecord & {
     eventName: string | null;
@@ -502,18 +493,45 @@ export async function listConfidentialFiles(
   const files = (filesData ?? []) as ConfidentialFileRecord[];
   if (files.length === 0) return [];
 
-  const [{ data: eventsData }, { data: membersData }] = await Promise.all([
-    supabase.from("events").select("id, name"),
-    supabase.from("members").select("id, full_name, email"),
+  const referencedEventIds = Array.from(
+    new Set(
+      files
+        .map((f) => f.event_id)
+        .filter((id): id is string => Boolean(id) && !preloadedLookups?.eventNameMap?.has(id!))
+    )
+  );
+  const referencedMemberIds = Array.from(
+    new Set(
+      files
+        .map((f) => f.uploaded_by)
+        .filter(
+          (id): id is string =>
+            Boolean(id) && !preloadedLookups?.memberNameMap?.has(id!)
+        )
+    )
+  );
+
+  const [eventsRes, membersRes] = await Promise.all([
+    referencedEventIds.length > 0
+      ? supabase.from("events").select("id, name").in("id", referencedEventIds)
+      : Promise.resolve({ data: [] }),
+    referencedMemberIds.length > 0
+      ? supabase
+          .from("members")
+          .select("id, full_name, email")
+          .in("id", referencedMemberIds)
+      : Promise.resolve({ data: [] }),
   ]);
 
-  const eventMap = new Map<string, string>();
-  for (const ev of (eventsData ?? []) as { id: string; name: string }[]) {
+  const eventMap = new Map<string, string>(preloadedLookups?.eventNameMap ?? []);
+  for (const ev of (eventsRes.data ?? []) as { id: string; name: string }[]) {
     eventMap.set(ev.id, ev.name);
   }
 
-  const memberMap = new Map<string, string>();
-  for (const m of (membersData ?? []) as {
+  const memberMap = new Map<string, string>(
+    preloadedLookups?.memberNameMap ?? []
+  );
+  for (const m of (membersRes.data ?? []) as {
     id: string;
     full_name: string;
     email: string;
@@ -559,42 +577,100 @@ export async function listClubMembers(
   return (data ?? []) as MemberRecord[];
 }
 
-/** Fetches club-wide participant, event, and registration data for the overall dashboard. */
+/** Fetches club-wide dashboard metrics aggregated in SQL (avoids full-table scans & 1k row caps). */
 export async function getOverallDashboardSummary(
   supabase: BackendDataClient
 ): Promise<OverallDashboardSummary> {
-  const [participantsRes, eventsRes, registrationsRes] = await Promise.all([
-    supabase.from("participants").select("id, department"),
-    supabase
-      .from("events")
-      .select("id, name, event_date, status")
-      .is("archived_at", null),
-    supabase
-      .from("registrations")
-      .select("participant_id, event_id, attended"),
-  ]);
+  const { data, error } = await supabase.rpc("get_overall_dashboard_summary");
+  if (error) {
+    throw new Error(error.message);
+  }
 
-  if (participantsRes.error) throw new Error(participantsRes.error.message);
-  if (eventsRes.error) throw new Error(eventsRes.error.message);
-  if (registrationsRes.error) throw new Error(registrationsRes.error.message);
-
-  return computeOverallDashboard({
-    participants: (participantsRes.data ?? []) as {
-      id: string;
+  type RawDashboardRpc = {
+    total_participants?: number;
+    total_events?: number;
+    completed_events?: number;
+    ongoing_events?: number;
+    upcoming_events?: number;
+    repeat_attended_participants?: number;
+    repeat_attended_rate?: number;
+    repeat_registered_participants?: number;
+    repeat_registered_rate?: number;
+    total_registrations?: number;
+    total_attended?: number;
+    overall_attendance_rate?: number;
+    event_trend?: EventTrendPoint[];
+    department_split?: {
       department: string;
-    }[],
-    events: (eventsRes.data ?? []) as {
-      id: string;
-      name: string;
-      event_date: string;
-      status: EventStatus;
-    }[],
-    registrations: (registrationsRes.data ?? []) as {
-      participant_id: string;
-      event_id: string;
-      attended: boolean;
-    }[],
-  });
+      registered: number;
+      attended: number;
+    }[];
+  };
+
+  const raw = (data ?? {}) as RawDashboardRpc;
+
+  // Merge any legacy department aliases using the canonical normalizer.
+  const deptCounts = new Map<string, { registered: number; attended: number }>();
+  for (const row of raw.department_split ?? []) {
+    const dept = normalizeDepartment(row.department) || "Unspecified";
+    const entry = deptCounts.get(dept) ?? { registered: 0, attended: 0 };
+    entry.registered += Number(row.registered ?? 0);
+    entry.attended += Number(row.attended ?? 0);
+    deptCounts.set(dept, entry);
+  }
+
+  const departmentSplit: DepartmentBreakdownItem[] = Array.from(
+    deptCounts.entries()
+  )
+    .map(([department, counts]) => ({
+      department,
+      registered: counts.registered,
+      attended: counts.attended,
+      attendanceRate:
+        counts.registered > 0
+          ? Math.round((counts.attended / counts.registered) * 1000) / 10
+          : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.registered - a.registered || a.department.localeCompare(b.department)
+    );
+
+  const eventTrend: EventTrendPoint[] = (raw.event_trend ?? []).map((ev) => ({
+    eventId: ev.eventId,
+    eventName: ev.eventName,
+    eventDate: ev.eventDate,
+    status: ev.status,
+    registeredCount: Number(ev.registeredCount ?? 0),
+    attendedCount: Number(ev.attendedCount ?? 0),
+    attendanceRate: Number(ev.attendanceRate ?? 0),
+  }));
+
+  const repeatAttendedParticipants = Number(
+    raw.repeat_attended_participants ?? 0
+  );
+  const repeatAttendedRate = Number(raw.repeat_attended_rate ?? 0);
+
+  return {
+    totalParticipants: Number(raw.total_participants ?? 0),
+    totalEvents: Number(raw.total_events ?? 0),
+    completedEvents: Number(raw.completed_events ?? 0),
+    ongoingEvents: Number(raw.ongoing_events ?? 0),
+    upcomingEvents: Number(raw.upcoming_events ?? 0),
+    repeatParticipants: repeatAttendedParticipants,
+    repeatParticipantRate: repeatAttendedRate,
+    repeatAttendedParticipants,
+    repeatAttendedRate,
+    repeatRegisteredParticipants: Number(
+      raw.repeat_registered_participants ?? 0
+    ),
+    repeatRegisteredRate: Number(raw.repeat_registered_rate ?? 0),
+    totalRegistrations: Number(raw.total_registrations ?? 0),
+    totalAttended: Number(raw.total_attended ?? 0),
+    overallAttendanceRate: Number(raw.overall_attendance_rate ?? 0),
+    eventTrend,
+    departmentSplit,
+  };
 }
 
 /** Fetches the enriched dataset for the downloadable overall club Excel report. */
@@ -729,12 +805,45 @@ export async function getMemberAttendanceStatsMap(
     });
   }
 
-  const { data: participants, error: participantsError } = await supabase
-    .from("participants")
-    .select("id, reg_no, email");
-  if (participantsError) {
-    throw new Error(participantsError.message);
+  const regNos = Array.from(emailByRegNo.keys());
+  const [byEmailRes, byRegRes] = await Promise.all([
+    supabase
+      .from("participants")
+      .select("id, reg_no, email")
+      .in("email", normalizedEmails),
+    regNos.length > 0
+      ? supabase
+          .from("participants")
+          .select("id, reg_no, email")
+          .in("reg_no", regNos)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (byEmailRes.error) {
+    throw new Error(byEmailRes.error.message);
   }
+  if (byRegRes.error) {
+    throw new Error(byRegRes.error.message);
+  }
+
+  const participantsById = new Map<
+    string,
+    { id: string; reg_no: string; email: string }
+  >();
+  for (const p of (byEmailRes.data ?? []) as {
+    id: string;
+    reg_no: string;
+    email: string;
+  }[]) {
+    participantsById.set(p.id, p);
+  }
+  for (const p of (byRegRes.data ?? []) as {
+    id: string;
+    reg_no: string;
+    email: string;
+  }[]) {
+    participantsById.set(p.id, p);
+  }
+  const participants = Array.from(participantsById.values());
 
   const matchedByParticipantId = new Map<
     string,

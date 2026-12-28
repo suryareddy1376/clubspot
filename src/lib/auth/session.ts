@@ -21,7 +21,65 @@ export type ApiAuthResult =
       response: NextResponse;
     };
 
-/** Loads the authenticated active member profile (cached per request). */
+// Single-instance best-effort TTL cache for authenticated member lookups.
+// Avoids redundant /rest/members round-trips on rapid navigations and API bursts.
+// Mutations invalidate entries immediately via invalidateMemberCache().
+const MEMBER_CACHE_TTL_MS = 30_000;
+const MEMBER_CACHE_MAX_ENTRIES = 500;
+const memberCache = new Map<
+  string,
+  { member: MemberRecord; expiresAt: number }
+>();
+
+/** Invalidates one cached member entry, or clears the entire cache. */
+export function invalidateMemberCache(userId?: string): void {
+  if (userId) {
+    memberCache.delete(userId);
+  } else {
+    memberCache.clear();
+  }
+}
+
+async function fetchMemberCached(
+  client: BackendDataClient,
+  userId: string
+): Promise<{ member: MemberRecord | null; error: unknown }> {
+  const now = Date.now();
+  const cached = memberCache.get(userId);
+  if (cached && cached.expiresAt > now) {
+    // Refresh insertion order for simple LRU eviction.
+    memberCache.delete(userId);
+    memberCache.set(userId, cached);
+    return { member: cached.member, error: null };
+  }
+  if (cached) {
+    memberCache.delete(userId);
+  }
+
+  const { data: memberRow, error: memberError } = await client
+    .from("members")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle<MemberRecord>();
+
+  if (memberError || !memberRow) {
+    return { member: null, error: memberError };
+  }
+
+  if (memberCache.size >= MEMBER_CACHE_MAX_ENTRIES) {
+    const oldestKey = memberCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      memberCache.delete(oldestKey);
+    }
+  }
+  memberCache.set(userId, {
+    member: memberRow,
+    expiresAt: now + MEMBER_CACHE_TTL_MS,
+  });
+  return { member: memberRow, error: null };
+}
+
+/** Loads the authenticated active member profile (cached per request + 30s TTL). */
 export const getCurrentMemberContext = cache(
   async (): Promise<{
     member: MemberRecord | null;
@@ -37,11 +95,10 @@ export const getCurrentMemberContext = cache(
       return { member: null, deactivated: false, configured: true };
     }
 
-    const { data: memberRow, error: memberError } = await client
-      .from("members")
-      .select("*")
-      .eq("id", user.id)
-      .maybeSingle<MemberRecord>();
+    const { member: memberRow, error: memberError } = await fetchMemberCached(
+      client,
+      user.id
+    );
 
     if (memberError || !memberRow) {
       return { member: null, deactivated: false, configured: true };
@@ -110,11 +167,10 @@ export async function requireApiAuth(
     };
   }
 
-  const { data: memberRow, error: memberError } = await client
-    .from("members")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle<MemberRecord>();
+  const { member: memberRow, error: memberError } = await fetchMemberCached(
+    client,
+    user.id
+  );
 
   if (memberError || !memberRow) {
     return {

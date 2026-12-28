@@ -11,6 +11,7 @@ import {
   List,
   MagnifyingGlass,
   ShieldCheck,
+  SidebarSimple,
   SignOut,
   UserCircle,
   Users,
@@ -22,6 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { BrandLockup } from "@/components/shared/BrandLockup";
+import { BrandMark } from "@/components/shared/BrandMark";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { CommandPalette } from "./CommandPalette";
 import { getRoleHome, isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
@@ -111,10 +113,36 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  // Drawer starts closed across both mobile and laptop viewports for focused content space
+  // Drawer starts closed on mobile/tablet; desktop sidebar collapse persists in localStorage
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
   const [drawerDragX, setDrawerDragX] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    try {
+      if (window.localStorage.getItem("clubspot.sidebar.collapsed") === "1") {
+        setCollapsed(true);
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsing modes
+    }
+  }, []);
+
+  const toggleSidebar = React.useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(
+          "clubspot.sidebar.collapsed",
+          next ? "1" : "0"
+        );
+      } catch {
+        // Ignore storage access errors
+      }
+      return next;
+    });
+  }, []);
 
   React.useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -178,13 +206,22 @@ export function AppShell({
         setPaletteOpen((prev) => !prev);
         return;
       }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "b" &&
+        isDesktop
+      ) {
+        event.preventDefault();
+        toggleSidebar();
+        return;
+      }
       if (event.key === "Escape" && drawerOpen) {
         setDrawerOpen(false);
       }
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
-  }, [drawerOpen]);
+  }, [drawerOpen, isDesktop, toggleSidebar]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -198,7 +235,12 @@ export function AppShell({
   const displayName = member.full_name.trim() || member.email;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] lg:pl-60">
+    <div
+      className={[
+        "min-h-screen flex flex-col bg-[var(--bg-canvas)] transition-[padding-left] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        collapsed ? "lg:pl-[76px]" : "lg:pl-60",
+      ].join(" ")}
+    >
       {/* Unified Sticky Top Bar across Mobile, Tablet, and Laptop */}
       <header
         style={{ backgroundColor: "var(--bg-header)" }}
@@ -223,6 +265,24 @@ export function AppShell({
               ) : (
                 <List size={18} weight="bold" aria-hidden="true" />
               )}
+            </button>
+
+            <button
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              aria-controls="clubspot-nav-drawer"
+              title={
+                collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"
+              }
+              onClick={toggleSidebar}
+              className="hidden lg:inline-flex items-center justify-center w-10 h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] motion-squash shrink-0"
+            >
+              <SidebarSimple
+                size={18}
+                weight={collapsed ? "bold" : "regular"}
+                aria-hidden="true"
+              />
             </button>
 
             <div className="lg:hidden">
@@ -288,17 +348,35 @@ export function AppShell({
             : {}),
         }}
         className={[
-          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 lg:w-60 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-pan-y overscroll-contain pb-safe",
+          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-pan-y overscroll-contain pb-safe",
+          collapsed ? "lg:w-[76px]" : "lg:w-60",
           drawerDragX !== null
             ? "transition-none"
-            : "transition-[transform,visibility] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            : "transition-[transform,visibility,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           drawerOpen
             ? "translate-x-0 visible shadow-[var(--shadow-menu)]"
             : "-translate-x-full invisible pointer-events-none lg:translate-x-0 lg:visible lg:pointer-events-auto",
         ].join(" ")}
       >
-        <div className="p-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
-          <BrandLockup compact href={getRoleHome(member.role)} />
+        <div
+          className={[
+            "p-4 flex items-center gap-2 border-b border-[var(--border-subtle)]",
+            collapsed ? "lg:justify-center lg:px-2" : "justify-between",
+          ].join(" ")}
+        >
+          <div className={collapsed ? "lg:hidden" : ""}>
+            <BrandLockup compact href={getRoleHome(member.role)} />
+          </div>
+          {collapsed ? (
+            <Link
+              href={getRoleHome(member.role)}
+              aria-label="ClubSpot home"
+              title="ClubSpot"
+              className="hidden lg:inline-flex w-10 h-10 items-center justify-center rounded-xl hover:bg-[var(--bg-subtle)] club-transition shrink-0"
+            >
+              <BrandMark size={24} />
+            </Link>
+          ) : null}
 
           <div className="flex items-center gap-2 shrink-0 lg:hidden">
             <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
@@ -330,9 +408,12 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                aria-label={collapsed ? item.label : undefined}
+                title={collapsed ? item.label : undefined}
                 onClick={() => setDrawerOpen(false)}
                 className={[
                   "flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl title-4 whitespace-nowrap club-transition border",
+                  collapsed ? "lg:justify-center lg:px-0" : "",
                   active
                     ? "bg-[var(--accent-surface)] text-[var(--text-primary)] border-[var(--accent-border)]"
                     : "text-[var(--text-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
@@ -345,14 +426,21 @@ export function AppShell({
                 >
                   {item.icon}
                 </span>
-                <span className="truncate">{item.label}</span>
+                <span
+                  className={[
+                    "truncate",
+                    collapsed ? "lg:hidden" : "",
+                  ].join(" ")}
+                >
+                  {item.label}
+                </span>
               </Link>
             );
           })}
         </nav>
 
         <div className="p-3 border-t border-[var(--border-subtle)] space-y-3">
-          <div className="space-y-1.5">
+          <div className={["space-y-1.5", collapsed ? "lg:hidden" : ""].join(" ")}>
             <p className="caption-5 text-[var(--text-muted)] px-1">
               Appearance
             </p>
@@ -361,8 +449,13 @@ export function AppShell({
 
           <Link
             href="/profile"
+            title={collapsed ? displayName : undefined}
+            aria-label={collapsed ? `Profile: ${displayName}` : undefined}
             onClick={() => setDrawerOpen(false)}
-            className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--bg-subtle)] club-transition min-w-0"
+            className={[
+              "flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--bg-subtle)] club-transition min-w-0",
+              collapsed ? "lg:justify-center lg:px-0" : "",
+            ].join(" ")}
           >
             <MemberAvatar
               memberId={member.id}
@@ -372,7 +465,7 @@ export function AppShell({
               photoPath={member.photo_path}
               size="sm"
             />
-            <div className="min-w-0 flex-1">
+            <div className={["min-w-0 flex-1", collapsed ? "lg:hidden" : ""].join(" ")}>
               <p className="body-5 text-[var(--text-primary)] truncate">
                 {displayName}
               </p>
@@ -387,10 +480,12 @@ export function AppShell({
             size="sm"
             loading={signingOut}
             onClick={handleSignOut}
-            className="w-full min-h-[44px]"
+            aria-label={collapsed ? "Sign out" : undefined}
+            title={collapsed ? "Sign out" : undefined}
+            className={["w-full min-h-[44px]", collapsed ? "lg:px-0" : ""].join(" ")}
           >
             <SignOut size={15} weight="bold" aria-hidden="true" />
-            <span>Sign out</span>
+            <span className={collapsed ? "lg:hidden" : ""}>Sign out</span>
           </Button>
         </div>
       </aside>

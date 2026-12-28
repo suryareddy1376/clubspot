@@ -99,23 +99,46 @@ const DEPARTMENT_ALIAS_MAP: Record<string, CanonicalDepartment> = {
   other: "Other",
 };
 
+const CANONICAL_DEPARTMENT_SET = new Set<string>(CANONICAL_DEPARTMENTS);
+const NORMALIZE_CACHE_MAX = 512;
+const normalizeCache = new Map<string, string>();
+
 /**
  * Normalizes a free-text department string into a canonical department name.
  * Empty strings remain empty. Unknown values are trimmed cleanly.
  */
 export function normalizeDepartment(raw: string | null | undefined): string {
-  const trimmed = (raw ?? "").trim();
-  if (!trimmed) return "";
-  const compact = trimmed
-    .toLowerCase()
-    .replace(/\./g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const alias = DEPARTMENT_ALIAS_MAP[compact];
-  if (alias) return alias;
-  const noSpaces = compact.replace(/[\s\-_]/g, "");
-  if (DEPARTMENT_ALIAS_MAP[noSpaces]) return DEPARTMENT_ALIAS_MAP[noSpaces];
-  return trimmed;
+  if (!raw) return "";
+  if (CANONICAL_DEPARTMENT_SET.has(raw)) return raw;
+  const cached = normalizeCache.get(raw);
+  if (cached !== undefined) return cached;
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (normalizeCache.size < NORMALIZE_CACHE_MAX) normalizeCache.set(raw, "");
+    return "";
+  }
+  let result = trimmed;
+  if (CANONICAL_DEPARTMENT_SET.has(trimmed)) {
+    result = trimmed;
+  } else {
+    const compact = trimmed
+      .toLowerCase()
+      .replace(/\./g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const alias = DEPARTMENT_ALIAS_MAP[compact];
+    if (alias) {
+      result = alias;
+    } else {
+      const noSpaces = compact.replace(/[\s\-_]/g, "");
+      if (DEPARTMENT_ALIAS_MAP[noSpaces]) result = DEPARTMENT_ALIAS_MAP[noSpaces];
+    }
+  }
+  if (normalizeCache.size < NORMALIZE_CACHE_MAX) {
+    normalizeCache.set(raw, result);
+  }
+  return result;
 }
 
 /** Formats bare numeric year values (e.g., "2") into readable labels ("Year 2"). */

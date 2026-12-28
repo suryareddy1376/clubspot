@@ -416,13 +416,34 @@ export function computeOverallClubReport(params: {
   }[];
   roundMarks: readonly RoundMarkRecord[];
 }): OverallClubReportData {
-  const summary = computeOverallDashboard({
-    participants: params.participants,
-    events: params.events,
-    registrations: params.registrations,
-  });
-
+  // Single-pass aggregation: computes summary, eventTrend, departmentSplit,
+  // and per-participant report rows without re-scanning participants/events/registrations.
   const activeEventMap = new Map(params.events.map((ev) => [ev.id, ev]));
+
+  let completedEvents = 0;
+  let ongoingEvents = 0;
+  let upcomingEvents = 0;
+  const eventAgg = new Map<
+    string,
+    {
+      registered: number;
+      attended: number;
+      teams: Set<string>;
+      gradedScores: number[];
+    }
+  >();
+  for (const ev of params.events) {
+    if (ev.status === "completed") completedEvents += 1;
+    else if (ev.status === "ongoing") ongoingEvents += 1;
+    else upcomingEvents += 1;
+
+    eventAgg.set(ev.id, {
+      registered: 0,
+      attended: 0,
+      teams: new Set(),
+      gradedScores: [],
+    });
+  }
 
   const sessionsByEvent = new Map<string, number>();
   for (const s of params.sessions) {
@@ -433,9 +454,12 @@ export function computeOverallClubReport(params: {
   const roundsByEvent = new Map<string, EventRoundRecord[]>();
   for (const r of params.rounds) {
     if (!activeEventMap.has(r.event_id)) continue;
-    const list = roundsByEvent.get(r.event_id) ?? [];
+    let list = roundsByEvent.get(r.event_id);
+    if (!list) {
+      list = [];
+      roundsByEvent.set(r.event_id, list);
+    }
     list.push(r);
-    roundsByEvent.set(r.event_id, list);
   }
 
   const legacyMarkByReg = new Map<
@@ -451,27 +475,12 @@ export function computeOverallClubReport(params: {
 
   const roundMarksByReg = new Map<string, RoundMarkRecord[]>();
   for (const rm of params.roundMarks) {
-    const list = roundMarksByReg.get(rm.registration_id) ?? [];
-    list.push(rm);
-    roundMarksByReg.set(rm.registration_id, list);
-  }
-
-  const eventAgg = new Map<
-    string,
-    {
-      registered: number;
-      attended: number;
-      teams: Set<string>;
-      gradedScores: number[];
+    let list = roundMarksByReg.get(rm.registration_id);
+    if (!list) {
+      list = [];
+      roundMarksByReg.set(rm.registration_id, list);
     }
-  >();
-  for (const ev of params.events) {
-    eventAgg.set(ev.id, {
-      registered: 0,
-      attended: 0,
-      teams: new Set(),
-      gradedScores: [],
-    });
+    list.push(rm);
   }
 
   const participantAgg = new Map<
@@ -484,16 +493,6 @@ export function computeOverallClubReport(params: {
       totalMaxMarks: number;
     }
   >();
-  for (const p of params.participants) {
-    participantAgg.set(p.id, {
-      eventsRegistered: 0,
-      eventsAttended: 0,
-      eventsGraded: 0,
-      totalMarks: 0,
-      totalMaxMarks: 0,
-    });
-  }
-
   const deptMap = new Map<
     string,
     { uniqueIds: Set<string>; registered: number; attended: number }
@@ -502,42 +501,80 @@ export function computeOverallClubReport(params: {
   for (const p of params.participants) {
     const dept = normalizeDepartment(p.department) || "Unspecified";
     participantDeptMap.set(p.id, dept);
-    const entry = deptMap.get(dept) ?? {
-      uniqueIds: new Set<string>(),
-      registered: 0,
-      attended: 0,
-    };
+    participantAgg.set(p.id, {
+      eventsRegistered: 0,
+      eventsAttended: 0,
+      eventsGraded: 0,
+      totalMarks: 0,
+      totalMaxMarks: 0,
+    });
+    let entry = deptMap.get(dept);
+    if (!entry) {
+      entry = {
+        uniqueIds: new Set<string>(),
+        registered: 0,
+        attended: 0,
+      };
+      deptMap.set(dept, entry);
+    }
     entry.uniqueIds.add(p.id);
-    deptMap.set(dept, entry);
   }
+
+  const participantRegisteredEvents = new Map<string, Set<string>>();
+  const participantAttendedEvents = new Map<string, Set<string>>();
+  let totalRegistrations = 0;
+  let totalAttended = 0;
 
   for (const reg of params.registrations) {
     const ev = activeEventMap.get(reg.event_id);
     if (!ev) continue;
 
+    totalRegistrations += 1;
     const evStats = eventAgg.get(ev.id)!;
     evStats.registered += 1;
-    if (reg.attended) evStats.attended += 1;
-    if ((ev.event_mode ?? "individual") === "team") {
-      const team = (reg.team_name ?? "").trim().toLowerCase();
-      if (team) evStats.teams.add(team);
+
+    let regSet = participantRegisteredEvents.get(reg.participant_id);
+    if (!regSet) {
+      regSet = new Set<string>();
+      participantRegisteredEvents.set(reg.participant_id, regSet);
     }
+    regSet.add(reg.event_id);
 
     const pStats = participantAgg.get(reg.participant_id);
     if (pStats) {
       pStats.eventsRegistered += 1;
-      if (reg.attended) pStats.eventsAttended += 1;
     }
 
     const dept = participantDeptMap.get(reg.participant_id) ?? "Unspecified";
-    const dStats = deptMap.get(dept) ?? {
-      uniqueIds: new Set<string>([reg.participant_id]),
-      registered: 0,
-      attended: 0,
-    };
+    let dStats = deptMap.get(dept);
+    if (!dStats) {
+      dStats = {
+        uniqueIds: new Set<string>([reg.participant_id]),
+        registered: 0,
+        attended: 0,
+      };
+      deptMap.set(dept, dStats);
+    }
     dStats.registered += 1;
-    if (reg.attended) dStats.attended += 1;
-    deptMap.set(dept, dStats);
+
+    if (reg.attended) {
+      totalAttended += 1;
+      evStats.attended += 1;
+      dStats.attended += 1;
+      if (pStats) pStats.eventsAttended += 1;
+
+      let attSet = participantAttendedEvents.get(reg.participant_id);
+      if (!attSet) {
+        attSet = new Set<string>();
+        participantAttendedEvents.set(reg.participant_id, attSet);
+      }
+      attSet.add(reg.event_id);
+    }
+
+    if ((ev.event_mode ?? "individual") === "team") {
+      const team = (reg.team_name ?? "").trim().toLowerCase();
+      if (team) evStats.teams.add(team);
+    }
 
     const score = aggregateParticipantEventScore({
       rounds: roundsByEvent.get(ev.id) ?? [],
@@ -556,63 +593,133 @@ export function computeOverallClubReport(params: {
     }
   }
 
-  const events: OverallEventReportRow[] = [...params.events]
-    .sort((a, b) => a.event_date.localeCompare(b.event_date))
-    .map((ev) => {
-      const stats = eventAgg.get(ev.id)!;
-      const evRounds = roundsByEvent.get(ev.id) ?? [];
-      const maxMarks =
-        evRounds.length > 0 ? 100 : Number(ev.default_max_marks) || 100;
-      const gradedCount = stats.gradedScores.length;
-      const averageMarks =
-        gradedCount > 0
-          ? roundOneDecimal(
-              stats.gradedScores.reduce((sum, s) => sum + s, 0) / gradedCount
-            )
-          : null;
-      const highestMarks =
-        gradedCount > 0 ? roundTwoDecimals(Math.max(...stats.gradedScores)) : null;
+  let repeatRegisteredParticipants = 0;
+  for (const registeredEvents of participantRegisteredEvents.values()) {
+    if (registeredEvents.size >= 2) repeatRegisteredParticipants += 1;
+  }
 
-      return {
-        eventId: ev.id,
-        eventName: ev.name,
-        eventDate: ev.event_date,
-        venue: ev.venue,
-        status: ev.status,
-        eventMode: ev.event_mode ?? "individual",
-        sessionCount: sessionsByEvent.get(ev.id) ?? 0,
-        teamCount:
-          (ev.event_mode ?? "individual") === "team" ? stats.teams.size : 0,
-        registeredCount: stats.registered,
-        attendedCount: stats.attended,
-        attendanceRate:
-          stats.registered > 0
-            ? roundOneDecimal((stats.attended / stats.registered) * 100)
-            : 0,
-        gradedCount,
-        averageMarks,
-        highestMarks,
-        maxMarks,
-      };
+  let repeatAttendedParticipants = 0;
+  for (const attendedEvents of participantAttendedEvents.values()) {
+    if (attendedEvents.size >= 2) repeatAttendedParticipants += 1;
+  }
+
+  const sortedEvents = [...params.events].sort((a, b) =>
+    a.event_date.localeCompare(b.event_date)
+  );
+  const eventTrend: EventTrendPoint[] = [];
+  const events: OverallEventReportRow[] = [];
+
+  for (const ev of sortedEvents) {
+    const stats = eventAgg.get(ev.id)!;
+    const evRounds = roundsByEvent.get(ev.id) ?? [];
+    const maxMarks =
+      evRounds.length > 0 ? 100 : Number(ev.default_max_marks) || 100;
+    const gradedCount = stats.gradedScores.length;
+    const averageMarks =
+      gradedCount > 0
+        ? roundOneDecimal(
+            stats.gradedScores.reduce((sum, s) => sum + s, 0) / gradedCount
+          )
+        : null;
+    const highestMarks =
+      gradedCount > 0 ? roundTwoDecimals(Math.max(...stats.gradedScores)) : null;
+    const attendanceRate =
+      stats.registered > 0
+        ? roundOneDecimal((stats.attended / stats.registered) * 100)
+        : 0;
+
+    eventTrend.push({
+      eventId: ev.id,
+      eventName: ev.name,
+      eventDate: ev.event_date,
+      status: ev.status,
+      registeredCount: stats.registered,
+      attendedCount: stats.attended,
+      attendanceRate,
     });
 
+    events.push({
+      eventId: ev.id,
+      eventName: ev.name,
+      eventDate: ev.event_date,
+      venue: ev.venue,
+      status: ev.status,
+      eventMode: ev.event_mode ?? "individual",
+      sessionCount: sessionsByEvent.get(ev.id) ?? 0,
+      teamCount:
+        (ev.event_mode ?? "individual") === "team" ? stats.teams.size : 0,
+      registeredCount: stats.registered,
+      attendedCount: stats.attended,
+      attendanceRate,
+      gradedCount,
+      averageMarks,
+      highestMarks,
+      maxMarks,
+    });
+  }
+
+  const departmentSplit: DepartmentBreakdownItem[] = [];
   const departments: OverallDepartmentReportRow[] = Array.from(deptMap.entries())
-    .map(([department, counts]) => ({
-      department,
-      uniqueParticipants: counts.uniqueIds.size,
-      registered: counts.registered,
-      attended: counts.attended,
-      attendanceRate:
+    .map(([department, counts]) => {
+      const attendanceRate =
         counts.registered > 0
           ? roundOneDecimal((counts.attended / counts.registered) * 100)
-          : 0,
-    }))
+          : 0;
+      departmentSplit.push({
+        department,
+        registered: counts.registered,
+        attended: counts.attended,
+        attendanceRate,
+      });
+      return {
+        department,
+        uniqueParticipants: counts.uniqueIds.size,
+        registered: counts.registered,
+        attended: counts.attended,
+        attendanceRate,
+      };
+    })
     .sort(
       (a, b) =>
         b.registered - a.registered ||
         b.uniqueParticipants - a.uniqueParticipants ||
         a.department.localeCompare(b.department)
     );
+  departmentSplit.sort(
+    (a, b) => b.registered - a.registered || a.department.localeCompare(b.department)
+  );
+
+  const totalParticipants = params.participants.length;
+  const summary: OverallDashboardSummary = {
+    totalParticipants,
+    totalEvents: params.events.length,
+    completedEvents,
+    ongoingEvents,
+    upcomingEvents,
+    repeatParticipants: repeatAttendedParticipants,
+    repeatParticipantRate:
+      totalParticipants > 0
+        ? roundOneDecimal((repeatAttendedParticipants / totalParticipants) * 100)
+        : 0,
+    repeatAttendedParticipants,
+    repeatAttendedRate:
+      totalParticipants > 0
+        ? roundOneDecimal((repeatAttendedParticipants / totalParticipants) * 100)
+        : 0,
+    repeatRegisteredParticipants,
+    repeatRegisteredRate:
+      totalParticipants > 0
+        ? roundOneDecimal((repeatRegisteredParticipants / totalParticipants) * 100)
+        : 0,
+    totalRegistrations,
+    totalAttended,
+    overallAttendanceRate:
+      totalRegistrations > 0
+        ? roundOneDecimal((totalAttended / totalRegistrations) * 100)
+        : 0,
+    eventTrend,
+    departmentSplit,
+  };
 
   const participants: OverallParticipantReportRow[] = params.participants
     .map((p) => {

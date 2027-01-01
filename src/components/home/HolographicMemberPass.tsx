@@ -109,15 +109,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let aspect = u.resolution.x / max(u.resolution.y, 1.0);
   let p = vec2f((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-  let deepOrange = vec3f(0.58, 0.19, 0.06);
-  let midOrange  = vec3f(0.76, 0.25, 0.05);
-  let brightOrg  = vec3f(0.92, 0.35, 0.05);
-  let peach      = vec3f(1.00, 0.87, 0.72);
-  let warmWhite  = vec3f(1.00, 0.98, 0.95);
+  let deepBlue   = vec3f(0.05, 0.19, 0.41);
+  let midBlue    = vec3f(0.09, 0.35, 0.70);
+  let brightBlue = vec3f(0.11, 0.44, 0.83);
+  let iceBlue    = vec3f(0.74, 0.90, 1.00);
+  let coolWhite  = vec3f(0.95, 0.98, 1.00);
 
   let diag = clamp(uv.x * 0.65 + (1.0 - uv.y) * 0.35 + u.pointer.x * 0.08, 0.0, 1.0);
-  var base = mix(deepOrange, midOrange, smoothstep(0.0, 0.45, diag));
-  base = mix(base, brightOrg, smoothstep(0.38, 0.88, diag));
+  var base = mix(deepBlue, midBlue, smoothstep(0.0, 0.45, diag));
+  base = mix(base, brightBlue, smoothstep(0.38, 0.88, diag));
 
   let edgeVig = smoothstep(0.2, 0.92, length(vec2f(p.x * 0.8, p.y * 1.15)));
   base *= mix(1.04, 0.82, edgeVig);
@@ -133,19 +133,19 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
 
   let bandPos = (uv.x * 0.72 + uv.y * 0.48) - (0.58 + u.pointer.x * 0.32 + u.pointer.y * 0.18 + sin(u.time * 0.5) * 0.14);
   let sweepPrimary = exp(-bandPos * bandPos * 24.0);
-  let sweepPeach = exp(-(bandPos + 0.16) * (bandPos + 0.16) * 18.0);
+  let sweepIce = exp(-(bandPos + 0.16) * (bandPos + 0.16) * 18.0);
 
   let lightPos = vec2f(0.68 + u.pointer.x * 0.28, 0.28 + u.pointer.y * 0.22);
   let specDist = length(uv - lightPos);
   let specular = exp(-specDist * specDist * 5.2);
 
   var color = base;
-  color = mix(color, peach, sweepPeach * 0.36);
-  color = mix(color, warmWhite, sweepPrimary * 0.28);
-  color += mix(peach, warmWhite, 0.55) * (foilLine * 0.08 * (0.4 + sweepPrimary * 1.2 + specular * 0.9));
-  color += peach * (arcRing * 0.06 * (0.5 + specular));
-  color += warmWhite * (fineGroove * 0.025 * sweepPrimary);
-  color += mix(peach, warmWhite, 0.65) * (specular * 0.26);
+  color = mix(color, iceBlue, sweepIce * 0.34);
+  color = mix(color, coolWhite, sweepPrimary * 0.28);
+  color += mix(iceBlue, coolWhite, 0.55) * (foilLine * 0.08 * (0.4 + sweepPrimary * 1.2 + specular * 0.9));
+  color += iceBlue * (arcRing * 0.06 * (0.5 + specular));
+  color += coolWhite * (fineGroove * 0.025 * sweepPrimary);
+  color += mix(iceBlue, coolWhite, 0.65) * (specular * 0.26);
 
   let grain = (hash21(in.position.xy) - 0.5) * 0.016;
   color = clamp(color + vec3f(grain), vec3f(0.0), vec3f(1.0));
@@ -163,7 +163,7 @@ export interface HolographicMemberPassProps {
 export function HolographicMemberPass({
   name = "Your Name Here",
   regNo = "992XXXXXXXX",
-  subtitle = "AWS Student Builder Group",
+  subtitle = "KARE Cloud Clubs",
 }: HolographicMemberPassProps) {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -310,7 +310,7 @@ export function HolographicMemberPass({
                 view: context.getCurrentTexture().createView(),
                 loadOp: "clear",
                 storeOp: "store",
-                clearValue: { r: 0.76, g: 0.25, b: 0.05, a: 1 },
+                clearValue: { r: 0.09, g: 0.35, b: 0.7, a: 1 },
               },
             ],
           });
@@ -443,7 +443,7 @@ export function HolographicMemberPass({
             {/* Readability scrim & crisp inner bevel */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#7C2D12]/60 via-transparent to-[#7C2D12]/18"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0C3168]/65 via-transparent to-[#0C3168]/20"
             />
             <div
               aria-hidden="true"
@@ -454,28 +454,16 @@ export function HolographicMemberPass({
             <div className="relative z-10 flex h-full flex-col justify-between p-3.5 sm:p-5 lg:p-6 text-white">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <span className="flex h-7 w-7 sm:h-9 sm:w-9 lg:h-10 lg:w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm border border-white/35">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 256 256"
-                      width="20"
-                      height="20"
+                  <span className="flex h-8 w-8 sm:h-9 sm:w-9 lg:h-10 lg:w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-white/60 shadow-sm overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/club-logo.png"
+                      alt=""
                       aria-hidden="true"
-                    >
-                      <path
-                        fill="#FFFFFF"
-                        d="M 52 28 H 94 A 24 24 0 0 1 118 52 V 112 A 6 6 0 0 1 112 118 H 52 A 24 24 0 0 1 28 94 V 52 A 24 24 0 0 1 52 28 Z"
-                      />
-                      <path
-                        fill="#FFFFFF"
-                        d="M 52 138 H 112 A 6 6 0 0 1 118 144 V 204 A 24 24 0 0 1 94 228 H 52 A 24 24 0 0 1 28 204 V 162 A 24 24 0 0 1 52 138 Z"
-                      />
-                      <path
-                        fill="#FFFFFF"
-                        d="M 144 138 H 204 A 24 24 0 0 1 228 162 V 204 A 24 24 0 0 1 204 228 H 162 A 24 24 0 0 1 138 204 V 144 A 6 6 0 0 1 144 138 Z"
-                      />
-                      <circle cx="183" cy="73" r="46" fill="#FFEDD5" />
-                    </svg>
+                      width={34}
+                      height={34}
+                      className="h-full w-full object-contain"
+                    />
                   </span>
                   <div className="leading-tight min-w-0">
                     <p className="home-display text-[14px] sm:text-base font-bold tracking-[-0.015em] text-white">
@@ -497,7 +485,7 @@ export function HolographicMemberPass({
                   <p className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.14em] text-white/85">
                     Pass Holder
                   </p>
-                  <p className="home-display truncate text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white drop-shadow-[0_1px_3px_rgba(124,45,18,0.5)]">
+                  <p className="home-display truncate text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white drop-shadow-[0_1px_3px_rgba(12,49,104,0.5)]">
                     {name}
                   </p>
                 </div>

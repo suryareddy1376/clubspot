@@ -16,7 +16,8 @@ export const metadata: Metadata = {
   description:
     "The official workspace for AWS Student Builder Group at KARE. Organize club events, track attendance, manage members, and access shared club resources.",
   icons: {
-    icon: "/icon.svg",
+    icon: "/icon-192.png",
+    apple: "/icon-512.png",
   },
 };
 

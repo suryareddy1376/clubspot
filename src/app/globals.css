@@ -95,17 +95,17 @@
   --text-muted: #8b93a5;
 
   --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(251, 146, 60, 0.34);
-  --border-highlight: rgba(251, 146, 60, 0.58);
+  --border-strong: rgba(96, 165, 250, 0.34);
+  --border-highlight: rgba(96, 165, 250, 0.6);
 
-  --accent-primary: #ea580c;
-  --accent-cta: #c2410c;
+  --accent-primary: #1d70d4;
+  --accent-cta: #1659b3;
   --accent-cta-ink: #ffffff;
   --accent-fg: #ffffff;
-  --accent-primary-hover: #9a3412;
-  --accent-text: #fb923c;
-  --accent-surface: rgba(234, 88, 12, 0.14);
-  --accent-border: rgba(251, 146, 60, 0.42);
+  --accent-primary-hover: #10428a;
+  --accent-text: #60a5fa;
+  --accent-surface: rgba(29, 112, 212, 0.16);
+  --accent-border: rgba(96, 165, 250, 0.44);
 
   /* Distinct semantic colors (kept visually separate from ClubSpot orange) */
   --info-text: #93c5fd;
@@ -129,13 +129,13 @@
   --backdrop-scrim: rgba(0, 0, 0, 0.72);
   --shadow-soft: 0 10px 26px -18px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 12px 30px -20px rgba(0, 0, 0, 0.72), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow-card-hover: 0 16px 34px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(251, 146, 60, 0.25);
+  --shadow-card-hover: 0 16px 34px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(96, 165, 250, 0.28);
   --shadow-menu: 0 20px 44px -14px rgba(0, 0, 0, 0.82);
-  --shadow-cta: 0 3px 0 0 #7c2d12, 0 10px 22px -12px rgba(154, 52, 18, 0.55);
+  --shadow-cta: 0 3px 0 0 #0c3168, 0 10px 22px -12px rgba(22, 89, 179, 0.55);
 
   --hero-glow: radial-gradient(
       62% 58% at 76% 42%,
-      rgba(234, 88, 12, 0.22) 0%,
+      rgba(29, 112, 212, 0.24) 0%,
       rgba(17, 19, 24, 0.76) 52%,
       rgba(9, 10, 13, 0) 82%
     ),
@@ -157,29 +157,29 @@
   color-scheme: light;
 
   --bg-canvas: #ffffff;
-  --bg-surface: #fff7ed;
+  --bg-surface: #f0f7ff;
   --bg-surface-2: #ffffff;
-  --bg-surface-3: #ffedd5;
-  --bg-subtle: #fff7ed;
+  --bg-surface-3: #dbeafe;
+  --bg-subtle: #f0f7ff;
   --bg-elevated: #ffffff;
   --bg-header: rgba(255, 255, 255, 0.92);
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --border-subtle: #f1e3d7;
-  --border-strong: #fed7aa;
-  --border-highlight: #fdba74;
+  --border-subtle: #dce7f5;
+  --border-strong: #bfdbfe;
+  --border-highlight: #93c5fd;
 
-  --accent-primary: #ea580c;
-  --accent-cta: #c2410c;
+  --accent-primary: #1d70d4;
+  --accent-cta: #1659b3;
   --accent-cta-ink: #ffffff;
   --accent-fg: #ffffff;
-  --accent-primary-hover: #9a3412;
-  --accent-text: #c2410c;
-  --accent-surface: #fff7ed;
-  --accent-border: #fdba74;
+  --accent-primary-hover: #10428a;
+  --accent-text: #1659b3;
+  --accent-surface: #f0f7ff;
+  --accent-border: #93c5fd;
 
   /* Distinct semantic colors (kept visually separate from ClubSpot orange) */
   --info-text: #1d4ed8;
@@ -201,19 +201,19 @@
   --danger-border: #fecaca;
 
   --backdrop-scrim: rgba(17, 24, 39, 0.5);
-  --shadow-soft: 0 8px 22px -14px rgba(194, 65, 12, 0.16), 0 2px 6px -2px rgba(17, 24, 39, 0.04);
-  --shadow-card: 0 10px 26px -18px rgba(194, 65, 12, 0.18), 0 2px 6px -2px rgba(17, 24, 39, 0.04);
-  --shadow-card-hover: 0 16px 32px -18px rgba(194, 65, 12, 0.24), 0 4px 10px -4px rgba(17, 24, 39, 0.06);
-  --shadow-menu: 0 18px 40px -14px rgba(17, 24, 39, 0.22);
-  --shadow-cta: 0 3px 0 0 #7c2d12, 0 10px 20px -12px rgba(154, 52, 18, 0.45);
+  --shadow-soft: 0 8px 22px -14px rgba(22, 89, 179, 0.16), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 10px 26px -18px rgba(22, 89, 179, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 16px 32px -18px rgba(22, 89, 179, 0.24), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+  --shadow-menu: 0 18px 40px -14px rgba(15, 23, 42, 0.22);
+  --shadow-cta: 0 3px 0 0 #0c3168, 0 10px 20px -12px rgba(22, 89, 179, 0.45);
 
   --hero-glow: radial-gradient(
       62% 58% at 76% 42%,
-      rgba(251, 146, 60, 0.2) 0%,
-      rgba(255, 247, 237, 0.85) 52%,
+      rgba(59, 130, 246, 0.18) 0%,
+      rgba(240, 247, 255, 0.88) 52%,
       rgba(255, 255, 255, 0) 82%
     ),
-    #fff7ed;
+    #f0f7ff;
 }
 
 @layer base {
@@ -577,10 +577,10 @@
 
 /* Von Restorff effect: primary CTA distinctly stands out from siblings */
 .von-restorff {
-  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 22px -8px rgba(255, 153, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 22px -8px rgba(29, 112, 212, 0.45);
 }
 .von-restorff:hover:not(:disabled) {
-  box-shadow: 0 0 0 1px var(--accent-primary), 0 10px 26px -6px rgba(255, 153, 0, 0.55);
+  box-shadow: 0 0 0 1px var(--accent-primary), 0 10px 26px -6px rgba(29, 112, 212, 0.55);
 }
 
 /* Morph button spinner */

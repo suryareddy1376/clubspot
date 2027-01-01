@@ -301,17 +301,6 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Badge
-              tone={member.role !== "member" ? "accent" : "neutral"}
-              className="hidden lg:inline-flex"
-            >
-              {member.role === "super_admin"
-                ? "Super Admin"
-                : member.role === "superior"
-                  ? "Superior"
-                  : "Member"}
-            </Badge>
-
             <ThemeSwitcher compact />
 
             <button

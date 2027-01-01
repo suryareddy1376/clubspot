@@ -363,7 +363,7 @@ export function AppShell({
             collapsed ? "lg:justify-center lg:px-2" : "justify-between",
           ].join(" ")}
         >
-          <div className={collapsed ? "lg:hidden" : ""}>
+          <div className={collapsed ? "lg:hidden" : "min-w-0 flex-1 overflow-hidden"}>
             <BrandLockup compact href={getRoleHome(member.role)} />
           </div>
           {collapsed ? (

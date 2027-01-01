@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ToastProvider } from "@/components/ui/Toast";
+import { DevToolsGuard } from "@/components/shared/DevToolsGuard";
 import "./globals.css";
 
 // Clean web fallback when Amazon Ember .woff2 files are not placed in public/fonts/.
@@ -54,7 +55,10 @@ export default function RootLayout({
           Skip to main content
         </a>
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            {children}
+            <DevToolsGuard />
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

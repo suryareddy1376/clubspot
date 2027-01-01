@@ -1,9 +1,80 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmberDisplay_Rg.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmberDisplay_Bd.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmberDisplay_Bd.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmber_Bd.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmberDisplay_RgIt.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember";
+  src: url("/fonts/AmazonEmberDisplay_BdIt.ttf") format("truetype");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember Cd RC";
+  src: url("/fonts/AmazonEmberDisplay_Rg.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember Cd RC";
+  src: url("/fonts/AmazonEmberDisplay_Bd.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember Mono";
+  src: url("/fonts/AmazonEmberMono_Bd.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amazon Ember Mono";
+  src: url("/fonts/AmazonEmberMono_Bd.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme inline {
   --font-display: "Amazon Ember", "Amazon Ember Cd RC", "Amazon Ember Mono", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Amazon Ember", "Amazon Ember Cd RC", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: "Amazon Ember Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* ClubSpot Unified Design System: Obsidian + Orange Dark & Warm White + Orange Light */

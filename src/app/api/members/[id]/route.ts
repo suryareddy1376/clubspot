@@ -230,3 +230,78 @@ export async function PATCH(
 
   return apiOk({ member: updatedProfile });
 }
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!memberIdSchema.safeParse(id).success) {
+    return apiError("Invalid member ID.", 400);
+  }
+
+  if (id === auth.member.id) {
+    return apiError("You cannot remove your own account.", 400);
+  }
+
+  if (!isBackendConfigured()) {
+    return apiError("Amplify Gen 3 backend is not configured yet.", 503);
+  }
+
+  const adminDb = createBackendAdminDataClient();
+  const { data: target, error: lookupError } = await adminDb
+    .from("members")
+    .select("id, email, full_name, role")
+    .eq("id", id)
+    .maybeSingle<Pick<MemberRecord, "id" | "email" | "full_name" | "role">>();
+
+  if (lookupError) {
+    return apiInternalError(
+      "members.DELETE.lookup",
+      lookupError,
+      "Failed to look up member.",
+      500
+    );
+  }
+  if (!target) return apiError("Member not found.", 404);
+  if (target.role === "super_admin") {
+    return apiError("Forbidden. Super Admin accounts cannot be removed.", 403);
+  }
+
+  const { error: deleteMemberError } = await adminDb
+    .from("members")
+    .delete()
+    .eq("id", id);
+
+  if (deleteMemberError) {
+    return apiInternalError(
+      "members.DELETE.db",
+      deleteMemberError,
+      "Failed to remove member record.",
+      500
+    );
+  }
+
+  invalidateMemberCache(id);
+
+  const authAdmin = createBackendAuthAdmin();
+  const { error: deleteAuthError } = await authAdmin.deleteUser({ userId: id });
+  if (deleteAuthError) {
+    console.error("[members.DELETE.auth]", deleteAuthError);
+  }
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "member.deactivated",
+    targetType: "member",
+    targetId: id,
+    targetLabel: target.full_name || target.email,
+    metadata: { email: target.email, role: target.role, removed: true },
+  });
+
+  return apiOk({ deletedId: id });
+}

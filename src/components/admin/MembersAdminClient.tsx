@@ -6,6 +6,7 @@ import {
   MagnifyingGlass,
   Plus,
   ShieldCheck,
+  Trash,
   UserCheck,
   UserMinus,
   X,
@@ -53,6 +54,10 @@ export function MembersAdminClient({
   const [pendingToggle, setPendingToggle] = React.useState<MemberRecord | null>(
     null
   );
+  const [pendingRemove, setPendingRemove] = React.useState<MemberRecord | null>(
+    null
+  );
+  const [removingId, setRemovingId] = React.useState<string | null>(null);
   const [passwordTarget, setPasswordTarget] =
     React.useState<MemberRecord | null>(null);
   const [resetNewPassword, setResetNewPassword] = React.useState("");
@@ -104,6 +109,7 @@ export function MembersAdminClient({
         error?: string;
         member?: MemberRecord;
         onboarding_email_sent?: boolean;
+        onboarding_email_error?: string;
       };
 
       if (!res.ok || !payload.member) {
@@ -120,15 +126,48 @@ export function MembersAdminClient({
       setYear("");
       setRole("member");
       setFeedback({
-        tone: "success",
+        tone: payload.onboarding_email_sent ? "success" : "warning",
         message: payload.onboarding_email_sent
-          ? `Account created for ${payload.member.email} (${payload.member.role}). Onboarding setup email sent.`
-          : `Account created for ${payload.member.email} (${payload.member.role}).`,
+          ? `Account created for ${payload.member.email}. Password-setup email sent.`
+          : `Account created for ${payload.member.email}, but setup email was not sent${payload.onboarding_email_error ? `: ${payload.onboarding_email_error}` : "."}`,
       });
     } catch {
       setModalError("Network error while creating account.");
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleConfirmRemove() {
+    if (!pendingRemove) return;
+    const target = pendingRemove;
+    setRemovingId(target.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/members/${target.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Failed to remove member.",
+        });
+        return;
+      }
+      setMembers((prev) => prev.filter((m) => m.id !== target.id));
+      setFeedback({
+        tone: "success",
+        message: `${target.full_name || target.email} was removed from the club.`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while removing member.",
+      });
+    } finally {
+      setRemovingId(null);
+      setPendingRemove(null);
     }
   }
 
@@ -425,6 +464,19 @@ export function MembersAdminClient({
                     </>
                   )}
                 </Button>
+
+                {m.role !== "super_admin" && !isSelf ? (
+                  <Button
+                    size="md"
+                    variant="danger"
+                    disabled={isBusy || removingId === m.id}
+                    aria-label={`Remove ${m.email} from club`}
+                    onClick={() => setPendingRemove(m)}
+                  >
+                    <Trash size={16} weight="bold" aria-hidden="true" />
+                    <span>Remove</span>
+                  </Button>
+                ) : null}
               </div>
             </Card>
           );
@@ -489,9 +541,8 @@ export function MembersAdminClient({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FieldWrapper
                   id="new-mem-pass"
-                  label="Initial password"
-                  hint="Minimum 8 characters"
-                  required
+                  label="Initial password (optional)"
+                  hint="Leave blank to email a setup link"
                 >
                   <Input
                     id="new-mem-pass"
@@ -499,7 +550,7 @@ export function MembersAdminClient({
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    required
+                    placeholder="Auto-generated if blank"
                   />
                 </FieldWrapper>
 
@@ -666,6 +717,17 @@ export function MembersAdminClient({
         loading={Boolean(updatingId)}
         onConfirm={handleConfirmActiveToggle}
         onCancel={() => setPendingToggle(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title="Remove member from club?"
+        description={`${pendingRemove?.email ?? ""} will be permanently removed from ClubSpot and their sign-in account deleted.`}
+        confirmLabel="Remove permanently"
+        confirmVariant="danger"
+        loading={Boolean(removingId)}
+        onConfirm={() => void handleConfirmRemove()}
+        onCancel={() => setPendingRemove(null)}
       />
     </div>
   );

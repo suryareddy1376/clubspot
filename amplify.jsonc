@@ -30,7 +30,10 @@
             "disableSignUp": true,
             "minPasswordLength": 8,
             "maxPasswordLength": 128
-          }
+          },
+          "trustedOrigins": [
+            "https://clubspot.amplify.app"
+          ]
         }
       }
     }

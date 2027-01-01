@@ -131,20 +131,33 @@ html[data-theme="dark"] .home-theme {
 }
 
 .home-btn-primary {
+  cursor: pointer;
+  user-select: none;
   background-color: var(--h-cta-bg);
   color: var(--h-cta-ink);
   box-shadow: 0 3px 0 0 var(--h-cta-edge), 0 10px 22px -12px rgba(154, 52, 18, 0.45);
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.home-btn-primary:hover {
+.home-btn-primary:hover:not([aria-busy="true"]) {
   background-color: var(--h-cta-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 0 var(--h-cta-edge), 0 12px 24px -12px rgba(154, 52, 18, 0.52);
 }
 
 .home-btn-primary:active {
-  transform: translateY(2px);
+  transform: translateY(2px) scale(0.975);
+  box-shadow: 0 1px 0 0 var(--h-cta-edge), 0 4px 10px -6px rgba(154, 52, 18, 0.4);
+  transition-duration: 70ms;
+}
+
+.home-btn-primary[aria-busy="true"] {
+  opacity: 0.92;
+  transform: translateY(1px) scale(0.985);
 }
 
 .home-focus:focus-visible {

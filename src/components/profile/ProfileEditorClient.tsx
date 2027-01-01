@@ -80,6 +80,7 @@ export function ProfileEditorClient({
 
   const [saving, setSaving] = React.useState(false);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
+  const [openingEventId, setOpeningEventId] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {}
   );
@@ -238,7 +239,7 @@ export function ProfileEditorClient({
   }
 
   return (
-    <div className="av-enter max-w-3xl space-y-6">
+    <div className="av-enter max-w-3xl w-full min-w-0 space-y-6">
       <div className="pb-6 border-b border-[var(--border-subtle)]">
         <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
       </div>
@@ -290,8 +291,20 @@ export function ProfileEditorClient({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <label className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] cursor-pointer club-transition">
-              <Camera size={16} weight="bold" aria-hidden="true" />
+            <label
+              aria-disabled={uploadingPhoto || undefined}
+              className={[
+                "inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)] club-transition select-none",
+                uploadingPhoto
+                  ? "opacity-70 cursor-wait pointer-events-none"
+                  : "cursor-pointer active:scale-95",
+              ].join(" ")}
+            >
+              {uploadingPhoto ? (
+                <span className="club-spinner !w-4 !h-4" aria-hidden="true" />
+              ) : (
+                <Camera size={16} weight="bold" aria-hidden="true" />
+              )}
               <span>{uploadingPhoto ? "Uploading..." : "Change photo"}</span>
               <input
                 type="file"
@@ -398,6 +411,7 @@ export function ProfileEditorClient({
             <div className="flex gap-2">
               <Input
                 id="prof-skill-input"
+                className="min-w-0 flex-1"
                 value={skillInput}
                 onChange={(e) => setSkillInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -408,7 +422,7 @@ export function ProfileEditorClient({
                 }}
                 placeholder="Add a skill (for example React or Event Operations)"
               />
-              <Button variant="secondary" onClick={addSkill}>
+              <Button variant="secondary" className="shrink-0" onClick={addSkill}>
                 <Plus size={16} weight="bold" aria-hidden="true" />
                 <span>Add</span>
               </Button>
@@ -418,14 +432,14 @@ export function ProfileEditorClient({
                 {skills.map((skill) => (
                   <span
                     key={skill}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-2)] caption-4 text-[var(--text-primary)]"
+                    className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 min-h-[34px] rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-2)] caption-4 text-[var(--text-primary)]"
                   >
                     <span>{skill}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${skill}`}
                       onClick={() => removeSkill(skill)}
-                      className="text-[var(--text-muted)] hover:text-[var(--danger-text)]"
+                      className="cursor-pointer inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] active:scale-90 transition-transform duration-100"
                     >
                       <X size={12} weight="bold" aria-hidden="true" />
                     </button>
@@ -498,7 +512,9 @@ export function ProfileEditorClient({
               <Link
                 key={item.eventId}
                 href={`/events/${item.eventId}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 hover:border-[var(--border-strong)] club-transition"
+                aria-busy={openingEventId === item.eventId ? true : undefined}
+                onClick={() => setOpeningEventId(item.eventId)}
+                className="cursor-pointer flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 min-h-[52px] hover:border-[var(--border-strong)] active:scale-[0.99] club-transition"
               >
                 <div className="min-w-0">
                   <p className="body-5 truncate text-[var(--text-primary)]">
@@ -509,6 +525,9 @@ export function ProfileEditorClient({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {openingEventId === item.eventId ? (
+                    <span className="club-spinner !w-4 !h-4 text-[var(--accent-text)]" aria-hidden="true" />
+                  ) : null}
                   {item.roles.map((roleLabel) => (
                     <Badge key={roleLabel} tone="accent">
                       {roleLabel}

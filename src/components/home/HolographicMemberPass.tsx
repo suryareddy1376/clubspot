@@ -172,6 +172,7 @@ export function HolographicMemberPass({
 
   const [renderMode, setRenderMode] = React.useState<"css" | "webgpu">("css");
   const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, px: 68, py: 26 });
+  const [pressed, setPressed] = React.useState(false);
   const [reducedMotion, setReducedMotion] = React.useState(false);
 
   React.useEffect(() => {
@@ -357,11 +358,17 @@ export function HolographicMemberPass({
     });
   }
 
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    setPressed(true);
+    updateFromPoint(e.clientX, e.clientY);
+  }
+
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     updateFromPoint(e.clientX, e.clientY);
   }
 
   function handlePointerUpOrLeave() {
+    setPressed(false);
     pointerTargetRef.current = { x: 0, y: 0 };
     setTilt({ rx: 0, ry: 0, px: 68, py: 26 });
   }
@@ -369,22 +376,24 @@ export function HolographicMemberPass({
   return (
     <div
       ref={stageRef}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerUpOrLeave}
       onPointerUp={handlePointerUpOrLeave}
       onPointerCancel={handlePointerUpOrLeave}
-      className="home-pass-stage relative mx-auto w-full max-w-[430px] py-4 sm:py-6 px-2 sm:px-0 select-none"
+      className="home-pass-stage relative mx-auto w-full max-w-[430px] py-4 sm:py-6 px-2 sm:px-0 select-none cursor-pointer"
       aria-label="Interactive ClubSpot member pass preview card"
     >
       {/* 3D motion wrapper (gentle resting tilt + auto sway on mobile & desktop) */}
       <div className="home-pass-motion relative z-10">
         {/* Pointer / touch interactive tilt wrapper */}
         <div
+          data-pressed={pressed ? "true" : undefined}
           className="home-pass-tilt-wrap relative"
           style={{
             transform: reducedMotion
               ? undefined
-              : `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
+              : `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)${pressed ? " scale(0.985)" : ""}`,
           }}
         >
           {/* Extruded physical 3D card thickness layers */}

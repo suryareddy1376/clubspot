@@ -44,6 +44,15 @@ export function MainLandingClient({
   signedInName,
 }: MainLandingClientProps) {
   const [switchingAccount, setSwitchingAccount] = React.useState(false);
+  const [navTarget, setNavTarget] = React.useState<
+    "header" | "hero" | "footer" | null
+  >(null);
+
+  React.useEffect(() => {
+    const reset = () => setNavTarget(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   const portalHref = signedInRole ? getRoleHome(signedInRole) : "/login";
   const headerCtaLabel = signedInRole ? "Open Portal" : "Sign in";
@@ -82,10 +91,16 @@ export function MainLandingClient({
             />
             <Link
               href={portalHref}
+              aria-busy={navTarget === "header" ? true : undefined}
+              onClick={() => setNavTarget("header")}
               className="home-btn-primary home-focus inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-full px-3.5 sm:px-5 text-sm sm:text-base font-medium whitespace-nowrap"
             >
               <span>{headerCtaLabel}</span>
-              <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              {navTarget === "header" ? (
+                <span className="club-spinner !w-3.5 !h-3.5" aria-hidden="true" />
+              ) : (
+                <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              )}
             </Link>
           </div>
         </div>
@@ -116,6 +131,8 @@ export function MainLandingClient({
               <div className="pt-1 sm:pt-2 flex flex-col items-center lg:items-start justify-center gap-2.5 sm:gap-3">
                 <Link
                   href={portalHref}
+                  aria-busy={navTarget === "hero" ? true : undefined}
+                  onClick={() => setNavTarget("hero")}
                   className="home-btn-primary home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 text-sm sm:text-base font-medium whitespace-nowrap"
                 >
                   <span>
@@ -123,7 +140,11 @@ export function MainLandingClient({
                       ? `${heroCtaLabel} (${firstName})`
                       : heroCtaLabel}
                   </span>
-                  <ArrowRight size={17} weight="bold" aria-hidden="true" />
+                  {navTarget === "hero" ? (
+                    <span className="club-spinner !w-4 !h-4" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight size={17} weight="bold" aria-hidden="true" />
+                  )}
                 </Link>
 
                 {signedInRole ? (
@@ -131,7 +152,7 @@ export function MainLandingClient({
                     type="button"
                     disabled={switchingAccount}
                     onClick={() => void handleSwitchAccount()}
-                    className="home-focus inline-flex min-h-[44px] items-center justify-center px-3 text-sm sm:text-base font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] underline underline-offset-4 rounded-md disabled:opacity-60"
+                    className="home-focus cursor-pointer inline-flex min-h-[44px] items-center justify-center px-3 text-sm sm:text-base font-medium text-[var(--h-body)] hover:text-[var(--h-ink)] active:scale-95 active:opacity-80 transition-transform duration-100 underline underline-offset-4 rounded-md disabled:opacity-60"
                   >
                     {switchingAccount ? "Signing out..." : "Switch account"}
                   </button>
@@ -152,7 +173,7 @@ export function MainLandingClient({
             {FEATURES.map(({ title, description, icon: Icon }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] p-5 lg:p-6 space-y-2.5 sm:space-y-3 shadow-[var(--home-shadow-soft)]"
+                className="rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] p-5 lg:p-6 space-y-2.5 sm:space-y-3 shadow-[var(--home-shadow-soft)] transition-colors duration-150 hover:border-[var(--h-border-strong)]"
               >
                 <div className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl border border-[var(--h-border-strong)] bg-[var(--h-surface-tint)] text-[var(--h-accent-text)]">
                   <Icon size={20} weight="bold" aria-hidden="true" />
@@ -177,9 +198,14 @@ export function MainLandingClient({
           </p>
           <Link
             href={portalHref}
-            className="home-focus inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center px-2 text-sm sm:text-base font-medium text-[var(--h-accent-text)] hover:underline underline-offset-4 rounded-md whitespace-nowrap"
+            aria-busy={navTarget === "footer" ? true : undefined}
+            onClick={() => setNavTarget("footer")}
+            className="home-focus cursor-pointer inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 px-2 text-sm sm:text-base font-medium text-[var(--h-accent-text)] hover:underline active:scale-95 active:opacity-80 transition-transform duration-100 underline-offset-4 rounded-md whitespace-nowrap"
           >
-            {headerCtaLabel}
+            <span>{headerCtaLabel}</span>
+            {navTarget === "footer" ? (
+              <span className="club-spinner !w-3.5 !h-3.5" aria-hidden="true" />
+            ) : null}
           </Link>
         </div>
       </footer>

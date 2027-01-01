@@ -70,7 +70,7 @@ export function ThemeSwitcher({
               aria-pressed={active}
               onClick={() => setTheme(option)}
               className={[
-                "inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg caption-4 club-transition border",
+                "cursor-pointer inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg caption-4 club-transition active:scale-95 border",
                 active
                   ? "bg-[var(--accent-surface)] text-[var(--text-primary)] border-[var(--accent-border)]"
                   : "bg-transparent text-[var(--text-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
@@ -98,7 +98,7 @@ export function ThemeSwitcher({
       title={`Theme: ${current.label} (click to switch to ${next.label})`}
       aria-label={`Change theme (current: ${current.label}, next: ${next.label})`}
       className={[
-        "inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] shadow-[var(--shadow-soft)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition active:scale-[0.975]",
+        "cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] shadow-[var(--shadow-soft)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] club-transition active:scale-95",
         compact
           ? "px-2.5 py-1.5 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 sm:px-3.5"
           : "px-3.5 py-1.5 min-h-[44px]",

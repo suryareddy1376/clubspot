@@ -6,10 +6,8 @@ import { usePathname } from "next/navigation";
 import {
   CalendarCheck,
   ChartBar,
-  Command,
   Files,
   List,
-  MagnifyingGlass,
   ShieldCheck,
   SidebarSimple,
   SignOut,
@@ -25,7 +23,6 @@ import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { BrandLockup } from "@/components/shared/BrandLockup";
 import { BrandMark } from "@/components/shared/BrandMark";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
-import { CommandPalette } from "./CommandPalette";
 import { getRoleHome, isSuperAdmin, isSuperiorOrAbove } from "@/lib/auth/roles";
 import { createAmplifyBrowserClient } from "@/lib/aws/client";
 
@@ -153,7 +150,6 @@ export function AppShell({
     return () => mq.removeEventListener("change", update);
   }, []);
   const dragStartRef = React.useRef<{ x: number; time: number } | null>(null);
-  const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
   // Fling + rubber-banding gesture handlers for the slide-over navigation drawer
@@ -201,11 +197,6 @@ export function AppShell({
 
   React.useEffect(() => {
     const handleGlobalKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPaletteOpen((prev) => !prev);
-        return;
-      }
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === "b" &&
@@ -302,22 +293,6 @@ export function AppShell({
 
           <div className="flex items-center gap-2 shrink-0">
             <ThemeSwitcher compact />
-
-            <button
-              type="button"
-              aria-label="Open quick jump command palette"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center justify-center lg:justify-between gap-2 lg:gap-4 w-11 h-11 lg:w-64 lg:px-3 lg:h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] lg:text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-highlight)] caption-4 motion-squash"
-            >
-              <span className="inline-flex items-center gap-2">
-                <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />
-                <span className="hidden lg:inline">Quick jump…</span>
-              </span>
-              <span className="hidden lg:inline-flex items-center gap-0.5 font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                <Command size={11} weight="bold" aria-hidden="true" />
-                <span>K</span>
-              </span>
-            </button>
           </div>
         </div>
       </header>
@@ -525,12 +500,6 @@ export function AppShell({
           })}
         </div>
       </nav>
-
-      <CommandPalette
-        open={paletteOpen}
-        role={member.role}
-        onClose={() => setPaletteOpen(false)}
-      />
     </div>
   );
 }

@@ -31,8 +31,8 @@ const baseMember: MemberRecord = {
   updated_at: "2026-12-01T00:00:00Z",
 };
 
-describe("Role-aware navigation and Command Palette", () => {
-  it("hides Dashboard, Files, and Accounts from members in nav and Cmd+K palette", () => {
+describe("Role-aware navigation", () => {
+  it("hides Dashboard, Files, and Accounts from members in nav", () => {
     render(
       <AppShell member={{ ...baseMember, role: "member" }}>
         <div>Portal body</div>
@@ -44,12 +44,6 @@ describe("Role-aware navigation and Command Palette", () => {
     expect(screen.getAllByText("Members").length).toBeGreaterThan(0);
     expect(screen.getAllByText("My Profile").length).toBeGreaterThan(0);
 
-    expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
-    expect(screen.queryByText("Files")).not.toBeInTheDocument();
-    expect(screen.queryByText("Accounts")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText("Open quick jump command palette"));
-    expect(screen.getByRole("dialog", { name: "Quick command palette" })).toBeInTheDocument();
     expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
     expect(screen.queryByText("Files")).not.toBeInTheDocument();
     expect(screen.queryByText("Accounts")).not.toBeInTheDocument();
@@ -81,9 +75,6 @@ describe("Role-aware navigation and Command Palette", () => {
     expect(screen.getAllByText("Accounts").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Activity Log").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Super Admin").length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByLabelText("Open quick jump command palette"));
-    expect(screen.getAllByText("Activity Log").length).toBeGreaterThan(0);
   });
 
   it("keeps the navigation drawer closed by default and opens/closes on button click", () => {

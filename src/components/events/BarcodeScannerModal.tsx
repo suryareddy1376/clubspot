@@ -51,6 +51,15 @@ const SAME_CARD_COOLDOWN_MS = 3000;
 function playTone(kind: "scan" | "confirm" | "error") {
   if (typeof window === "undefined") return;
   try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(
+        kind === "confirm" ? [45, 30, 45] : kind === "error" ? [120, 60, 120] : 35
+      );
+    }
+  } catch {
+    // Ignore vibration restrictions
+  }
+  try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })

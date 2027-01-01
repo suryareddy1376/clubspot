@@ -95,6 +95,87 @@ export async function POST(
     return apiError("Invalid JSON request body.", 400);
   }
 
+  // Support bulk assignment when member_ids array is provided
+  const rawBulk =
+    typeof body === "object" && body !== null && "member_ids" in body
+      ? (body as { member_ids?: unknown; can_mark_attendance?: unknown })
+      : null;
+
+  if (rawBulk && Array.isArray(rawBulk.member_ids)) {
+    const bulkSchema = z.object({
+      member_ids: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+      can_mark_attendance: z.boolean().default(true),
+    });
+    const parsedBulk = bulkSchema.safeParse(rawBulk);
+    if (!parsedBulk.success) {
+      return apiError(
+        parsedBulk.error.issues[0]?.message ?? "Invalid bulk volunteer payload.",
+        400
+      );
+    }
+    const uniqueIds = Array.from(new Set(parsedBulk.data.member_ids));
+    const { data: targetMembers, error: mErr } = await auth.supabase
+      .from("members")
+      .select("id, full_name, email, role, department")
+      .in("id", uniqueIds);
+
+    if (mErr || !targetMembers || targetMembers.length === 0) {
+      return apiError("No valid members found for assignment.", 404);
+    }
+
+    const validMembers = targetMembers as Pick<
+      MemberRecord,
+      "id" | "full_name" | "email" | "role" | "department"
+    >[];
+    const rows = validMembers.map((m) => ({
+      event_id: id,
+      member_id: m.id,
+      can_mark_attendance: parsedBulk.data.can_mark_attendance,
+      added_by: auth.member.id,
+    }));
+
+    const { data: upserted, error: upsertError } = await auth.supabase
+      .from("event_volunteers")
+      .upsert(rows, { onConflict: "event_id,member_id" })
+      .select("id, event_id, member_id, can_mark_attendance, added_by, created_at");
+
+    if (upsertError) {
+      return apiError(upsertError.message, 400);
+    }
+
+    const mMap = new Map(validMembers.map((m) => [m.id, m]));
+    const volunteers: EventVolunteerViewItem[] = (upserted ?? []).map((r) => {
+      const m = mMap.get(r.member_id as string);
+      return {
+        id: r.id as string,
+        event_id: r.event_id as string,
+        member_id: r.member_id as string,
+        can_mark_attendance: Boolean(r.can_mark_attendance),
+        added_by: (r.added_by as string | null) ?? null,
+        created_at: r.created_at as string,
+        member_name: m?.full_name || m?.email || "Club Member",
+        member_email: m?.email || "",
+        member_role: m?.role ?? "member",
+        member_department: m?.department || "",
+      };
+    });
+
+    await logActivity({
+      supabase: auth.supabase,
+      actor: auth.member,
+      action: "volunteer.added",
+      targetType: "event",
+      targetId: id,
+      targetLabel: `${volunteers.length} volunteers`,
+      metadata: {
+        count: volunteers.length,
+        can_mark_attendance: parsedBulk.data.can_mark_attendance,
+      },
+    });
+
+    return apiOk({ volunteers, count: volunteers.length }, 201);
+  }
+
   const parsed = eventVolunteerAddSchema.safeParse(body);
   if (!parsed.success) {
     return apiError(

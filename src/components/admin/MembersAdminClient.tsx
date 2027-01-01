@@ -103,6 +103,7 @@ export function MembersAdminClient({
       const payload = (await res.json()) as {
         error?: string;
         member?: MemberRecord;
+        onboarding_email_sent?: boolean;
       };
 
       if (!res.ok || !payload.member) {
@@ -120,7 +121,9 @@ export function MembersAdminClient({
       setRole("member");
       setFeedback({
         tone: "success",
-        message: `Account created for ${payload.member.email} (${payload.member.role}).`,
+        message: payload.onboarding_email_sent
+          ? `Account created for ${payload.member.email} (${payload.member.role}). Onboarding setup email sent.`
+          : `Account created for ${payload.member.email} (${payload.member.role}).`,
       });
     } catch {
       setModalError("Network error while creating account.");

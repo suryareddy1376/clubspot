@@ -433,6 +433,26 @@ export function EventWorkspaceClient({
     setEventActionBusy(true);
     setDetailsMsg(null);
     try {
+      // Automatic Excel snapshot download before permanent deletion
+      try {
+        const snapRes = await fetch(`/api/reports/event/${event.id}`, {
+          cache: "no-store",
+        });
+        if (snapRes.ok) {
+          const blob = await snapRes.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `clubspot-backup-${event.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+      } catch {
+        // Proceed with deletion even if backup download fails
+      }
+
       const response = await fetch(`/api/events/${event.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -920,11 +940,119 @@ export function EventWorkspaceClient({
           {isSuperior ? (
             <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
               <h3 className="title-4 text-[var(--text-primary)]">
+                Marks lock &amp; coordinator share link
+              </h3>
+              <p className="body-6 text-[var(--text-secondary)]">
+                Lock finalized marks to prevent accidental edits. Enable a read-only
+                share link for faculty coordinators (aggregate turnout only, no personal data).
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant={event.marks_locked ? "primary" : "secondary"}
+                  disabled={eventActionBusy}
+                  onClick={async () => {
+                    setEventActionBusy(true);
+                    setDetailsMsg(null);
+                    try {
+                      const res = await fetch(`/api/events/${event.id}/settings`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ marks_locked: !event.marks_locked }),
+                      });
+                      const payload = (await res.json()) as {
+                        error?: string;
+                        event?: EventRecord;
+                      };
+                      if (!res.ok || !payload.event) {
+                        setDetailsMsg({
+                          tone: "danger",
+                          message: payload.error ?? "Could not update marks lock.",
+                        });
+                        return;
+                      }
+                      setEvent(payload.event);
+                      setDetailsMsg({
+                        tone: "success",
+                        message: payload.event.marks_locked
+                          ? "Marks locked for this event."
+                          : "Marks unlocked for editing.",
+                      });
+                    } finally {
+                      setEventActionBusy(false);
+                    }
+                  }}
+                >
+                  {event.marks_locked ? "Unlock marks" : "Lock marks"}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant={event.share_enabled ? "secondary" : "primary"}
+                  disabled={eventActionBusy}
+                  onClick={async () => {
+                    setEventActionBusy(true);
+                    setDetailsMsg(null);
+                    try {
+                      const res = await fetch(`/api/events/${event.id}/settings`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ share_enabled: !event.share_enabled }),
+                      });
+                      const payload = (await res.json()) as {
+                        error?: string;
+                        event?: EventRecord;
+                      };
+                      if (!res.ok || !payload.event) {
+                        setDetailsMsg({
+                          tone: "danger",
+                          message: payload.error ?? "Could not update share link.",
+                        });
+                        return;
+                      }
+                      setEvent(payload.event);
+                      setDetailsMsg({
+                        tone: "success",
+                        message: payload.event.share_enabled
+                          ? "Read-only share link enabled."
+                          : "Read-only share link disabled.",
+                      });
+                    } finally {
+                      setEventActionBusy(false);
+                    }
+                  }}
+                >
+                  {event.share_enabled ? "Disable share link" : "Enable share link"}
+                </Button>
+
+                {event.share_enabled && event.share_token ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const shareUrl = `${window.location.origin}/share/${event.share_token}`;
+                      void navigator.clipboard?.writeText(shareUrl);
+                      setDetailsMsg({
+                        tone: "success",
+                        message: `Share link copied: ${shareUrl}`,
+                      });
+                    }}
+                  >
+                    Copy share link
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {isSuperior ? (
+            <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+              <h3 className="title-4 text-[var(--text-primary)]">
                 Event actions
               </h3>
               <p className="body-6 text-[var(--text-secondary)]">
                 Archived events are removed from the active Events list. Deleting
-                permanently removes this event and its attendance records.
+                permanently removes this event and its attendance records (an Excel backup downloads automatically).
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

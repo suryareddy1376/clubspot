@@ -8,7 +8,9 @@ import type { EventSessionRecord } from "@/lib/types/database";
 const uuidSchema = z.string().uuid();
 const sessionToggleSchema = z.object({
   session_id: z.string().uuid(),
-  attendance_open: z.boolean(),
+  attendance_open: z.boolean().optional(),
+  opens_at: z.string().datetime().nullable().optional(),
+  closes_at: z.string().datetime().nullable().optional(),
 });
 
 export async function GET(
@@ -136,9 +138,30 @@ export async function PATCH(
     );
   }
 
+  const patch: Record<string, unknown> = {};
+  if (typeof parsed.data.attendance_open === "boolean") {
+    patch.attendance_open = parsed.data.attendance_open;
+  }
+  if (parsed.data.opens_at !== undefined) {
+    patch.opens_at = parsed.data.opens_at;
+  }
+  if (parsed.data.closes_at !== undefined) {
+    patch.closes_at = parsed.data.closes_at;
+  }
+  if (Object.keys(patch).length === 0) {
+    return apiError("No session changes provided.", 400);
+  }
+  if (
+    typeof patch.opens_at === "string" &&
+    typeof patch.closes_at === "string" &&
+    new Date(patch.closes_at).getTime() <= new Date(patch.opens_at).getTime()
+  ) {
+    return apiError("Close time must be after open time.", 400);
+  }
+
   const { data, error } = await auth.supabase
     .from("event_sessions")
-    .update({ attendance_open: parsed.data.attendance_open })
+    .update(patch)
     .eq("event_id", id)
     .eq("id", parsed.data.session_id)
     .select("*")
@@ -164,6 +187,8 @@ export async function PATCH(
     metadata: {
       session_id: data.id,
       attendance_open: data.attendance_open,
+      opens_at: data.opens_at ?? null,
+      closes_at: data.closes_at ?? null,
     },
   });
 

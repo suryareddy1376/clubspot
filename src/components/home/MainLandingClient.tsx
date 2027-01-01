@@ -66,13 +66,13 @@ export function MainLandingClient({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--h-bg)] text-[var(--h-body)]">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[var(--h-bg)] text-[var(--h-body)]">
       {/* Header */}
       <header
         style={{ backgroundColor: "var(--h-header-bg)" }}
         className="sticky top-0 z-40 border-b border-[var(--h-border)] backdrop-blur-md"
       >
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <BrandLockup compact href="/" />
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -82,7 +82,7 @@ export function MainLandingClient({
             />
             <Link
               href={portalHref}
-              className="home-btn-primary home-focus inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-full px-4 sm:px-5 text-sm sm:text-base font-medium whitespace-nowrap"
+              className="home-btn-primary home-focus inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-full px-3.5 sm:px-5 text-sm sm:text-base font-medium whitespace-nowrap"
             >
               <span>{headerCtaLabel}</span>
               <ArrowRight size={15} weight="bold" aria-hidden="true" />
@@ -93,27 +93,27 @@ export function MainLandingClient({
 
       {/* Main */}
       <main id="main-content" className="flex-1 home-hero-backdrop">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-14 sm:py-20 lg:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
           {/* Hero */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12">
-            <div className="lg:col-span-7 text-center lg:text-left space-y-6">
-              <p className="inline-flex items-center gap-2 rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--h-accent-text)]">
+          <section className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 sm:gap-10 lg:gap-12">
+            <div className="lg:col-span-7 text-center lg:text-left space-y-4 sm:space-y-5 lg:space-y-6">
+              <p className="inline-flex max-w-full items-center gap-1.5 sm:gap-2 rounded-full border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-3 sm:px-4 py-1.5 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.11em] sm:tracking-[0.16em] text-[var(--h-accent-text)] whitespace-nowrap">
                 <span
-                  className="h-1.5 w-1.5 rounded-full bg-[var(--h-accent)]"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--h-accent)]"
                   aria-hidden="true"
                 />
-                <span>AWS Student Builder Group at KARE</span>
+                <span className="truncate">AWS Student Builder Group at KARE</span>
               </p>
 
-              <h1 className="font-display font-bold leading-none tracking-normal text-4xl sm:text-5xl lg:text-6xl text-[var(--h-ink)]">
+              <h1 className="font-display font-bold leading-[1.06] tracking-[-0.02em] text-[2rem] sm:text-5xl lg:text-[3.5rem] text-[var(--h-ink)]">
                 Manage club events, attendance, and members.
               </h1>
 
-              <p className="font-display font-medium text-lg sm:text-xl text-[var(--h-body)] max-w-2xl mx-auto lg:mx-0">
+              <p className="font-display font-medium text-base sm:text-xl text-[var(--h-body)] max-w-xl mx-auto lg:mx-0">
                 The official workspace for AWS Student Builder Group at KARE.
               </p>
 
-              <div className="pt-2 flex flex-col items-center lg:items-start justify-center gap-3">
+              <div className="pt-1 sm:pt-2 flex flex-col items-center lg:items-start justify-center gap-2.5 sm:gap-3">
                 <Link
                   href={portalHref}
                   className="home-btn-primary home-focus inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 text-sm sm:text-base font-medium whitespace-nowrap"
@@ -147,17 +147,17 @@ export function MainLandingClient({
           {/* 3-Column Feature Row */}
           <section
             aria-label="Key features"
-            className="mt-16 sm:mt-20 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6"
+            className="mt-10 sm:mt-14 lg:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 lg:gap-6"
           >
             {FEATURES.map(({ title, description, icon: Icon }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] p-6 sm:p-7 space-y-3 shadow-[var(--home-shadow-soft)]"
+                className="rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] p-5 lg:p-6 space-y-2.5 sm:space-y-3 shadow-[var(--home-shadow-soft)]"
               >
-                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--h-border-strong)] bg-[var(--h-surface-tint)] text-[var(--h-accent-text)]">
-                  <Icon size={22} weight="bold" aria-hidden="true" />
+                <div className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl border border-[var(--h-border-strong)] bg-[var(--h-surface-tint)] text-[var(--h-accent-text)]">
+                  <Icon size={20} weight="bold" aria-hidden="true" />
                 </div>
-                <h3 className="font-display text-lg sm:text-xl font-semibold leading-7 text-[var(--h-ink)]">
+                <h3 className="font-display text-[17px] lg:text-xl font-semibold leading-snug text-[var(--h-ink)]">
                   {title}
                 </h3>
                 <p className="text-sm leading-relaxed font-normal text-[var(--h-body)]">
@@ -171,7 +171,7 @@ export function MainLandingClient({
 
       {/* Footer */}
       <footer className="border-t border-[var(--h-border)] bg-[var(--h-bg)]">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
           <p className="text-sm font-medium text-[var(--h-muted)] text-center sm:text-left">
             ClubSpot · AWS Student Builder Group at KARE
           </p>

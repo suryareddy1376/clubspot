@@ -28,10 +28,11 @@ export function BrandLockup({
         <span
           className={[
             "mt-1 font-sans text-[10px] font-medium tracking-[0.02em] text-[var(--text-muted)] leading-none truncate",
-            compact ? "max-w-[140px] sm:max-w-[210px]" : "max-w-[220px] sm:max-w-none",
+            compact ? "max-w-[165px] sm:max-w-none" : "max-w-[220px] sm:max-w-none",
           ].join(" ")}
         >
-          by AWS Student Builder Group at KARE
+          <span className="sm:hidden">by AWS SBG at KARE</span>
+          <span className="hidden sm:inline">by AWS Student Builder Group at KARE</span>
         </span>
       </span>
     </Link>

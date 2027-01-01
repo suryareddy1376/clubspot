@@ -442,10 +442,10 @@ export function HolographicMemberPass({
             />
 
             {/* Placeholder member pass overlay (zero real member data) */}
-            <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-6 text-white">
+            <div className="relative z-10 flex h-full flex-col justify-between p-3.5 sm:p-5 lg:p-6 text-white">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <span className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm border border-white/35">
+                  <span className="flex h-7 w-7 sm:h-9 sm:w-9 lg:h-10 lg:w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm border border-white/35">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 256 256"
@@ -469,16 +469,16 @@ export function HolographicMemberPass({
                     </svg>
                   </span>
                   <div className="leading-tight min-w-0">
-                    <p className="home-display text-[15px] sm:text-base font-bold tracking-[-0.015em] text-white">
+                    <p className="home-display text-[14px] sm:text-base font-bold tracking-[-0.015em] text-white">
                       ClubSpot
                     </p>
-                    <p className="text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em] sm:tracking-[0.09em] text-white/90 whitespace-nowrap">
+                    <p className="text-[8px] sm:text-[9.5px] lg:text-[10px] font-medium uppercase tracking-[0.04em] sm:tracking-[0.08em] text-white/90 truncate">
                       {subtitle}
                     </p>
                   </div>
                 </div>
 
-                <span className="shrink-0 rounded-full border border-white/35 bg-white/15 px-2.5 py-1 font-mono text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.08em] text-white backdrop-blur-sm whitespace-nowrap">
+                <span className="shrink-0 rounded-full border border-white/35 bg-white/15 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] text-white backdrop-blur-sm whitespace-nowrap">
                   Member Pass
                 </span>
               </div>

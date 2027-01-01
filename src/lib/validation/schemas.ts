@@ -186,8 +186,12 @@ export const memberCreateSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),
   password: z
     .string()
-    .min(8, "Initial password must be at least 8 characters")
-    .max(128, "Password is too long"),
+    .refine(
+      (v) => v === "" || (v.length >= 8 && v.length <= 128),
+      "Initial password must be at least 8 characters (or leave blank to email a setup link)"
+    )
+    .optional()
+    .default(""),
   full_name: z
     .string()
     .trim()

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { requireApiAuth } from "@/lib/auth/session";
 import { listClubMembers } from "@/lib/data/club-queries";
@@ -61,11 +62,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const initialPassword =
+    parsed.data.password && parsed.data.password.length >= 8
+      ? parsed.data.password
+      : `${crypto.randomBytes(18).toString("base64url")}Aa1!`;
+
   const authAdmin = createBackendAuthAdmin();
   const { data: createdAuth, error: createAuthError } =
     await authAdmin.createUser({
       email: parsed.data.email,
-      password: parsed.data.password,
+      password: initialPassword,
       name: parsed.data.full_name,
       data: { emailVerified: true },
     });
@@ -115,6 +121,7 @@ export async function POST(request: Request) {
 
   // Best-effort onboarding password-setup email via Amplify Auth public client
   let onboardingEmailSent = false;
+  let onboardingEmailError: string | undefined;
   try {
     const { url, publishableKey } = getBackendPublicConfig();
     const publicClient = createClient(url, publishableKey);
@@ -127,15 +134,24 @@ export async function POST(request: Request) {
     });
     onboardingEmailSent = !resetError;
     if (resetError) {
+      onboardingEmailError =
+        (resetError as { message?: string })?.message ??
+        "Auth server declined password-setup email.";
       console.error("[members.POST.onboardingEmail]", resetError);
     }
   } catch (err) {
+    onboardingEmailError =
+      err instanceof Error ? err.message : "Could not send setup email.";
     console.error("[members.POST.onboardingEmail]", err);
     onboardingEmailSent = false;
   }
 
   return apiOk(
-    { member: insertedMember, onboarding_email_sent: onboardingEmailSent },
+    {
+      member: insertedMember,
+      onboarding_email_sent: onboardingEmailSent,
+      onboarding_email_error: onboardingEmailError,
+    },
     201
   );
 }

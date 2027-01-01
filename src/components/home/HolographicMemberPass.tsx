@@ -163,7 +163,7 @@ export interface HolographicMemberPassProps {
 export function HolographicMemberPass({
   name = "Your Name Here",
   regNo = "992XXXXXXXX",
-  subtitle = "KARE Cloud Clubs",
+  subtitle = "AWS Student Builder Group",
 }: HolographicMemberPassProps) {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);

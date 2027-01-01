@@ -447,7 +447,7 @@ export function EventWorkspaceClient({
           document.body.appendChild(a);
           a.click();
           a.remove();
-          URL.revokeObjectURL(url);
+          window.setTimeout(() => URL.revokeObjectURL(url), 10000);
         }
       } catch {
         // Proceed with deletion even if backup download fails
@@ -460,6 +460,7 @@ export function EventWorkspaceClient({
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
+        setDeleteDialogOpen(false);
         setDetailsMsg({
           tone: "danger",
           message: payload.error ?? "Could not delete event.",
@@ -978,6 +979,11 @@ export function EventWorkspaceClient({
                           ? "Marks locked for this event."
                           : "Marks unlocked for editing.",
                       });
+                    } catch {
+                      setDetailsMsg({
+                        tone: "danger",
+                        message: "Network error while updating marks lock.",
+                      });
                     } finally {
                       setEventActionBusy(false);
                     }
@@ -1017,6 +1023,11 @@ export function EventWorkspaceClient({
                           ? "Read-only share link enabled."
                           : "Read-only share link disabled.",
                       });
+                    } catch {
+                      setDetailsMsg({
+                        tone: "danger",
+                        message: "Network error while updating share link.",
+                      });
                     } finally {
                       setEventActionBusy(false);
                     }
@@ -1026,20 +1037,73 @@ export function EventWorkspaceClient({
                 </Button>
 
                 {event.share_enabled && event.share_token ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      const shareUrl = `${window.location.origin}/share/${event.share_token}`;
-                      void navigator.clipboard?.writeText(shareUrl);
-                      setDetailsMsg({
-                        tone: "success",
-                        message: `Share link copied: ${shareUrl}`,
-                      });
-                    }}
-                  >
-                    Copy share link
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={async () => {
+                        const shareUrl = `${window.location.origin}/share/${event.share_token}`;
+                        try {
+                          if (!navigator.clipboard?.writeText) {
+                            throw new Error("Clipboard unavailable");
+                          }
+                          await navigator.clipboard.writeText(shareUrl);
+                          setDetailsMsg({
+                            tone: "success",
+                            message: `Share link copied: ${shareUrl}`,
+                          });
+                        } catch {
+                          setDetailsMsg({
+                            tone: "danger",
+                            message: `Copy manually: ${shareUrl}`,
+                          });
+                        }
+                      }}
+                    >
+                      Copy share link
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={eventActionBusy}
+                      onClick={async () => {
+                        setEventActionBusy(true);
+                        setDetailsMsg(null);
+                        try {
+                          const res = await fetch(`/api/events/${event.id}/settings`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ regenerate_share_token: true }),
+                          });
+                          const payload = (await res.json()) as {
+                            error?: string;
+                            event?: EventRecord;
+                          };
+                          if (!res.ok || !payload.event) {
+                            setDetailsMsg({
+                              tone: "danger",
+                              message: payload.error ?? "Could not regenerate link.",
+                            });
+                            return;
+                          }
+                          setEvent(payload.event);
+                          setDetailsMsg({
+                            tone: "success",
+                            message: "New share link generated. Previous link is now revoked.",
+                          });
+                        } catch {
+                          setDetailsMsg({
+                            tone: "danger",
+                            message: "Network error while regenerating share link.",
+                          });
+                        } finally {
+                          setEventActionBusy(false);
+                        }
+                      }}
+                    >
+                      Regenerate link
+                    </Button>
+                  </>
                 ) : null}
               </div>
             </div>

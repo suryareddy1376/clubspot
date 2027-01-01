@@ -29,6 +29,12 @@ export async function POST(
     .maybeSingle<EventRecord>();
 
   if (!event) return apiError("Event not found.", 404);
+  if (event.marks_locked) {
+    return apiError(
+      "Marks are locked for this event. Unlock marks to import.",
+      423
+    );
+  }
 
   const formData = await request.formData();
   const skipErrors = formData.get("skipErrors") === "true";

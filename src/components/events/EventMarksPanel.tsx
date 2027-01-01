@@ -763,6 +763,11 @@ export function EventMarksPanel({
         eligibleCount?: number;
         errorRows?: ExcelRowError[];
         maxMarksWarnings?: string[];
+        preview?: {
+          eligibleCount?: number;
+          errorRows?: ExcelRowError[];
+          maxMarksWarnings?: string[];
+        };
       };
 
       if (!response.ok) {
@@ -774,12 +779,13 @@ export function EventMarksPanel({
         return;
       }
 
+      const preview = payload.preview ?? payload;
       setMarksPreview({
-        eligibleCount: payload.eligibleCount ?? 0,
-        errorRows: payload.errorRows ?? [],
-        maxMarksWarnings: payload.maxMarksWarnings ?? [],
+        eligibleCount: preview.eligibleCount ?? 0,
+        errorRows: preview.errorRows ?? [],
+        maxMarksWarnings: preview.maxMarksWarnings ?? [],
       });
-      setImportErrors(payload.errorRows ?? []);
+      setImportErrors(preview.errorRows ?? []);
     } catch {
       setFeedback({
         tone: "danger",

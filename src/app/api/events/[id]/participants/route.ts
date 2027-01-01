@@ -37,7 +37,7 @@ const addParticipantSchema = z.object({
 const enrollParticipantSchema = z.object({
   action: z.literal("enroll"),
   participant_id: z.string().uuid("Invalid participant ID.").optional(),
-  member_id: z.string().uuid("Invalid member ID.").optional(),
+  member_id: z.string().trim().min(1, "Invalid member ID.").max(128).optional(),
 }).refine(
   (value) => Boolean(value.participant_id) !== Boolean(value.member_id),
   "Provide either a participant ID or a member ID."

@@ -216,13 +216,29 @@ export async function DELETE(
     return apiError("Invalid registrationId query parameter.", 400);
   }
 
-  const { data: regRow } = await auth.supabase
-    .from("registrations")
-    .select("id")
-    .eq("id", registrationId)
-    .eq("event_id", eventId)
-    .maybeSingle();
+  const [{ data: eventRow }, { data: regRow }] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("id, marks_locked")
+      .eq("id", eventId)
+      .maybeSingle<{ id: string; marks_locked?: boolean }>(),
+    auth.supabase
+      .from("registrations")
+      .select("id")
+      .eq("id", registrationId)
+      .eq("event_id", eventId)
+      .maybeSingle(),
+  ]);
 
+  if (!eventRow) {
+    return apiError("Event not found.", 404);
+  }
+  if (eventRow.marks_locked) {
+    return apiError(
+      "Marks are locked for this event. Unlock marks to make changes.",
+      423
+    );
+  }
   if (!regRow) {
     return apiError("Registration not found for this event.", 404);
   }

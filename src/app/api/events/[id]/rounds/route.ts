@@ -64,12 +64,27 @@ export async function POST(
     );
   }
 
-  const { data: existing } = await auth.supabase
-    .from("event_rounds")
-    .select("round_order")
-    .eq("event_id", id)
-    .order("round_order", { ascending: false })
-    .limit(1);
+  const [{ data: eventRow }, { data: existing }] = await Promise.all([
+    auth.supabase
+      .from("events")
+      .select("id, marks_locked")
+      .eq("id", id)
+      .maybeSingle<{ id: string; marks_locked?: boolean }>(),
+    auth.supabase
+      .from("event_rounds")
+      .select("round_order")
+      .eq("event_id", id)
+      .order("round_order", { ascending: false })
+      .limit(1),
+  ]);
+
+  if (!eventRow) return apiError("Event not found.", 404);
+  if (eventRow.marks_locked) {
+    return apiError(
+      "Marks are locked for this event. Unlock marks to add rounds.",
+      423
+    );
+  }
 
   const nextOrder =
     existing && existing.length > 0
@@ -121,6 +136,20 @@ export async function DELETE(
   const roundId = url.searchParams.get("round_id") ?? "";
   if (!uuidSchema.safeParse(roundId).success) {
     return apiError("Invalid round_id query parameter.", 400);
+  }
+
+  const { data: eventRow } = await auth.supabase
+    .from("events")
+    .select("id, marks_locked")
+    .eq("id", id)
+    .maybeSingle<{ id: string; marks_locked?: boolean }>();
+
+  if (!eventRow) return apiError("Event not found.", 404);
+  if (eventRow.marks_locked) {
+    return apiError(
+      "Marks are locked for this event. Unlock marks to delete rounds.",
+      423
+    );
   }
 
   const { data, error } = await auth.supabase

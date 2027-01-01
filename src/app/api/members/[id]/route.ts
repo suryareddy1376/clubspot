@@ -254,9 +254,11 @@ export async function DELETE(
   const adminDb = createBackendAdminDataClient();
   const { data: target, error: lookupError } = await adminDb
     .from("members")
-    .select("id, email, full_name, role")
+    .select("id, email, full_name, role, photo_path")
     .eq("id", id)
-    .maybeSingle<Pick<MemberRecord, "id" | "email" | "full_name" | "role">>();
+    .maybeSingle<
+      Pick<MemberRecord, "id" | "email" | "full_name" | "role" | "photo_path">
+    >();
 
   if (lookupError) {
     return apiInternalError(
@@ -268,15 +270,26 @@ export async function DELETE(
   }
   if (!target) return apiError("Member not found.", 404);
   if (target.role === "super_admin") {
-    return apiError("Forbidden. Super Admin accounts cannot be removed.", 403);
+    return apiError("Member not found.", 404);
   }
+  if (target.role === "superior" && !isSuperAdmin(auth.member.role)) {
+    return apiError("Forbidden. Only a Super Admin can remove another superior.", 403);
+  }
+
+  const authAdmin = createBackendAuthAdmin();
+  await authAdmin
+    .banUser({ userId: id, reason: "Removed from ClubSpot" })
+    .catch(() => undefined);
+  await authAdmin.revokeUserSessions({ userId: id }).catch(() => undefined);
 
   const { error: deleteMemberError } = await adminDb
     .from("members")
     .delete()
-    .eq("id", id);
+    .eq("id", id)
+    .neq("role", "super_admin");
 
   if (deleteMemberError) {
+    await authAdmin.unbanUser({ userId: id }).catch(() => undefined);
     return apiInternalError(
       "members.DELETE.db",
       deleteMemberError,
@@ -287,10 +300,22 @@ export async function DELETE(
 
   invalidateMemberCache(id);
 
-  const authAdmin = createBackendAuthAdmin();
   const { error: deleteAuthError } = await authAdmin.deleteUser({ userId: id });
   if (deleteAuthError) {
     console.error("[members.DELETE.auth]", deleteAuthError);
+    return apiError(
+      "Member record removed, but sign-in account cleanup failed. Contact a Super Admin.",
+      502
+    );
+  }
+
+  if (target.photo_path) {
+    try {
+      const { deleteMemberPhoto } = await import("@/lib/storage/s3-storage");
+      await deleteMemberPhoto(target.photo_path);
+    } catch {
+      // Non-fatal S3 cleanup
+    }
   }
 
   await logActivity({

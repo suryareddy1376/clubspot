@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
@@ -96,6 +97,9 @@ export function SessionAttendancePanel({
   const [newName, setNewName] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [pendingDeleteSession, setPendingDeleteSession] =
+    React.useState<EventSessionRecord | null>(null);
+  const [deletingSession, setDeletingSession] = React.useState(false);
   const [togglingSessionId, setTogglingSessionId] = React.useState<string | null>(
     null
   );
@@ -419,6 +423,7 @@ export function SessionAttendancePanel({
   }
 
   async function handleDeleteSession(session: EventSessionRecord) {
+    setDeletingSession(true);
     setFeedback(null);
     try {
       const res = await fetch(
@@ -451,6 +456,9 @@ export function SessionAttendancePanel({
         tone: "danger",
         message: "Network error while deleting session.",
       });
+    } finally {
+      setDeletingSession(false);
+      setPendingDeleteSession(null);
     }
   }
 
@@ -615,15 +623,20 @@ export function SessionAttendancePanel({
 
   const volunteerLeaderboard = React.useMemo(() => {
     if (!activeSession) return [];
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { id: string; name: string; count: number }>();
     for (const r of records) {
       if (r.session_id === activeSession.id && r.attended && r.marked_by) {
-        const label = r.marked_by_name?.trim() || "Member";
-        counts.set(label, (counts.get(label) ?? 0) + 1);
+        const name = r.marked_by_name?.trim() || "Member";
+        const existing = counts.get(r.marked_by);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          counts.set(r.marked_by, { id: r.marked_by, name, count: 1 });
+        }
       }
     }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
+    return Array.from(counts.values())
+      .sort((a, b) => b.count - a.count)
       .slice(0, 6);
   }, [activeSession, records]);
 
@@ -725,8 +738,8 @@ export function SessionAttendancePanel({
                 <button
                   type="button"
                   aria-label={`Delete session ${s.name}`}
-                  onClick={() => void handleDeleteSession(s)}
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
+                  onClick={() => setPendingDeleteSession(s)}
+                  className="w-10 h-10 inline-flex items-center justify-center rounded-full hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] club-transition"
                 >
                   <Trash size={14} weight="bold" aria-hidden="true" />
                 </button>
@@ -910,9 +923,9 @@ export function SessionAttendancePanel({
               <span className="caption-5 text-[var(--text-muted)]">
                 Check-ins:
               </span>
-              {volunteerLeaderboard.map(([label, count]) => (
-                <Badge key={label} tone="neutral">
-                  {label}: {count}
+              {volunteerLeaderboard.map((entry) => (
+                <Badge key={entry.id} tone="neutral">
+                  {entry.name}: {entry.count}
                 </Badge>
               ))}
             </div>
@@ -1258,6 +1271,20 @@ export function SessionAttendancePanel({
           }
         />
       ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingDeleteSession)}
+        title="Delete attendance session?"
+        description={`Deleting "${pendingDeleteSession?.name ?? ""}" will permanently remove all attendance records inside this session.`}
+        confirmLabel="Delete session"
+        confirmVariant="danger"
+        loading={deletingSession}
+        onConfirm={() =>
+          pendingDeleteSession
+            ? void handleDeleteSession(pendingDeleteSession)
+            : undefined
+        }
+        onCancel={() => setPendingDeleteSession(null)}
+      />
     </div>
   );
 }

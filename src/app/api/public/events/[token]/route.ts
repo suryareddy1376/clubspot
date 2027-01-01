@@ -1,4 +1,5 @@
-import { createBackendAdminDataClient } from "@/lib/aws/admin";
+import { createServerAnonClient } from "@/lib/aws/server";
+import { isBackendConfigured } from "@/lib/env";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
 
 export interface PublicEventSharePayload {
@@ -9,6 +10,7 @@ export interface PublicEventSharePayload {
   total_registered: number;
   total_present: number;
   sessions: {
+    id?: string;
     name: string;
     session_date: string | null;
     attendance_open: boolean;
@@ -21,14 +23,18 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  if (!isBackendConfigured()) {
+    return apiError("Backend is not configured.", 503);
+  }
+
   const { token } = await context.params;
   const clean = token.trim();
   if (!/^[a-zA-Z0-9_-]{16,128}$/.test(clean)) {
     return apiError("Invalid share link.", 404);
   }
 
-  const adminDb = createBackendAdminDataClient();
-  const { data, error } = await adminDb.rpc("get_public_event_share", {
+  const anonClient = createServerAnonClient();
+  const { data, error } = await anonClient.rpc("get_public_event_share", {
     p_token: clean,
   });
 

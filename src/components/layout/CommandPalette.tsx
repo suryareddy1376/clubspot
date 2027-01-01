@@ -83,7 +83,7 @@ function getNavigationCommands(role: MemberRole): PaletteItem[] {
       {
         id: "nav-files",
         label: "Files",
-        subtitle: "Confidential Drive letters and spreadsheets",
+        subtitle: "Confidential AWS S3 Vault letters and spreadsheets",
         href: "/files",
         group: "Navigate",
         icon: <Files size={16} weight="bold" aria-hidden="true" />,

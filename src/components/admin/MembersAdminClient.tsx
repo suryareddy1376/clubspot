@@ -21,7 +21,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 const ROLE_SUMMARY: Record<MemberRole, string> = {
-  superior: "Full access: events, marks, Drive files & member permissions",
+  superior: "Full access: events, marks, Vault files & member permissions",
   super_admin: "Full portal access and private activity audit",
   member: "Volunteer access: events, attendance & participant history",
 };

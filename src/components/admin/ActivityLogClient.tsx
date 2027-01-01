@@ -151,16 +151,36 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
     setFeedback(null);
     setErrorMessage(null);
     try {
-      // Automatic safety snapshot before clearing activity logs
-      if (logs.length > 0) {
+      // Automatic full paginated backup snapshot before clearing activity logs
+      if (hasLogs) {
         try {
-          const snapshotRes = await fetch("/api/admin/activity?limit=100&offset=0", {
-            cache: "no-store",
-          });
-          const snapshotData = snapshotRes.ok ? await snapshotRes.json() : { logs };
-          const blob = new Blob([JSON.stringify(snapshotData, null, 2)], {
-            type: "application/json",
-          });
+          const allBackupLogs: ActivityLogEntry[] = [];
+          let backupOffset = 0;
+          const batchSize = 100;
+          while (backupOffset < 50000) {
+            const snapshotRes = await fetch(
+              `/api/admin/activity?limit=${batchSize}&offset=${backupOffset}`,
+              { cache: "no-store" }
+            );
+            if (!snapshotRes.ok) {
+              throw new Error("Could not download activity log backup before clearing.");
+            }
+            const snapshotData = (await snapshotRes.json()) as {
+              logs?: ActivityLogEntry[];
+              total?: number;
+            };
+            const batch = snapshotData.logs ?? [];
+            allBackupLogs.push(...batch);
+            const expectedTotal = Number(snapshotData.total ?? allBackupLogs.length);
+            if (batch.length < batchSize || allBackupLogs.length >= expectedTotal) {
+              break;
+            }
+            backupOffset += batch.length;
+          }
+          const blob = new Blob(
+            [JSON.stringify({ exported_at: new Date().toISOString(), total: allBackupLogs.length, logs: allBackupLogs }, null, 2)],
+            { type: "application/json" }
+          );
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
@@ -168,9 +188,13 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
           document.body.appendChild(a);
           a.click();
           a.remove();
-          URL.revokeObjectURL(url);
-        } catch {
-          // Do not block clearing if download API fails
+          window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch (backupErr) {
+          throw new Error(
+            backupErr instanceof Error
+              ? backupErr.message
+              : "Could not download backup before clearing activity log."
+          );
         }
       }
 

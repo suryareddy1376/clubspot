@@ -15,6 +15,7 @@ export function DevToolsGuard() {
   >(null);
 
   React.useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
     const showNotice = (nextReason: "shortcut" | "contextmenu") => {
       setReason(nextReason);
       setOpen(true);
@@ -35,7 +36,8 @@ export function DevToolsGuard() {
         event.preventDefault();
         event.stopPropagation();
         showNotice("shortcut");
-      } else if (event.key === "Escape") {
+      } else if (event.key === "Escape" && open) {
+        event.stopPropagation();
         setOpen(false);
       }
     };
@@ -46,8 +48,13 @@ export function DevToolsGuard() {
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
+          target.tagName === "A" ||
+          Boolean(target.closest("a")) ||
           target.isContentEditable)
       ) {
+        return;
+      }
+      if (window.getSelection()?.toString().trim()) {
         return;
       }
       event.preventDefault();
@@ -60,7 +67,7 @@ export function DevToolsGuard() {
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("contextmenu", handleContextMenu, true);
     };
-  }, []);
+  }, [open]);
 
   if (!open) return null;
 
@@ -98,7 +105,7 @@ export function DevToolsGuard() {
             type="button"
             aria-label="Close notice"
             onClick={() => setOpen(false)}
-            className="cursor-pointer inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] club-transition"
+            className="cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] club-transition"
           >
             <X size={16} weight="bold" aria-hidden="true" />
           </button>

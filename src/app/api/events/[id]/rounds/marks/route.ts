@@ -118,7 +118,8 @@ export async function PUT(
       .eq("attended", true),
     auth.supabase
       .from("event_rounds")
-      .select("id, name")
+      .select("id, name, max_marks")
+      .eq("event_id", id)
       .in("id", uniqueRoundIds),
   ]);
 
@@ -131,6 +132,25 @@ export async function PUT(
       "Marks are locked for this event. Unlock marks to make changes.",
       423
     );
+  }
+
+  const validRounds = (roundsRes.data ?? []) as {
+    id: string;
+    name: string;
+    max_marks: number;
+  }[];
+  if (validRounds.length !== uniqueRoundIds.length) {
+    return apiError("One or more rounds do not belong to this event.", 400);
+  }
+  const roundMaxMap = new Map(validRounds.map((r) => [r.id, Number(r.max_marks)]));
+  for (const entry of normalizedEntries) {
+    const allowedMax = roundMaxMap.get(entry.round_id);
+    if (allowedMax !== undefined && entry.marks > allowedMax) {
+      return apiError(
+        `Marks (${entry.marks}) cannot exceed round max marks (${allowedMax}).`,
+        400
+      );
+    }
   }
 
   const eligibility = computeMarksEligibility({

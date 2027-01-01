@@ -696,7 +696,7 @@ export async function buildMarksExportWorkbook(params: {
       grouped.set(name, list);
     }
 
-    const totalRoundMax =
+    const defaultRoundMax =
       rounds.length > 0
         ? rounds.reduce((sum, r) => sum + Number(r.max_marks), 0)
         : Number(params.event.default_max_marks);
@@ -705,6 +705,9 @@ export async function buildMarksExportWorkbook(params: {
       .map(([teamName, members]) => {
         const present = members.filter((m) => m.attended).length;
         const gradedMembers = members.filter((m) => m.marks !== null);
+        const totalRoundMax =
+          gradedMembers.find((m) => Number(m.max_marks) > 0)?.max_marks ??
+          defaultRoundMax;
         const sumTotal = gradedMembers.reduce(
           (sum, m) => sum + Number(m.marks ?? 0),
           0

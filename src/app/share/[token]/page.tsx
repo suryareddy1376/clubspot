@@ -1,5 +1,7 @@
+import { notFound } from "next/navigation";
 import { CalendarBlank, CheckCircle, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import { createBackendAdminDataClient } from "@/lib/aws/admin";
+import { createServerAnonClient } from "@/lib/aws/server";
+import { isBackendConfigured } from "@/lib/env";
 import { BrandLockup } from "@/components/shared/BrandLockup";
 import { formatDisplayDate } from "@/lib/utils/format";
 import type { PublicEventSharePayload } from "@/app/api/public/events/[token]/route";
@@ -15,13 +17,18 @@ export default async function PublicEventSharePage({
   const { token } = await params;
   const clean = token.trim();
 
-  let summary: PublicEventSharePayload | null = null;
-  if (/^[a-zA-Z0-9_-]{16,128}$/.test(clean)) {
-    const adminDb = createBackendAdminDataClient();
-    const { data } = await adminDb.rpc("get_public_event_share", {
-      p_token: clean,
-    });
-    if (data) summary = data as PublicEventSharePayload;
+  if (!isBackendConfigured() || !/^[a-zA-Z0-9_-]{16,128}$/.test(clean)) {
+    notFound();
+  }
+
+  const anonClient = createServerAnonClient();
+  const { data } = await anonClient.rpc("get_public_event_share", {
+    p_token: clean,
+  });
+  const summary = (data as PublicEventSharePayload | null) ?? null;
+
+  if (!summary) {
+    notFound();
   }
 
   return (
@@ -35,18 +42,8 @@ export default async function PublicEventSharePage({
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 py-10 sm:py-14">
-        {!summary ? (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
-            <h1 className="heading-4 text-[var(--text-primary)]">
-              Share link unavailable
-            </h1>
-            <p className="body-6 text-[var(--text-secondary)]">
-              This read-only event summary link has been disabled or does not exist.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-6">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 py-10 sm:py-14">
+        <div className="space-y-6">
             <div className="space-y-2 pb-6 border-b border-[var(--border-subtle)]">
               <p className="kicker-index">Read-only coordinator view</p>
               <h1 className="heading-2 text-[var(--text-primary)]">
@@ -103,13 +100,13 @@ export default async function PublicEventSharePage({
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--border-subtle)]">
-                  {summary.sessions.map((s) => (
+                  {summary.sessions.map((s, idx) => (
                     <div
-                      key={s.name}
-                      className="px-5 py-3.5 flex items-center justify-between gap-3"
+                      key={s.id ?? `${s.name}-${idx}`}
+                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
                     >
-                      <div>
-                        <p className="body-5 text-[var(--text-primary)]">
+                      <div className="min-w-0">
+                        <p className="body-5 text-[var(--text-primary)] truncate">
                           {s.name}
                         </p>
                         {s.session_date ? (
@@ -118,7 +115,7 @@ export default async function PublicEventSharePage({
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 shrink-0">
                         <span
                           className={[
                             "inline-flex items-center rounded-full px-2.5 py-0.5 caption-4 border",
@@ -143,7 +140,6 @@ export default async function PublicEventSharePage({
               Aggregate turnout only. No participant personal details are exposed on this link.
             </p>
           </div>
-        )}
       </main>
     </div>
   );

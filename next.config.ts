@@ -110,10 +110,21 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Immutable caching for bundled Amazon Ember fonts
+      {
+        source: "/fonts/:path*",
+        headers: [
+          ...securityHeaders,
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
       // Strict no-store on API routes & all authenticated portal pages
       {
         source:
-          "/((?!$|_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+          "/((?!$|_next/static|_next/image|fonts/|favicon.ico|icon.svg|icon-192.png|icon-512.png|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|ttf|otf|woff|woff2)$).*)",
         headers: [
           ...securityHeaders,
           {

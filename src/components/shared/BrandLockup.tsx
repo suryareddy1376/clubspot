@@ -16,7 +16,7 @@ export function BrandLockup({
     <Link
       href={href}
       className={`inline-flex items-center gap-2.5 min-w-0 max-w-full ${className}`}
-      aria-label="ClubSpot by KARE Cloud Clubs"
+      aria-label="ClubSpot by AWS Student Builder Group at KARE"
     >
       <span className="w-9 h-9 rounded-lg border border-[var(--border-strong)] bg-white flex items-center justify-center shrink-0 overflow-hidden p-0.5 shadow-sm">
         <BrandMark size={30} className="w-full h-full" />
@@ -31,7 +31,7 @@ export function BrandLockup({
             compact ? "max-w-[160px] sm:max-w-[200px]" : "max-w-[220px] sm:max-w-none",
           ].join(" ")}
         >
-          by KARE Cloud Clubs
+          by AWS Student Builder Group
         </span>
       </span>
     </Link>

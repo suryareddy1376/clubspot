@@ -82,7 +82,7 @@ export function StaticMemberPass({
 
         <div className="flex items-center justify-between gap-2 border-t border-white/25 pt-2.5 text-xs">
           <span className="truncate text-white/90 font-medium">
-            {department || "AWS Student Builder Group"}
+            {department || "AWS Student Builder Group at KARE"}
           </span>
           <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-white/80">
             Active

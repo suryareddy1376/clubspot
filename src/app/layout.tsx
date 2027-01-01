@@ -1,15 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  display: "swap",
-});
-
+// Clean web fallback when Amazon Ember .woff2 files are not placed in public/fonts/.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
@@ -17,9 +12,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ClubSpot by AWS Group | AWS Club Portal",
+  title: "ClubSpot | AWS Student Builder Group at KARE",
   description:
-    "AWS Club Portal for the AWS Student Builder Group. Manage club events, participant records, mobile attendance, marks, and private files.",
+    "The official workspace for AWS Student Builder Group at KARE. Organize club events, track attendance, manage members, and access shared club resources.",
   icons: {
     icon: "/icon.svg",
   },
@@ -45,7 +40,7 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${spaceGrotesk.variable} ${inter.variable} dark`}
+      className={`${inter.variable} dark`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

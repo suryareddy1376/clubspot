@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ClubSpot by AWS Group",
+    name: "ClubSpot — AWS Student Builder Group at KARE",
     short_name: "ClubSpot",
     start_url: "/events",
     display: "standalone",

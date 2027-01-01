@@ -149,7 +149,7 @@ export function LoginForm({
             </h1>
           </div>
           <p className="body-6 text-[var(--text-secondary)]">
-            Private workspace for AWS Student Builder Group attendance, participants, marks, and files.
+            AWS Student Builder Group at KARE
           </p>
         </div>
 

@@ -118,6 +118,7 @@ export interface EventSessionRecord {
   name: string;
   session_order: number;
   session_date: string | null;
+  attendance_open?: boolean;
   created_by: string | null;
   created_at: string;
 }

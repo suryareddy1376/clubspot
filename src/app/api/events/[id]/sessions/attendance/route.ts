@@ -85,7 +85,20 @@ export async function GET(
     marked_by_name: r.marked_by ? nameMap.get(r.marked_by) ?? "Member" : null,
   }));
 
-  return apiOk({ records });
+  let sessionAttendanceOpen: boolean | undefined;
+  if (sessionId) {
+    const { data: sessionRow } = await auth.supabase
+      .from("event_sessions")
+      .select("attendance_open")
+      .eq("id", sessionId)
+      .eq("event_id", id)
+      .maybeSingle<{ attendance_open?: boolean }>();
+    if (typeof sessionRow?.attendance_open === "boolean") {
+      sessionAttendanceOpen = sessionRow.attendance_open;
+    }
+  }
+
+  return apiOk({ records, session_attendance_open: sessionAttendanceOpen });
 }
 
 export async function POST(
@@ -134,6 +147,20 @@ export async function POST(
     if (!volunteerRow?.can_mark_attendance) {
       return apiError(
         "You do not have attendance permission for this event.",
+        403
+      );
+    }
+
+    const { data: sessionRow } = await auth.supabase
+      .from("event_sessions")
+      .select("attendance_open")
+      .eq("event_id", eventId)
+      .eq("id", parsed.data.session_id)
+      .maybeSingle<{ attendance_open?: boolean }>();
+
+    if (sessionRow && sessionRow.attendance_open === false) {
+      return apiError(
+        "Attendance is currently turned off for this session. Ask a superior to turn it on.",
         403
       );
     }

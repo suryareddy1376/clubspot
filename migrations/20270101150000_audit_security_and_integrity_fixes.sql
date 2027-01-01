@@ -686,7 +686,7 @@ $$;
 DROP POLICY IF EXISTS activity_logs_select_super_admin_only ON public.activity_logs;
 CREATE POLICY activity_logs_select_super_admin_only ON public.activity_logs
   FOR SELECT TO authenticated
-  USING (private.is_active_member() AND private.is_super_admin());
+  USING (private.is_active_member() AND private.current_member_role() = 'super_admin');
 
 DROP POLICY IF EXISTS activity_logs_insert_self ON public.activity_logs;
 REVOKE INSERT ON public.activity_logs FROM authenticated;

@@ -6,6 +6,10 @@ import { logActivity } from "@/lib/audit/log-activity";
 import type { EventSessionRecord } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
+const sessionToggleSchema = z.object({
+  session_id: z.string().uuid(),
+  attendance_open: z.boolean(),
+});
 
 export async function GET(
   _request: Request,
@@ -103,6 +107,67 @@ export async function POST(
   });
 
   return apiOk({ session: data }, 201);
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth("superior");
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return apiError("Invalid event ID.", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("Invalid JSON request body.", 400);
+  }
+
+  const parsed = sessionToggleSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      parsed.error.issues[0]?.message ?? "Invalid session toggle payload.",
+      400
+    );
+  }
+
+  const { data, error } = await auth.supabase
+    .from("event_sessions")
+    .update({ attendance_open: parsed.data.attendance_open })
+    .eq("event_id", id)
+    .eq("id", parsed.data.session_id)
+    .select("*")
+    .maybeSingle<EventSessionRecord>();
+
+  if (error) {
+    return apiInternalError(
+      "events.sessions.PATCH",
+      error,
+      "Failed to update session attendance status.",
+      500
+    );
+  }
+  if (!data) return apiError("Session not found.", 404);
+
+  await logActivity({
+    supabase: auth.supabase,
+    actor: auth.member,
+    action: "event.updated",
+    targetType: "event",
+    targetId: id,
+    targetLabel: data.name,
+    metadata: {
+      session_id: data.id,
+      attendance_open: data.attendance_open,
+    },
+  });
+
+  return apiOk({ session: data });
 }
 
 export async function DELETE(

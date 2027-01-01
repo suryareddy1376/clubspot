@@ -96,6 +96,9 @@ export function SessionAttendancePanel({
   const [newName, setNewName] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [togglingSessionId, setTogglingSessionId] = React.useState<string | null>(
+    null
+  );
   const [query, setQuery] = React.useState("");
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
@@ -124,7 +127,21 @@ export function SessionAttendancePanel({
         if (!res.ok) return;
         const payload = (await res.json()) as {
           records?: SessionAttendanceRecord[];
+          session_attendance_open?: boolean;
         };
+        if (
+          sessionId !== "all" &&
+          typeof payload.session_attendance_open === "boolean"
+        ) {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === sessionId &&
+              s.attendance_open !== payload.session_attendance_open
+                ? { ...s, attendance_open: payload.session_attendance_open }
+                : s
+            )
+          );
+        }
         if (!payload.records) return;
         const fetched = payload.records;
         setRecords((prev) => {
@@ -263,6 +280,49 @@ export function SessionAttendancePanel({
       });
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleToggleSessionOpen(session: EventSessionRecord) {
+    const nextOpen = !(session.attendance_open ?? true);
+    setTogglingSessionId(session.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/events/${eventId}/sessions`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: session.id,
+          attendance_open: nextOpen,
+        }),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        session?: EventSessionRecord;
+      };
+      if (!res.ok || !payload.session) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not update session attendance status.",
+        });
+        return;
+      }
+      const nextSessions = sessions.map((s) =>
+        s.id === session.id ? payload.session! : s
+      );
+      setSessions(nextSessions);
+      onSessionsChanged?.(nextSessions);
+      setFeedback({
+        tone: "success",
+        message: `Attendance turned ${nextOpen ? "ON" : "OFF"} for "${session.name}".`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while updating session status.",
+      });
+    } finally {
+      setTogglingSessionId(null);
     }
   }
 
@@ -447,6 +507,11 @@ export function SessionAttendancePanel({
         (r) => sessionRecordMap.get(r.registration_id)?.attended === true
       ).length
     : 0;
+  const activeSessionOpen = activeSession
+    ? activeSession.attendance_open ?? true
+    : true;
+  const canMarkActiveSession =
+    canMarkAttendance && (isSuperior || activeSessionOpen);
 
   // Big clear screen for members when superior has not allocated attendance permission
   if (!isSuperior && !canMarkAttendance) {
@@ -530,6 +595,11 @@ export function SessionAttendancePanel({
                 className="caption-3 font-medium whitespace-nowrap py-1 pr-1 min-h-[44px]"
               >
                 {s.name}
+                {s.attendance_open === false ? (
+                  <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--warning-bg)] border border-[var(--warning-border)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--warning-text)]">
+                    Off
+                  </span>
+                ) : null}
                 {s.session_date ? (
                   <span className="opacity-70 hidden sm:inline">
                     {" "}
@@ -632,15 +702,37 @@ export function SessionAttendancePanel({
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="heading-6 text-[var(--text-primary)]">
-                {activeSession.name}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="heading-6 text-[var(--text-primary)]">
+                  {activeSession.name}
+                </h3>
+                <Badge tone={activeSessionOpen ? "success" : "warning"}>
+                  {activeSessionOpen ? "Attendance ON" : "Attendance OFF"}
+                </Badge>
+              </div>
               <p className="caption-3 text-[var(--text-secondary)] tabular-nums">
                 {sessionPresentCount} of {roster.length} present in this session
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {canMarkAttendance ? (
+              {isSuperior ? (
+                <Button
+                  type="button"
+                  variant={activeSessionOpen ? "secondary" : "primary"}
+                  size="sm"
+                  loading={togglingSessionId === activeSession.id}
+                  aria-pressed={activeSessionOpen}
+                  onClick={() => void handleToggleSessionOpen(activeSession)}
+                >
+                  <LockKey size={15} weight="bold" aria-hidden="true" />
+                  <span>
+                    {activeSessionOpen
+                      ? "Turn off attendance"
+                      : "Turn on attendance"}
+                  </span>
+                </Button>
+              ) : null}
+              {canMarkActiveSession ? (
                 <Button
                   type="button"
                   variant="primary"
@@ -651,7 +743,7 @@ export function SessionAttendancePanel({
                   <span>Scan ID</span>
                 </Button>
               ) : null}
-              {canMarkAttendance && !isTeamEvent && filteredRoster.length > 0 ? (
+              {canMarkActiveSession && !isTeamEvent && filteredRoster.length > 0 ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -672,6 +764,13 @@ export function SessionAttendancePanel({
               ) : null}
             </div>
           </div>
+
+          {!isSuperior && !activeSessionOpen ? (
+            <InlineAlert
+              tone="warning"
+              message="Attendance is currently turned off for this session. Ask a superior to turn it on."
+            />
+          ) : null}
 
           <div className="relative">
             <MagnifyingGlass
@@ -722,7 +821,7 @@ export function SessionAttendancePanel({
                           {presentCount} / {members.length} present
                         </Badge>
                       </div>
-                      {canMarkAttendance && teamName !== "Unassigned" ? (
+                      {canMarkActiveSession && teamName !== "Unassigned" ? (
                         <div className="flex items-center gap-2">
                           <Button
                             type="button"
@@ -808,7 +907,7 @@ export function SessionAttendancePanel({
                                 </p>
                               ) : null}
                             </div>
-                            {canMarkAttendance ? (
+                            {canMarkActiveSession ? (
                               <Button
                                 type="button"
                                 variant={isPresent ? "success" : "secondary"}
@@ -884,7 +983,7 @@ export function SessionAttendancePanel({
                         </p>
                       ) : null}
                     </div>
-                    {canMarkAttendance ? (
+                    {canMarkActiveSession ? (
                       <Button
                         type="button"
                         variant={isPresent ? "success" : "secondary"}

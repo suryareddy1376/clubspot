@@ -30,16 +30,16 @@ export function TabSkeleton({
 
   return (
     <div
-      className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="space-y-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5"
       aria-busy="true"
       aria-label={stages[stageIndex] ?? "Loading"}
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-2 flex-1">
-          <SkeletonBlock className="h-4 w-44" />
-          <SkeletonBlock className="h-3 w-72 max-w-full" />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+        <div className="space-y-2 flex-1 min-w-0">
+          <SkeletonBlock className="h-4 w-40 max-w-full" />
+          <SkeletonBlock className="h-3 w-64 max-w-full" />
         </div>
-        <span className="caption-5 font-mono text-[var(--text-muted)] shrink-0">
+        <span className="caption-5 font-mono text-[var(--text-muted)] sm:shrink-0 sm:text-right">
           {stages[stageIndex]}
         </span>
       </div>

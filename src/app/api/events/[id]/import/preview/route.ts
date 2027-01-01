@@ -10,13 +10,26 @@ import { apiError, apiOk } from "@/lib/utils/api-response";
 import type { EventMode } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
-const IN_BATCH_SIZE = 200;
+// Keep PostgREST `in.(...)` query strings safely below AWS WAF's 2,048-byte
+// SizeRestrictions_QUERYSTRING limit (accounting for URL-encoding overhead).
+const MAX_IN_QUERY_BYTES = 1100;
 
-function chunkValues<T>(items: T[], size = IN_BATCH_SIZE): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size));
+function chunkValues(items: string[], maxBytes = MAX_IN_QUERY_BYTES): string[][] {
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let currentBytes = 0;
+
+  for (const item of items) {
+    const encodedLen = encodeURIComponent(item).length + 1; // +1 for comma
+    if (current.length > 0 && currentBytes + encodedLen > maxBytes) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(item);
+    currentBytes += encodedLen;
   }
+  if (current.length > 0) chunks.push(current);
   return chunks;
 }
 

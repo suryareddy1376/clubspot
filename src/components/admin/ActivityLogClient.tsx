@@ -151,6 +151,29 @@ export function ActivityLogClient({ members }: { members: MemberRecord[] }) {
     setFeedback(null);
     setErrorMessage(null);
     try {
+      // Automatic safety snapshot before clearing activity logs
+      if (logs.length > 0) {
+        try {
+          const snapshotRes = await fetch("/api/admin/activity?limit=100&offset=0", {
+            cache: "no-store",
+          });
+          const snapshotData = snapshotRes.ok ? await snapshotRes.json() : { logs };
+          const blob = new Blob([JSON.stringify(snapshotData, null, 2)], {
+            type: "application/json",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `clubspot-activity-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        } catch {
+          // Do not block clearing if download API fails
+        }
+      }
+
       const response = await fetch("/api/admin/activity", {
         method: "DELETE",
       });

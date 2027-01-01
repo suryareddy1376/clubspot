@@ -86,19 +86,34 @@ export async function GET(
   }));
 
   let sessionAttendanceOpen: boolean | undefined;
+  let sessionOpensAt: string | null | undefined;
+  let sessionClosesAt: string | null | undefined;
   if (sessionId) {
     const { data: sessionRow } = await auth.supabase
       .from("event_sessions")
-      .select("attendance_open")
+      .select("attendance_open, opens_at, closes_at")
       .eq("id", sessionId)
       .eq("event_id", id)
-      .maybeSingle<{ attendance_open?: boolean }>();
+      .maybeSingle<{
+        attendance_open?: boolean;
+        opens_at?: string | null;
+        closes_at?: string | null;
+      }>();
     if (typeof sessionRow?.attendance_open === "boolean") {
       sessionAttendanceOpen = sessionRow.attendance_open;
     }
+    if (sessionRow) {
+      sessionOpensAt = sessionRow.opens_at ?? null;
+      sessionClosesAt = sessionRow.closes_at ?? null;
+    }
   }
 
-  return apiOk({ records, session_attendance_open: sessionAttendanceOpen });
+  return apiOk({
+    records,
+    session_attendance_open: sessionAttendanceOpen,
+    session_opens_at: sessionOpensAt,
+    session_closes_at: sessionClosesAt,
+  });
 }
 
 export async function POST(
@@ -153,16 +168,41 @@ export async function POST(
 
     const { data: sessionRow } = await auth.supabase
       .from("event_sessions")
-      .select("attendance_open")
+      .select("attendance_open, opens_at, closes_at")
       .eq("event_id", eventId)
       .eq("id", parsed.data.session_id)
-      .maybeSingle<{ attendance_open?: boolean }>();
+      .maybeSingle<{
+        attendance_open?: boolean;
+        opens_at?: string | null;
+        closes_at?: string | null;
+      }>();
 
-    if (sessionRow && sessionRow.attendance_open === false) {
-      return apiError(
-        "Attendance is currently turned off for this session. Ask a superior to turn it on.",
-        403
-      );
+    if (sessionRow) {
+      const nowMs = Date.now();
+      if (sessionRow.attendance_open === false) {
+        return apiError(
+          "Attendance is currently turned off for this session. Ask a superior to turn it on.",
+          403
+        );
+      }
+      if (
+        sessionRow.opens_at &&
+        nowMs < new Date(sessionRow.opens_at).getTime()
+      ) {
+        return apiError(
+          "Attendance for this session has not opened yet.",
+          403
+        );
+      }
+      if (
+        sessionRow.closes_at &&
+        nowMs > new Date(sessionRow.closes_at).getTime()
+      ) {
+        return apiError(
+          "Scheduled attendance window for this session has closed.",
+          403
+        );
+      }
     }
   }
 

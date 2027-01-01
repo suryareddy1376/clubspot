@@ -112,5 +112,30 @@ export async function POST(request: Request) {
     metadata: { role: insertedMember.role },
   });
 
-  return apiOk({ member: insertedMember }, 201);
+  // Best-effort onboarding password-setup email (non-fatal if email service isn't configured)
+  let onboardingEmailSent = false;
+  try {
+    const origin = new URL(request.url).origin;
+    const redirectTo = `${origin}/reset-password`;
+    const maybeReset = authAdmin as unknown as {
+      requestPasswordReset?: (opts: {
+        email: string;
+        redirectTo?: string;
+      }) => Promise<{ error?: unknown }>;
+    };
+    if (typeof maybeReset.requestPasswordReset === "function") {
+      const resetRes = await maybeReset.requestPasswordReset({
+        email: insertedMember.email,
+        redirectTo,
+      });
+      onboardingEmailSent = !resetRes?.error;
+    }
+  } catch {
+    onboardingEmailSent = false;
+  }
+
+  return apiOk(
+    { member: insertedMember, onboarding_email_sent: onboardingEmailSent },
+    201
+  );
 }

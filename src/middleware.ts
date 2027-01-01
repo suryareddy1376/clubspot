@@ -12,7 +12,11 @@ const PUBLIC_PATHS = new Set([
 ]);
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(pathname);
+  return (
+    PUBLIC_PATHS.has(pathname) ||
+    pathname.startsWith("/share/") ||
+    pathname.startsWith("/api/public/")
+  );
 }
 
 function withNoCache(res: NextResponse, request: NextRequest): NextResponse {

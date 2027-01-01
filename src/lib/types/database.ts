@@ -54,6 +54,9 @@ export interface EventRecord {
   status: EventStatus;
   archived_at: string | null;
   default_max_marks: number;
+  marks_locked?: boolean;
+  share_enabled?: boolean;
+  share_token?: string | null;
   event_mode: EventMode;
   team_size_min: number;
   team_size_max: number;
@@ -119,6 +122,8 @@ export interface EventSessionRecord {
   session_order: number;
   session_date: string | null;
   attendance_open?: boolean;
+  opens_at?: string | null;
+  closes_at?: string | null;
   created_by: string | null;
   created_at: string;
 }

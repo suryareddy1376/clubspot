@@ -99,6 +99,10 @@ export function SessionAttendancePanel({
   const [togglingSessionId, setTogglingSessionId] = React.useState<string | null>(
     null
   );
+  const [scheduleOpen, setScheduleOpen] = React.useState(false);
+  const [opensAtDraft, setOpensAtDraft] = React.useState("");
+  const [closesAtDraft, setClosesAtDraft] = React.useState("");
+  const [savingSchedule, setSavingSchedule] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
@@ -128,18 +132,44 @@ export function SessionAttendancePanel({
         const payload = (await res.json()) as {
           records?: SessionAttendanceRecord[];
           session_attendance_open?: boolean;
+          session_opens_at?: string | null;
+          session_closes_at?: string | null;
         };
         if (
           sessionId !== "all" &&
-          typeof payload.session_attendance_open === "boolean"
+          (typeof payload.session_attendance_open === "boolean" ||
+            payload.session_opens_at !== undefined ||
+            payload.session_closes_at !== undefined)
         ) {
           setSessions((prev) =>
-            prev.map((s) =>
-              s.id === sessionId &&
-              s.attendance_open !== payload.session_attendance_open
-                ? { ...s, attendance_open: payload.session_attendance_open }
-                : s
-            )
+            prev.map((s) => {
+              if (s.id !== sessionId) return s;
+              const nextOpen =
+                typeof payload.session_attendance_open === "boolean"
+                  ? payload.session_attendance_open
+                  : s.attendance_open;
+              const nextOpensAt =
+                payload.session_opens_at !== undefined
+                  ? payload.session_opens_at
+                  : s.opens_at;
+              const nextClosesAt =
+                payload.session_closes_at !== undefined
+                  ? payload.session_closes_at
+                  : s.closes_at;
+              if (
+                nextOpen === s.attendance_open &&
+                nextOpensAt === s.opens_at &&
+                nextClosesAt === s.closes_at
+              ) {
+                return s;
+              }
+              return {
+                ...s,
+                attendance_open: nextOpen,
+                opens_at: nextOpensAt,
+                closes_at: nextClosesAt,
+              };
+            })
           );
         }
         if (!payload.records) return;
@@ -280,6 +310,68 @@ export function SessionAttendancePanel({
       });
     } finally {
       setCreating(false);
+    }
+  }
+
+  function toLocalInputValue(iso?: string | null): string {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openScheduleEditor(session: EventSessionRecord) {
+    setOpensAtDraft(toLocalInputValue(session.opens_at));
+    setClosesAtDraft(toLocalInputValue(session.closes_at));
+    setScheduleOpen(true);
+  }
+
+  async function handleSaveSchedule(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!activeSession) return;
+    setSavingSchedule(true);
+    setFeedback(null);
+    const opensAtIso = opensAtDraft ? new Date(opensAtDraft).toISOString() : null;
+    const closesAtIso = closesAtDraft ? new Date(closesAtDraft).toISOString() : null;
+    try {
+      const res = await fetch(`/api/events/${eventId}/sessions`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: activeSession.id,
+          opens_at: opensAtIso,
+          closes_at: closesAtIso,
+        }),
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        session?: EventSessionRecord;
+      };
+      if (!res.ok || !payload.session) {
+        setFeedback({
+          tone: "danger",
+          message: payload.error ?? "Could not save session schedule.",
+        });
+        return;
+      }
+      const nextSessions = sessions.map((s) =>
+        s.id === activeSession.id ? payload.session! : s
+      );
+      setSessions(nextSessions);
+      onSessionsChanged?.(nextSessions);
+      setScheduleOpen(false);
+      setFeedback({
+        tone: "success",
+        message: `Schedule updated for "${activeSession.name}".`,
+      });
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving schedule.",
+      });
+    } finally {
+      setSavingSchedule(false);
     }
   }
 
@@ -510,8 +602,30 @@ export function SessionAttendancePanel({
   const activeSessionOpen = activeSession
     ? activeSession.attendance_open ?? true
     : true;
+  const nowMs = Date.now();
+  const activeBeforeOpen = Boolean(
+    activeSession?.opens_at && nowMs < new Date(activeSession.opens_at).getTime()
+  );
+  const activeAfterClose = Boolean(
+    activeSession?.closes_at && nowMs > new Date(activeSession.closes_at).getTime()
+  );
+  const activeWithinWindow = activeSessionOpen && !activeBeforeOpen && !activeAfterClose;
   const canMarkActiveSession =
-    canMarkAttendance && (isSuperior || activeSessionOpen);
+    canMarkAttendance && (isSuperior || activeWithinWindow);
+
+  const volunteerLeaderboard = React.useMemo(() => {
+    if (!activeSession) return [];
+    const counts = new Map<string, number>();
+    for (const r of records) {
+      if (r.session_id === activeSession.id && r.attended && r.marked_by) {
+        const label = r.marked_by_name?.trim() || "Member";
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+  }, [activeSession, records]);
 
   // Big clear screen for members when superior has not allocated attendance permission
   if (!isSuperior && !canMarkAttendance) {
@@ -716,21 +830,32 @@ export function SessionAttendancePanel({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {isSuperior ? (
-                <Button
-                  type="button"
-                  variant={activeSessionOpen ? "secondary" : "primary"}
-                  size="sm"
-                  loading={togglingSessionId === activeSession.id}
-                  aria-pressed={activeSessionOpen}
-                  onClick={() => void handleToggleSessionOpen(activeSession)}
-                >
-                  <LockKey size={15} weight="bold" aria-hidden="true" />
-                  <span>
-                    {activeSessionOpen
-                      ? "Turn off attendance"
-                      : "Turn on attendance"}
-                  </span>
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openScheduleEditor(activeSession)}
+                  >
+                    <CalendarBlank size={15} weight="bold" aria-hidden="true" />
+                    <span>Schedule</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeSessionOpen ? "secondary" : "primary"}
+                    size="sm"
+                    loading={togglingSessionId === activeSession.id}
+                    aria-pressed={activeSessionOpen}
+                    onClick={() => void handleToggleSessionOpen(activeSession)}
+                  >
+                    <LockKey size={15} weight="bold" aria-hidden="true" />
+                    <span>
+                      {activeSessionOpen
+                        ? "Turn off attendance"
+                        : "Turn on attendance"}
+                    </span>
+                  </Button>
+                </>
               ) : null}
               {canMarkActiveSession ? (
                 <Button
@@ -765,12 +890,102 @@ export function SessionAttendancePanel({
             </div>
           </div>
 
-          {!isSuperior && !activeSessionOpen ? (
+          {!isSuperior && !activeWithinWindow ? (
             <InlineAlert
               tone="warning"
-              message="Attendance is currently turned off for this session. Ask a superior to turn it on."
+              message={
+                !activeSessionOpen
+                  ? "Attendance is currently turned off for this session. Ask a superior to turn it on."
+                  : activeBeforeOpen && activeSession?.opens_at
+                    ? `Attendance opens at ${formatDateTime(activeSession.opens_at)}.`
+                    : activeAfterClose && activeSession?.closes_at
+                      ? `Scheduled attendance window closed at ${formatDateTime(activeSession.closes_at)}.`
+                      : "Attendance is currently closed for this session."
+              }
             />
           ) : null}
+
+          {volunteerLeaderboard.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <span className="caption-5 text-[var(--text-muted)]">
+                Check-ins:
+              </span>
+              {volunteerLeaderboard.map(([label, count]) => (
+                <Badge key={label} tone="neutral">
+                  {label}: {count}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+
+          <BottomSheet
+            open={scheduleOpen}
+            title={`Schedule: ${activeSession.name}`}
+            description="Optional auto-open and auto-close window for volunteers."
+            onClose={() => setScheduleOpen(false)}
+          >
+            <form onSubmit={handleSaveSchedule} className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="session-opens-at"
+                  className="title-4 text-[var(--text-primary)]"
+                >
+                  Auto-open time (optional)
+                </label>
+                <Input
+                  id="session-opens-at"
+                  type="datetime-local"
+                  value={opensAtDraft}
+                  onChange={(e) => setOpensAtDraft(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="session-closes-at"
+                  className="title-4 text-[var(--text-primary)]"
+                >
+                  Auto-close time (optional)
+                </label>
+                <Input
+                  id="session-closes-at"
+                  type="datetime-local"
+                  value={closesAtDraft}
+                  onChange={(e) => setClosesAtDraft(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setOpensAtDraft("");
+                    setClosesAtDraft("");
+                  }}
+                >
+                  Clear times
+                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="touch"
+                    onClick={() => setScheduleOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="touch"
+                    loading={savingSchedule}
+                  >
+                    Save schedule
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </BottomSheet>
 
           <div className="relative">
             <MagnifyingGlass

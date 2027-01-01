@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Select } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 
 export function EventVolunteersPanel({
@@ -34,7 +33,7 @@ export function EventVolunteersPanel({
   React.useEffect(() => {
     setVolunteers(initialVolunteers);
   }, [initialVolunteers]);
-  const [selectedMemberId, setSelectedMemberId] = React.useState("");
+  const [selectedMemberIds, setSelectedMemberIds] = React.useState<string[]>([]);
   const [canMark, setCanMark] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
   const [addOpen, setAddOpen] = React.useState(false);
@@ -61,43 +60,71 @@ export function EventVolunteersPanel({
 
   async function handleAddVolunteer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedMemberId) return;
+    if (selectedMemberIds.length === 0) return;
     setSubmitting(true);
     setMsg(null);
     try {
       const res = await fetch(`/api/events/${eventId}/volunteers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          member_id: selectedMemberId,
-          can_mark_attendance: canMark,
-        }),
+        body: JSON.stringify(
+          selectedMemberIds.length === 1
+            ? {
+                member_id: selectedMemberIds[0],
+                can_mark_attendance: canMark,
+              }
+            : {
+                member_ids: selectedMemberIds,
+                can_mark_attendance: canMark,
+              }
+        ),
       });
       const payload = (await res.json()) as {
         error?: string;
         volunteer?: EventVolunteerViewItem;
+        volunteers?: EventVolunteerViewItem[];
       };
-      if (!res.ok || !payload.volunteer) {
+      const addedList = payload.volunteers
+        ? payload.volunteers
+        : payload.volunteer
+          ? [payload.volunteer]
+          : [];
+      if (!res.ok || addedList.length === 0) {
         setMsg({
           tone: "danger",
-          message: payload.error ?? "Failed to add volunteer.",
+          message: payload.error ?? "Failed to add volunteer(s).",
         });
         return;
       }
-      const next = [...volunteers, payload.volunteer];
+      const existingIds = new Set(addedList.map((v) => v.member_id));
+      const next = [
+        ...volunteers.filter((v) => !existingIds.has(v.member_id)),
+        ...addedList,
+      ];
       commitVolunteers(next);
-      setSelectedMemberId("");
+      setSelectedMemberIds([]);
       setCanMark(true);
       setAddOpen(false);
       setMsg({
         tone: "success",
-        message: `${payload.volunteer.member_name} added to this event.`,
+        message:
+          addedList.length === 1
+            ? `${addedList[0]!.member_name} added to this event.`
+            : `${addedList.length} volunteers assigned to this event.`,
       });
     } catch {
-      setMsg({ tone: "danger", message: "Network error while adding volunteer." });
+      setMsg({ tone: "danger", message: "Network error while adding volunteer(s)." });
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function toggleMemberSelection(memberId: string) {
+    setSelectedMemberIds((prev) =>
+      prev.includes(memberId)
+        ? prev.filter((id) => id !== memberId)
+        : [...prev, memberId]
+    );
   }
 
   async function handleToggleAttendancePermission(v: EventVolunteerViewItem) {
@@ -180,36 +207,68 @@ export function EventVolunteersPanel({
 
       <BottomSheet
         open={addOpen}
-        title="Add volunteer"
-        description="Grant attendance permission only to volunteers attending this event."
+        title="Assign volunteers"
+        description="Select one or more club members to assign to this event."
         onClose={() => setAddOpen(false)}
       >
         <form onSubmit={handleAddVolunteer} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="volunteer-member-select"
-              className="title-4 text-[var(--text-primary)]"
-            >
-              Club member
-            </label>
-            <Select
-              id="volunteer-member-select"
-              value={selectedMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
-              required
-            >
-              <option value="">
-                {unassignedMembers.length === 0
-                  ? "All active members are already assigned"
-                  : "Select a club member…"}
-              </option>
-              {unassignedMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.full_name || m.email}
-                  {m.department ? ` (${m.department})` : ""}
-                </option>
-              ))}
-            </Select>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="title-4 text-[var(--text-primary)]">
+                Club members ({selectedMemberIds.length} selected)
+              </span>
+              {unassignedMembers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedMemberIds((prev) =>
+                      prev.length === unassignedMembers.length
+                        ? []
+                        : unassignedMembers.map((m) => m.id)
+                    )
+                  }
+                  className="cursor-pointer caption-4 text-[var(--accent-text)] hover:underline"
+                >
+                  {selectedMemberIds.length === unassignedMembers.length
+                    ? "Clear all"
+                    : "Select all"}
+                </button>
+              ) : null}
+            </div>
+
+            {unassignedMembers.length === 0 ? (
+              <p className="body-6 text-[var(--text-muted)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-3">
+                All active members are already assigned.
+              </p>
+            ) : (
+              <div className="max-h-60 overflow-y-auto rounded-xl border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
+                {unassignedMembers.map((m) => {
+                  const checked = selectedMemberIds.includes(m.id);
+                  return (
+                    <label
+                      key={m.id}
+                      className="flex items-center gap-3 px-3 py-2.5 min-h-[44px] cursor-pointer hover:bg-[var(--bg-subtle)]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMemberSelection(m.id)}
+                        className="h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block body-5 text-[var(--text-primary)] truncate">
+                          {m.full_name || m.email}
+                        </span>
+                        <span className="block caption-5 text-[var(--text-muted)] truncate">
+                          {m.email}
+                          {m.department ? ` · ${m.department}` : ""}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <label className="inline-flex items-center gap-2.5 min-h-[44px] w-full px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] cursor-pointer body-5 text-[var(--text-primary)]">
@@ -236,10 +295,14 @@ export function EventVolunteersPanel({
               variant="primary"
               size="touch"
               loading={submitting}
-              disabled={!selectedMemberId}
+              disabled={selectedMemberIds.length === 0}
             >
               <Plus size={16} weight="bold" aria-hidden="true" />
-              <span>Add volunteer</span>
+              <span>
+                {selectedMemberIds.length > 1
+                  ? `Assign selected (${selectedMemberIds.length})`
+                  : "Assign volunteer"}
+              </span>
             </Button>
           </div>
         </form>

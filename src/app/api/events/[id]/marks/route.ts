@@ -103,9 +103,11 @@ export async function PUT(
   const [eventRes, regsRes, sessAttRes] = await Promise.all([
     auth.supabase
       .from("events")
-      .select("id, name, event_mode")
+      .select("id, name, event_mode, marks_locked")
       .eq("id", eventId)
-      .maybeSingle<Pick<EventRecord, "id" | "name" | "event_mode">>(),
+      .maybeSingle<
+        Pick<EventRecord, "id" | "name" | "event_mode" | "marks_locked">
+      >(),
     auth.supabase
       .from("registrations")
       .select("id, event_id, attended, team_name")
@@ -120,6 +122,12 @@ export async function PUT(
   const eventRow = eventRes.data;
   if (!eventRow) {
     return apiError("Event not found.", 404);
+  }
+  if (eventRow.marks_locked) {
+    return apiError(
+      "Marks are locked for this event. Unlock marks to make changes.",
+      423
+    );
   }
 
   const allRegs = (regsRes.data ?? []) as {

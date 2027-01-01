@@ -1,6 +1,7 @@
+import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { requireApiAuth } from "@/lib/auth/session";
 import { listClubMembers } from "@/lib/data/club-queries";
-import { isBackendConfigured } from "@/lib/env";
+import { getBackendPublicConfig, isBackendConfigured } from "@/lib/env";
 import {
   createBackendAdminDataClient,
   createBackendAuthAdmin,
@@ -112,25 +113,24 @@ export async function POST(request: Request) {
     metadata: { role: insertedMember.role },
   });
 
-  // Best-effort onboarding password-setup email (non-fatal if email service isn't configured)
+  // Best-effort onboarding password-setup email via Amplify Auth public client
   let onboardingEmailSent = false;
   try {
-    const origin = new URL(request.url).origin;
+    const { url, publishableKey } = getBackendPublicConfig();
+    const publicClient = createClient(url, publishableKey);
+    const origin =
+      request.headers.get("origin") || new URL(request.url).origin;
     const redirectTo = `${origin}/reset-password`;
-    const maybeReset = authAdmin as unknown as {
-      requestPasswordReset?: (opts: {
-        email: string;
-        redirectTo?: string;
-      }) => Promise<{ error?: unknown }>;
-    };
-    if (typeof maybeReset.requestPasswordReset === "function") {
-      const resetRes = await maybeReset.requestPasswordReset({
-        email: insertedMember.email,
-        redirectTo,
-      });
-      onboardingEmailSent = !resetRes?.error;
+    const { error: resetError } = await publicClient.auth.requestPasswordReset({
+      email: insertedMember.email,
+      redirectTo,
+    });
+    onboardingEmailSent = !resetError;
+    if (resetError) {
+      console.error("[members.POST.onboardingEmail]", resetError);
     }
-  } catch {
+  } catch (err) {
+    console.error("[members.POST.onboardingEmail]", err);
     onboardingEmailSent = false;
   }
 

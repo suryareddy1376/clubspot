@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { LockKey, UsersThree } from "@phosphor-icons/react";
 
 /**
  * Minimal local WebGPU type surface so we avoid pulling @webgpu/types into
@@ -155,7 +154,17 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
 }
 `;
 
-export function HolographicMemberPass() {
+export interface HolographicMemberPassProps {
+  name?: string;
+  regNo?: string;
+  subtitle?: string;
+}
+
+export function HolographicMemberPass({
+  name = "Your Name Here",
+  regNo = "992XXXXXXXX",
+  subtitle = "AWS Student Builder Group",
+}: HolographicMemberPassProps) {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const pointerTargetRef = React.useRef({ x: 0, y: 0 });
@@ -364,47 +373,9 @@ export function HolographicMemberPass() {
       onPointerLeave={handlePointerUpOrLeave}
       onPointerUp={handlePointerUpOrLeave}
       onPointerCancel={handlePointerUpOrLeave}
-      className="home-pass-stage relative mx-auto w-full max-w-[430px] pt-14 pb-14 sm:pt-14 sm:pb-14 px-2 sm:px-0 select-none"
+      className="home-pass-stage relative mx-auto w-full max-w-[430px] py-4 sm:py-6 px-2 sm:px-0 select-none"
       aria-label="Interactive ClubSpot member pass preview card"
     >
-      {/* Floating depth chip 1 (clear above top edge, never covers card text or logo) */}
-      <div
-        aria-hidden="true"
-        className="home-pass-chip-a flex absolute top-0 left-1 sm:top-0 sm:-left-6 lg:-left-10 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
-      >
-        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--h-surface-tint)] text-[var(--h-accent-text)] border border-[var(--h-border-strong)]">
-          <UsersThree size={13} weight="bold" className="sm:hidden" />
-          <UsersThree size={16} weight="bold" className="hidden sm:block" />
-        </span>
-        <div className="leading-tight">
-          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[var(--h-ink)] whitespace-nowrap">
-            reg_no keyed
-          </p>
-          <p className="hidden sm:block text-[11px] text-[var(--h-body)]">
-            0 duplicate rows
-          </p>
-        </div>
-      </div>
-
-      {/* Floating depth chip 2 (clear below bottom edge, never covers card text or logo) */}
-      <div
-        aria-hidden="true"
-        className="home-pass-chip-b flex absolute bottom-0 right-1 sm:bottom-0 sm:-right-4 lg:-right-9 z-20 items-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border border-[var(--h-border-strong)] bg-[var(--h-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5"
-      >
-        <span className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--h-surface-tint)] text-[var(--h-accent-text)] border border-[var(--h-border-strong)]">
-          <LockKey size={13} weight="bold" className="sm:hidden" />
-          <LockKey size={16} weight="bold" className="hidden sm:block" />
-        </span>
-        <div className="leading-tight">
-          <p className="font-mono text-[10px] sm:text-[11px] font-semibold text-[var(--h-ink)] whitespace-nowrap">
-            RLS enforced
-          </p>
-          <p className="hidden sm:block text-[11px] text-[var(--h-body)]">
-            48px check-in
-          </p>
-        </div>
-      </div>
-
       {/* 3D motion wrapper (gentle resting tilt + auto sway on mobile & desktop) */}
       <div className="home-pass-motion relative z-10">
         {/* Pointer / touch interactive tilt wrapper */}
@@ -502,7 +473,7 @@ export function HolographicMemberPass() {
                       ClubSpot
                     </p>
                     <p className="text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em] sm:tracking-[0.09em] text-white/90 whitespace-nowrap">
-                      AWS Builder Group
+                      {subtitle}
                     </p>
                   </div>
                 </div>
@@ -518,7 +489,7 @@ export function HolographicMemberPass() {
                     Pass Holder
                   </p>
                   <p className="home-display truncate text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white drop-shadow-[0_1px_3px_rgba(124,45,18,0.5)]">
-                    Your Name Here
+                    {name}
                   </p>
                 </div>
 
@@ -534,23 +505,13 @@ export function HolographicMemberPass() {
               </div>
 
               <div className="flex items-end justify-between gap-3 border-t border-white/25 pt-3">
-                <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/80">
-                      Reg No
-                    </p>
-                    <p className="font-mono text-xs sm:text-[13px] font-semibold tracking-[0.04em] text-white">
-                      REG-2026-000
-                    </p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/80">
-                      Role
-                    </p>
-                    <p className="text-xs sm:text-[13px] font-semibold text-white truncate">
-                      Member / Superior
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/80">
+                    Reg No
+                  </p>
+                  <p className="font-mono text-xs sm:text-[13px] font-semibold tracking-[0.04em] text-white">
+                    {regNo}
+                  </p>
                 </div>
 
                 <svg

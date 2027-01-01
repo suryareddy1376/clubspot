@@ -207,6 +207,38 @@
 
 /* Responsive Mobile-First Pentagram Scale + Framer Micro-interactions */
 @layer components {
+  .heading-1,
+  .heading-2,
+  .heading-3,
+  .heading-4,
+  .heading-5,
+  .heading-6,
+  .home-display {
+    font-family: var(--font-display);
+  }
+  .title-1,
+  .title-2,
+  .title-3,
+  .title-4,
+  .title-5,
+  .body-1,
+  .body-2,
+  .body-3,
+  .body-4,
+  .body-5,
+  .body-6,
+  .button-lg,
+  .button-md,
+  .button-sm,
+  .button-xsm,
+  .caption-1,
+  .caption-2,
+  .caption-3,
+  .caption-4,
+  .caption-5 {
+    font-family: var(--font-sans);
+  }
+
   .heading-1 {
     @apply text-[1.75rem] sm:text-5xl lg:text-[3.25rem] font-semibold;
     letter-spacing: -0.03em;

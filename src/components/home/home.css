@@ -54,8 +54,6 @@
     0 2px 6px -2px rgba(17, 24, 39, 0.04);
   --home-shadow-pass: 0 28px 54px -20px rgba(154, 52, 18, 0.42),
     0 10px 22px -12px rgba(17, 24, 39, 0.18);
-  --home-shadow-chip: 0 12px 26px -14px rgba(194, 65, 12, 0.24),
-    0 2px 6px -2px rgba(17, 24, 39, 0.06);
 
   --home-hero-bg: radial-gradient(
       65% 58% at 50% 24%,
@@ -105,7 +103,6 @@ html[data-theme="dark"] .home-theme {
     0 2px 6px -2px rgba(0, 0, 0, 0.4);
   --home-shadow-pass: 0 28px 54px -20px rgba(0, 0, 0, 0.8),
     0 10px 26px -12px rgba(234, 88, 12, 0.35);
-  --home-shadow-chip: 0 14px 28px -14px rgba(0, 0, 0, 0.72);
 
   --home-hero-bg: radial-gradient(
       65% 58% at 50% 24%,
@@ -155,7 +152,11 @@ html[data-theme="dark"] .home-theme {
   outline-offset: 2px;
 }
 
-/* 3D Holographic Member Pass styles (retained for /login) */
+/* 3D Holographic Member Pass styles (used on /, /login, and /profile) */
+.home-display {
+  font-family: var(--font-display);
+}
+
 .home-pass-stage {
   perspective: 1100px;
   touch-action: pan-y;
@@ -188,7 +189,11 @@ html[data-theme="dark"] .home-theme {
 
 .home-pass-card {
   border-radius: 20px;
-  box-shadow: var(--home-shadow-pass);
+  box-shadow: var(
+    --home-shadow-pass,
+    0 28px 54px -20px rgba(154, 52, 18, 0.42),
+    0 10px 22px -12px rgba(17, 24, 39, 0.18)
+  );
   background: linear-gradient(135deg, #9a3412 0%, #c2410c 36%, #ea580c 68%, #f97316 100%);
   transform-style: preserve-3d;
   touch-action: pan-y;
@@ -228,21 +233,17 @@ html[data-theme="dark"] .home-theme {
 }
 
 .home-pass-shadow {
-  background: var(--home-pass-floor);
+  background: var(
+    --home-pass-floor,
+    radial-gradient(
+      ellipse at center,
+      rgba(234, 88, 12, 0.36) 0%,
+      rgba(194, 65, 12, 0.16) 46%,
+      rgba(0, 0, 0, 0) 76%
+    )
+  );
   animation: home-pass-shadow-pulse 7s ease-in-out infinite;
   will-change: transform, opacity;
-}
-
-.home-pass-chip-a {
-  animation: home-chip-float-a 6.8s ease-in-out infinite;
-  will-change: transform;
-  box-shadow: var(--home-shadow-chip);
-}
-
-.home-pass-chip-b {
-  animation: home-chip-float-b 7.6s ease-in-out infinite;
-  will-change: transform;
-  box-shadow: var(--home-shadow-chip);
 }
 
 @keyframes home-pass-sway {
@@ -278,31 +279,9 @@ html[data-theme="dark"] .home-theme {
   }
 }
 
-@keyframes home-chip-float-a {
-  0%,
-  100% {
-    transform: translate3d(0, 0px, 28px) rotate(-5deg);
-  }
-  50% {
-    transform: translate3d(-4px, -7px, 28px) rotate(-2.5deg);
-  }
-}
-
-@keyframes home-chip-float-b {
-  0%,
-  100% {
-    transform: translate3d(0, 0px, 34px) rotate(4deg);
-  }
-  50% {
-    transform: translate3d(4px, 6px, 34px) rotate(6deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .home-pass-motion,
   .home-pass-shadow,
-  .home-pass-chip-a,
-  .home-pass-chip-b,
   .home-pass-sweep {
     animation: none !important;
     transition: none !important;

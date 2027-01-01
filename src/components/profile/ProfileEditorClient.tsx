@@ -19,6 +19,7 @@ import {
 import {
   MAX_PROFILE_PHOTO_BYTES,
   memberProfileUpdateSchema,
+  normalizeRegNo,
 } from "@/lib/validation/schemas";
 import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
 import { Badge } from "@/components/ui/Badge";
@@ -32,8 +33,14 @@ import {
 } from "@/components/ui/FormControls";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
-import { StaticMemberPass } from "@/components/shared/StaticMemberPass";
+import { HolographicMemberPass } from "@/components/home/HolographicMemberPass";
+import "@/components/home/home.css";
 import { formatDisplayDate } from "@/lib/utils/format";
+
+function extractRegNoFromEmail(email: string): string | null {
+  const match = email.trim().match(/^(\d{6,})@klu\.ac\.in$/i);
+  return match?.[1] ? normalizeRegNo(match[1]) : null;
+}
 
 export function ProfileEditorClient({
   initialMember,
@@ -240,18 +247,10 @@ export function ProfileEditorClient({
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {/* Small static member pass (CSS-only, no WebGPU or tilt) */}
-      <StaticMemberPass
+      {/* Interactive holographic member pass */}
+      <HolographicMemberPass
         name={fullName.trim() || member.email}
-        roleLabel={
-          member.role === "super_admin"
-            ? "Super Admin"
-            : member.role === "superior"
-              ? "Superior"
-              : "Member"
-        }
-        department={department}
-        email={member.email}
+        regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
       />
 
       {/* Read-only role & email + Photo upload */}

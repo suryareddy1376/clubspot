@@ -76,12 +76,17 @@ export async function logActivity({
   if (actor.role === "super_admin") return;
 
   try {
-    if (dedupeWindowSeconds > 0 && targetId && isBackendConfigured()) {
-      const admin = createBackendAdminDataClient();
+    // Use the server-only SigV4 service_role client so inserts succeed even though
+    // direct INSERT on public.activity_logs is revoked from authenticated clients.
+    const writer = isBackendConfigured()
+      ? createBackendAdminDataClient()
+      : supabase;
+
+    if (dedupeWindowSeconds > 0 && targetId) {
       const since = new Date(
         Date.now() - dedupeWindowSeconds * 1000
       ).toISOString();
-      const { data: recent, error: dedupeError } = await admin
+      const { data: recent, error: dedupeError } = await writer
         .from("activity_logs")
         .select("id")
         .eq("actor_id", actor.id)
@@ -100,7 +105,7 @@ export async function logActivity({
     const { ipAddress, userAgent } =
       requestMeta ?? (await captureRequestAuditMeta());
 
-    const { error } = await supabase.from("activity_logs").insert({
+    const { error } = await writer.from("activity_logs").insert({
       actor_id: actor.id,
       actor_role: actor.role,
       action,

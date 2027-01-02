@@ -81,7 +81,7 @@ export function ProfileEditorClient({
   const [saving, setSaving] = React.useState(false);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
   const [openingEventId, setOpeningEventId] = React.useState<string | null>(null);
-  const [mobileTab, setMobileTab] = React.useState<"profile" | "pass" | "security">(
+  const [mobileTab, setMobileTab] = React.useState<"profile" | "events" | "security">(
     "profile"
   );
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
@@ -241,9 +241,59 @@ export function ProfileEditorClient({
     }
   }
 
+  const eventsCardContent = (
+    <Card padding="none" className="p-4 sm:p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="title-4 text-[var(--text-primary)]">
+          Events Volunteered
+        </h2>
+        <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+          Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
+        </Badge>
+      </div>
+
+      {!volunteering || volunteering.events.length === 0 ? (
+        <p className="body-6 text-[var(--text-muted)]">
+          No volunteered events recorded yet.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {volunteering.events.map((item) => (
+            <Link
+              key={item.eventId}
+              href={`/events/${item.eventId}`}
+              aria-busy={openingEventId === item.eventId ? true : undefined}
+              onClick={() => setOpeningEventId(item.eventId)}
+              className="cursor-pointer flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 min-h-[52px] hover:border-[var(--border-strong)] active:scale-[0.99] club-transition"
+            >
+              <div className="min-w-0">
+                <p className="body-5 truncate text-[var(--text-primary)]">
+                  {item.eventName}
+                </p>
+                <p className="caption-5 text-[var(--text-muted)]">
+                  {formatDisplayDate(item.eventDate)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {openingEventId === item.eventId ? (
+                  <span className="club-spinner !w-4 !h-4 text-[var(--accent-text)]" aria-hidden="true" />
+                ) : null}
+                {item.roles.map((roleLabel) => (
+                  <Badge key={roleLabel} tone="accent">
+                    {roleLabel}
+                  </Badge>
+                ))}
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+
   return (
     <div className="av-enter w-full min-w-0 space-y-4 sm:space-y-6">
-      <div className="space-y-1 pb-4 sm:pb-6 border-b border-[var(--border-subtle)]">
+      <div className="space-y-1 pb-3 sm:pb-6 border-b border-[var(--border-subtle)]">
         <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
         <p className="body-6 text-[var(--text-secondary)]">
           Manage your club identity, skills, links, and account security.
@@ -255,10 +305,20 @@ export function ProfileEditorClient({
       ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] gap-4 sm:gap-6 items-start">
-        {/* Main column: identity, mobile tab bar, editable profile, password */}
-        <div className="min-w-0 space-y-4 sm:space-y-6">
+        {/* Digital pass first on mobile (compact), sticky right column on desktop */}
+        <aside className="min-w-0 space-y-4 sm:space-y-6 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-20">
+          <HolographicMemberPass
+            compact
+            name={fullName.trim() || member.email}
+            regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
+          />
+          <div className="hidden lg:block">{eventsCardContent}</div>
+        </aside>
+
+        {/* Main column: identity strip, mobile tabs, editable profile, mobile events, security */}
+        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-start-1 lg:row-start-1">
           {/* Compact identity & photo card (always visible on mobile & desktop) */}
-          <Card padding="none" className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <Card padding="none" className="p-3.5 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                 <div key={photoVersion} className="shrink-0">
@@ -273,7 +333,7 @@ export function ProfileEditorClient({
                 </div>
                 <div className="min-w-0 space-y-0.5 sm:space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="title-2 text-[var(--text-primary)] truncate">
+                    <p className="hidden lg:block title-2 text-[var(--text-primary)] truncate">
                       {fullName.trim() || member.email}
                     </p>
                     <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
@@ -333,7 +393,7 @@ export function ProfileEditorClient({
             </div>
           </Card>
 
-          {/* Mobile/tablet segmented tabs to keep /profile compact and scannable */}
+          {/* Mobile/tablet segmented tabs */}
           <div
             role="tablist"
             aria-label="Profile sections"
@@ -342,7 +402,7 @@ export function ProfileEditorClient({
             {(
               [
                 { id: "profile", label: "Profile" },
-                { id: "pass", label: "Pass & Events" },
+                { id: "events", label: "Events" },
                 { id: "security", label: "Security" },
               ] as const
             ).map((tab) => {
@@ -535,72 +595,16 @@ export function ProfileEditorClient({
             </Card>
           </div>
 
+          {/* Events Volunteered (mobile tab panel) */}
+          <div className={mobileTab === "events" ? "block lg:hidden" : "hidden"}>
+            {eventsCardContent}
+          </div>
+
           {/* Password / Security */}
           <div className={mobileTab === "security" ? "block" : "hidden lg:block"}>
             <ChangePasswordCard />
           </div>
         </div>
-
-        {/* Side column: live digital member pass & volunteering history */}
-        <aside
-          className={[
-            "min-w-0 space-y-4 sm:space-y-6 lg:sticky lg:top-20",
-            mobileTab === "pass" ? "block" : "hidden lg:block",
-          ].join(" ")}
-        >
-          <HolographicMemberPass
-            name={fullName.trim() || member.email}
-            regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
-          />
-
-          <Card padding="none" className="p-4 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="title-4 text-[var(--text-primary)]">
-                Events Volunteered
-              </h2>
-              <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
-                Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
-              </Badge>
-            </div>
-
-            {!volunteering || volunteering.events.length === 0 ? (
-              <p className="body-6 text-[var(--text-muted)]">
-                No volunteered events recorded yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {volunteering.events.map((item) => (
-                  <Link
-                    key={item.eventId}
-                    href={`/events/${item.eventId}`}
-                    aria-busy={openingEventId === item.eventId ? true : undefined}
-                    onClick={() => setOpeningEventId(item.eventId)}
-                    className="cursor-pointer flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 min-h-[52px] hover:border-[var(--border-strong)] active:scale-[0.99] club-transition"
-                  >
-                    <div className="min-w-0">
-                      <p className="body-5 truncate text-[var(--text-primary)]">
-                        {item.eventName}
-                      </p>
-                      <p className="caption-5 text-[var(--text-muted)]">
-                        {formatDisplayDate(item.eventDate)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {openingEventId === item.eventId ? (
-                        <span className="club-spinner !w-4 !h-4 text-[var(--accent-text)]" aria-hidden="true" />
-                      ) : null}
-                      {item.roles.map((roleLabel) => (
-                        <Badge key={roleLabel} tone="accent">
-                          {roleLabel}
-                        </Badge>
-                      ))}
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Card>
-        </aside>
       </div>
     </div>
   );

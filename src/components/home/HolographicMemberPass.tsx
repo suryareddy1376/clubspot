@@ -158,12 +158,14 @@ export interface HolographicMemberPassProps {
   name?: string;
   regNo?: string;
   subtitle?: string;
+  compact?: boolean;
 }
 
 export function HolographicMemberPass({
   name = "Your Name Here",
   regNo = "992XXXXXXXX",
   subtitle = "AWS Student Builder Group",
+  compact = false,
 }: HolographicMemberPassProps) {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -381,7 +383,12 @@ export function HolographicMemberPass({
       onPointerLeave={handlePointerUpOrLeave}
       onPointerUp={handlePointerUpOrLeave}
       onPointerCancel={handlePointerUpOrLeave}
-      className="home-pass-stage relative mx-auto w-full max-w-[430px] py-4 sm:py-6 px-2 sm:px-0 select-none cursor-pointer"
+      className={[
+        "home-pass-stage relative mx-auto w-full select-none cursor-pointer",
+        compact
+          ? "max-w-[320px] lg:max-w-[430px] py-1 lg:py-4 px-1 sm:px-0"
+          : "max-w-[430px] py-4 sm:py-6 px-2 sm:px-0",
+      ].join(" ")}
       aria-label="Interactive ClubSpot member pass preview card"
     >
       {/* 3D motion wrapper (gentle resting tilt + auto sway on mobile & desktop) */}
@@ -538,10 +545,13 @@ export function HolographicMemberPass({
         </div>
       </div>
 
-      {/* Soft orange-tinted floor shadow beneath the floating card */}
+      {/* Soft floor shadow beneath the floating card */}
       <div
         aria-hidden="true"
-        className="home-pass-shadow mx-auto mt-5 h-7 w-[78%] rounded-full blur-xl"
+        className={[
+          "home-pass-shadow mx-auto w-[78%] rounded-full blur-xl",
+          compact ? "mt-2 h-4 lg:mt-5 lg:h-7" : "mt-5 h-7",
+        ].join(" ")}
       />
     </div>
   );

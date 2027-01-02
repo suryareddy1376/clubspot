@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import type { ParticipantRecord } from "@/lib/types/database";
 import { logActivity } from "@/lib/audit/log-activity";
 
@@ -53,23 +54,27 @@ export async function GET(request: Request) {
   }
 
   const participantIds = list.map((p) => p.id);
-  const { data: regs } = await auth.supabase
-    .from("registrations")
-    .select("participant_id, attended")
-    .in("participant_id", participantIds);
-
   const statsMap = new Map<string, { registered: number; attended: number }>();
-  for (const r of (regs ?? []) as {
-    participant_id: string;
-    attended: boolean;
-  }[]) {
-    const current = statsMap.get(r.participant_id) ?? {
-      registered: 0,
-      attended: 0,
-    };
-    current.registered += 1;
-    if (r.attended) current.attended += 1;
-    statsMap.set(r.participant_id, current);
+  for (const idBatch of chunkForInQuery(participantIds)) {
+    const { data: regs } = await withDbRetry(async () =>
+      auth.supabase
+        .from("registrations")
+        .select("participant_id, attended")
+        .in("participant_id", idBatch)
+    );
+
+    for (const r of (regs ?? []) as {
+      participant_id: string;
+      attended: boolean;
+    }[]) {
+      const current = statsMap.get(r.participant_id) ?? {
+        registered: 0,
+        attended: 0,
+      };
+      current.registered += 1;
+      if (r.attended) current.attended += 1;
+      statsMap.set(r.participant_id, current);
+    }
   }
 
   return apiOk({
@@ -104,20 +109,27 @@ export async function DELETE(request: Request) {
   }
 
   const uniqueIds = Array.from(new Set(parsed.data.ids));
-  const { data, error } = await auth.supabase
-    .from("participants")
-    .delete()
-    .in("id", uniqueIds)
-    .select("id, reg_no, full_name");
+  const deletedRows: Pick<ParticipantRecord, "id" | "reg_no" | "full_name">[] = [];
+  for (const idBatch of chunkForInQuery(uniqueIds)) {
+    const { data, error } = await withDbRetry(async () =>
+      auth.supabase
+        .from("participants")
+        .delete()
+        .in("id", idBatch)
+        .select("id, reg_no, full_name")
+    );
 
-  if (error) {
-    return apiError(error.message, 400);
+    if (error) {
+      return apiError(error.message, 400);
+    }
+
+    deletedRows.push(
+      ...((data ?? []) as Pick<
+        ParticipantRecord,
+        "id" | "reg_no" | "full_name"
+      >[])
+    );
   }
-
-  const deletedRows = (data ?? []) as Pick<
-    ParticipantRecord,
-    "id" | "reg_no" | "full_name"
-  >[];
   if (deletedRows.length === 0) {
     return apiError("No matching participants found to delete.", 404);
   }

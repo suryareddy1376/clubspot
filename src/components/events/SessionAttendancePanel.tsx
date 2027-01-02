@@ -121,8 +121,12 @@ export function SessionAttendancePanel({
     onRecordsChangedRef.current = onSessionAttendanceChanged;
   }, [onSessionAttendanceChanged]);
 
+  const pollInFlightRef = React.useRef(false);
+
   const fetchSessionRecords = React.useCallback(
-    async (sessionId: string | "all") => {
+    async (sessionId: string | "all", signal?: AbortSignal) => {
+      if (pollInFlightRef.current) return;
+      pollInFlightRef.current = true;
       try {
         const qs =
           sessionId === "all"
@@ -130,7 +134,7 @@ export function SessionAttendancePanel({
             : `?session_id=${encodeURIComponent(sessionId)}`;
         const res = await fetch(
           `/api/events/${eventId}/sessions/attendance${qs}`,
-          { cache: "no-store" }
+          { cache: "no-store", signal }
         );
         if (!res.ok) return;
         const payload = (await res.json()) as {
@@ -190,13 +194,15 @@ export function SessionAttendancePanel({
           return next;
         });
       } catch {
-        // Silent retry on next 5s poll
+        // Silent retry on next poll (including aborts on session switch/unmount)
+      } finally {
+        pollInFlightRef.current = false;
       }
     },
     [eventId]
   );
 
-  // Refresh every 5 seconds while the screen is visible (only when user can view session data)
+  // Refresh every 15 seconds (+ small jitter) while visible to avoid saturating branch DB connections.
   React.useEffect(() => {
     if (!isSuperior && !canMarkAttendance) return;
     if (!isSuperior && sessions.length === 0) return;
@@ -208,18 +214,20 @@ export function SessionAttendancePanel({
           ? activeSessionId
           : "all";
 
+    const controller = new AbortController();
     const runRefresh = () => {
       if (document.visibilityState !== "visible") return;
-      void fetchSessionRecords(target);
+      void fetchSessionRecords(target, controller.signal);
     };
 
-    runRefresh();
-    const timer = window.setInterval(runRefresh, 5000);
+    const jitterMs = Math.floor(Math.random() * 2000);
+    const timer = window.setInterval(runRefresh, 15000 + jitterMs);
     const onVisibility = () => {
       if (document.visibilityState === "visible") runRefresh();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };

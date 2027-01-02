@@ -3,6 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { isSuperAdmin } from "@/lib/auth/roles";
 import { isUuidString } from "@/lib/audit/format-activity";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 
 const actorIdSchema = z.string().trim().min(1).max(128);
 const actionGroups: Record<string, string[]> = {
@@ -150,52 +151,48 @@ export async function GET(request: Request) {
     }
   }
 
-  const [evRes, memRes, roundRes, sessRes] = await Promise.all([
-    eventIdsToResolve.size > 0
-      ? auth.supabase
-          .from("events")
-          .select("id, name")
-          .in("id", Array.from(eventIdsToResolve))
-      : Promise.resolve({ data: [] }),
-    memberIdsToResolve.size > 0
-      ? auth.supabase
-          .from("members")
-          .select("id, full_name, email")
-          .in("id", Array.from(memberIdsToResolve))
-      : Promise.resolve({ data: [] }),
-    roundIdsToResolve.size > 0
-      ? auth.supabase
-          .from("event_rounds")
-          .select("id, name")
-          .in("id", Array.from(roundIdsToResolve))
-      : Promise.resolve({ data: [] }),
-    sessionIdsToResolve.size > 0
-      ? auth.supabase
-          .from("event_sessions")
-          .select("id, name")
-          .in("id", Array.from(sessionIdsToResolve))
-      : Promise.resolve({ data: [] }),
-  ]);
-
   const eventNameMap = new Map<string, string>();
-  for (const e of (evRes.data ?? []) as { id: string; name: string }[]) {
-    eventNameMap.set(e.id, e.name);
+  for (const batch of chunkForInQuery(Array.from(eventIdsToResolve))) {
+    const { data: evData } = await withDbRetry(async () =>
+      auth.supabase.from("events").select("id, name").in("id", batch)
+    );
+    for (const e of (evData ?? []) as { id: string; name: string }[]) {
+      eventNameMap.set(e.id, e.name);
+    }
   }
   const memberNameMap = new Map<string, string>();
-  for (const m of (memRes.data ?? []) as {
-    id: string;
-    full_name: string;
-    email: string;
-  }[]) {
-    memberNameMap.set(m.id, m.full_name || m.email);
+  for (const batch of chunkForInQuery(Array.from(memberIdsToResolve))) {
+    const { data: memData } = await withDbRetry(async () =>
+      auth.supabase
+        .from("members")
+        .select("id, full_name, email")
+        .in("id", batch)
+    );
+    for (const m of (memData ?? []) as {
+      id: string;
+      full_name: string;
+      email: string;
+    }[]) {
+      memberNameMap.set(m.id, m.full_name || m.email);
+    }
   }
   const roundNameMap = new Map<string, string>();
-  for (const r of (roundRes.data ?? []) as { id: string; name: string }[]) {
-    roundNameMap.set(r.id, r.name);
+  for (const batch of chunkForInQuery(Array.from(roundIdsToResolve))) {
+    const { data: roundData } = await withDbRetry(async () =>
+      auth.supabase.from("event_rounds").select("id, name").in("id", batch)
+    );
+    for (const r of (roundData ?? []) as { id: string; name: string }[]) {
+      roundNameMap.set(r.id, r.name);
+    }
   }
   const sessionNameMap = new Map<string, string>();
-  for (const s of (sessRes.data ?? []) as { id: string; name: string }[]) {
-    sessionNameMap.set(s.id, s.name);
+  for (const batch of chunkForInQuery(Array.from(sessionIdsToResolve))) {
+    const { data: sessData } = await withDbRetry(async () =>
+      auth.supabase.from("event_sessions").select("id, name").in("id", batch)
+    );
+    for (const s of (sessData ?? []) as { id: string; name: string }[]) {
+      sessionNameMap.set(s.id, s.name);
+    }
   }
 
   const resolvedLogs = rows.map((row) => {

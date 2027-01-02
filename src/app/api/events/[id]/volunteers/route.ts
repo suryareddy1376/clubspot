@@ -5,6 +5,7 @@ import {
   eventVolunteerUpdateSchema,
 } from "@/lib/validation/schemas";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventVolunteerViewItem, MemberRecord } from "@/lib/types/database";
 
@@ -41,20 +42,23 @@ export async function GET(
   if (list.length === 0) return apiOk({ volunteers: [] });
 
   const memberIds = Array.from(new Set(list.map((r) => r.member_id as string)));
-  const { data: membersData } = await auth.supabase
-    .from("members")
-    .select("id, full_name, email, role, department")
-    .in("id", memberIds);
-
   const memberMap = new Map<
     string,
     Pick<MemberRecord, "id" | "full_name" | "email" | "role" | "department">
   >();
-  for (const m of (membersData ?? []) as Pick<
-    MemberRecord,
-    "id" | "full_name" | "email" | "role" | "department"
-  >[]) {
-    memberMap.set(m.id, m);
+  for (const batch of chunkForInQuery(memberIds)) {
+    const { data: membersData } = await withDbRetry(async () =>
+      auth.supabase
+        .from("members")
+        .select("id, full_name, email, role, department")
+        .in("id", batch)
+    );
+    for (const m of (membersData ?? []) as Pick<
+      MemberRecord,
+      "id" | "full_name" | "email" | "role" | "department"
+    >[]) {
+      memberMap.set(m.id, m);
+    }
   }
 
   const volunteers: EventVolunteerViewItem[] = list.map((r) => {
@@ -114,19 +118,31 @@ export async function POST(
       );
     }
     const uniqueIds = Array.from(new Set(parsedBulk.data.member_ids));
-    const { data: targetMembers, error: mErr } = await auth.supabase
-      .from("members")
-      .select("id, full_name, email, role, department")
-      .in("id", uniqueIds);
-
-    if (mErr || !targetMembers || targetMembers.length === 0) {
-      return apiError("No valid members found for assignment.", 404);
-    }
-
-    const validMembers = targetMembers as Pick<
+    const validMembers: Pick<
       MemberRecord,
       "id" | "full_name" | "email" | "role" | "department"
-    >[];
+    >[] = [];
+    for (const batch of chunkForInQuery(uniqueIds)) {
+      const { data: targetMembers, error: mErr } = await withDbRetry(async () =>
+        auth.supabase
+          .from("members")
+          .select("id, full_name, email, role, department")
+          .in("id", batch)
+      );
+      if (mErr) {
+        return apiError("Failed to look up selected members.", 500);
+      }
+      validMembers.push(
+        ...((targetMembers ?? []) as Pick<
+          MemberRecord,
+          "id" | "full_name" | "email" | "role" | "department"
+        >[])
+      );
+    }
+
+    if (validMembers.length === 0) {
+      return apiError("No valid members found for assignment.", 404);
+    }
     const rows = validMembers.map((m) => ({
       event_id: id,
       member_id: m.id,

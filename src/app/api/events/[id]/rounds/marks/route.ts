@@ -3,6 +3,7 @@ import { requireApiAuth } from "@/lib/auth/session";
 import { roundMarksSaveSchema } from "@/lib/validation/schemas";
 import { computeMarksEligibility } from "@/lib/domain/marks";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventRecord, RoundMarkRecord } from "@/lib/types/database";
 
@@ -99,28 +100,22 @@ export async function PUT(
     new Set(normalizedEntries.map((r) => r.round_id))
   );
 
-  const [eventRes, regsRes, sessAttRes, roundsRes] = await Promise.all([
-    auth.supabase
-      .from("events")
-      .select("id, name, event_mode, marks_locked")
-      .eq("id", id)
-      .maybeSingle<
-        Pick<EventRecord, "id" | "name" | "event_mode" | "marks_locked">
-      >(),
-    auth.supabase
-      .from("registrations")
-      .select("id, attended, team_name")
-      .eq("event_id", id),
-    auth.supabase
-      .from("session_attendance")
-      .select("registration_id, attended")
-      .eq("event_id", id)
-      .eq("attended", true),
-    auth.supabase
-      .from("event_rounds")
-      .select("id, name, max_marks")
-      .eq("event_id", id)
-      .in("id", uniqueRoundIds),
+  const [eventRes, regsRes] = await Promise.all([
+    withDbRetry(async () =>
+      auth.supabase
+        .from("events")
+        .select("id, name, event_mode, marks_locked")
+        .eq("id", id)
+        .maybeSingle<
+          Pick<EventRecord, "id" | "name" | "event_mode" | "marks_locked">
+        >()
+    ),
+    withDbRetry(async () =>
+      auth.supabase
+        .from("registrations")
+        .select("id, attended, team_name")
+        .eq("event_id", id)
+    ),
   ]);
 
   const eventRow = eventRes.data;
@@ -134,11 +129,38 @@ export async function PUT(
     );
   }
 
-  const validRounds = (roundsRes.data ?? []) as {
+  const sessAttRes = await withDbRetry(async () =>
+    auth.supabase
+      .from("session_attendance")
+      .select("registration_id, attended")
+      .eq("event_id", id)
+      .eq("attended", true)
+  );
+
+  const validRounds: {
     id: string;
     name: string;
     max_marks: number;
-  }[];
+  }[] = [];
+  for (const batch of chunkForInQuery(uniqueRoundIds)) {
+    const roundsRes = await withDbRetry(async () =>
+      auth.supabase
+        .from("event_rounds")
+        .select("id, name, max_marks")
+        .eq("event_id", id)
+        .in("id", batch)
+    );
+    if (roundsRes.error) {
+      return apiError(roundsRes.error.message, 500);
+    }
+    validRounds.push(
+      ...((roundsRes.data ?? []) as {
+        id: string;
+        name: string;
+        max_marks: number;
+      }[])
+    );
+  }
   if (validRounds.length !== uniqueRoundIds.length) {
     return apiError("One or more rounds do not belong to this event.", 400);
   }
@@ -197,9 +219,7 @@ export async function PUT(
 
   if (error) return apiError(error.message, 400);
 
-  const roundNames = ((roundsRes.data ?? []) as { id: string; name: string }[]).map(
-    (r) => r.name
-  );
+  const roundNames = validRounds.map((r) => r.name);
   const targetLabel =
     uniqueRoundIds.length === 1 && roundNames[0]
       ? `${eventRow.name} · ${roundNames[0]}`

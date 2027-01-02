@@ -5,6 +5,7 @@ import {
   ParticipantsSearchClient,
   type ParticipantListItem,
 } from "@/components/participants/ParticipantsSearchClient";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 
 export const dynamic = "force-dynamic";
 
@@ -12,21 +13,25 @@ export default async function ParticipantsPage() {
   const member = await requireActiveMember();
   const { client: supabase } = await getServerBackendContext();
 
-  const { data: participants } = await supabase
-    .from("participants")
-    .select("*")
-    .order("reg_no", { ascending: true })
-    .limit(100);
+  const { data: participants } = await withDbRetry(async () =>
+    supabase
+      .from("participants")
+      .select("*")
+      .order("reg_no", { ascending: true })
+      .limit(100)
+  );
 
   const list = (participants ?? []) as ParticipantRecord[];
   const ids = list.map((p) => p.id);
 
   const countsMap = new Map<string, { registered: number; attended: number }>();
-  if (ids.length > 0) {
-    const { data: regs } = await supabase
-      .from("registrations")
-      .select("participant_id, attended")
-      .in("participant_id", ids);
+  for (const idBatch of chunkForInQuery(ids)) {
+    const { data: regs } = await withDbRetry(async () =>
+      supabase
+        .from("registrations")
+        .select("participant_id, attended")
+        .in("participant_id", idBatch)
+    );
 
     for (const r of (regs ?? []) as {
       participant_id: string;

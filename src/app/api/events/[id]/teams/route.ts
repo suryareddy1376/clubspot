@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { EventRecord } from "@/lib/types/database";
 
@@ -88,15 +89,21 @@ export async function PATCH(
     }
   }
 
-  const { data, error } = await auth.supabase
-    .from("registrations")
-    .update({ team_name: cleanTeamName })
-    .eq("event_id", id)
-    .in("id", uniqueRegIds)
-    .select("id, team_name");
+  let updatedCount = 0;
+  for (const idBatch of chunkForInQuery(uniqueRegIds)) {
+    const { data, error } = await withDbRetry(async () =>
+      auth.supabase
+        .from("registrations")
+        .update({ team_name: cleanTeamName })
+        .eq("event_id", id)
+        .in("id", idBatch)
+        .select("id, team_name")
+    );
 
-  if (error) {
-    return apiError(error.message, 400);
+    if (error) {
+      return apiError(error.message, 400);
+    }
+    updatedCount += (data ?? []).length;
   }
 
   await logActivity({
@@ -108,12 +115,12 @@ export async function PATCH(
     targetLabel: event.name,
     metadata: {
       team_name: cleanTeamName || "(unassigned)",
-      updated_count: (data ?? []).length,
+      updated_count: updatedCount,
     },
   });
 
   return apiOk({
-    updatedCount: (data ?? []).length,
+    updatedCount,
     registrationIds: uniqueRegIds,
     team_name: cleanTeamName,
   });

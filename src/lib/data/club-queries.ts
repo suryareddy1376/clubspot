@@ -1,4 +1,5 @@
 import type { BackendDataClient } from "@/lib/aws/server";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import {
@@ -94,46 +95,58 @@ export async function getEventRoster(
   roster: EventMarkRow[];
   logs: AttendanceLogViewItem[];
 }> {
-  const [regRes, membersRes, logsRes, marksRes] = await Promise.all([
-    supabase
-      .from("registrations")
-      .select(
-        `
-        id,
-        participant_id,
-        event_id,
-        attended,
-        team_name,
-        marked_at,
-        marked_by,
-        participants!inner (
+  // Max 2 concurrent queries inside getEventRoster to avoid saturating branch connections.
+  const [regRes, logsRes] = await Promise.all([
+    withDbRetry(async () =>
+      supabase
+        .from("registrations")
+        .select(
+          `
           id,
-          reg_no,
-          full_name,
-          department,
-          year_of_study,
-          email,
-          phone
+          participant_id,
+          event_id,
+          attended,
+          team_name,
+          marked_at,
+          marked_by,
+          participants!inner (
+            id,
+            reg_no,
+            full_name,
+            department,
+            year_of_study,
+            email,
+            phone
+          )
+        `
         )
-      `
-      )
-      .eq("event_id", eventId),
+        .eq("event_id", eventId)
+    ),
+    withDbRetry(async () =>
+      supabase
+        .from("attendance_log")
+        .select("*")
+        .eq("event_id", eventId)
+        .order("changed_at", { ascending: false })
+        .limit(100)
+    ),
+  ]);
+
+  const [membersRes, marksRes] = await Promise.all([
     preloadedMemberNameMap
       ? Promise.resolve({ data: null, error: null })
-      : supabase.from("members").select("id, full_name, email"),
-    supabase
-      .from("attendance_log")
-      .select("*")
-      .eq("event_id", eventId)
-      .order("changed_at", { ascending: false })
-      .limit(100),
+      : withDbRetry(async () =>
+          supabase.from("members").select("id, full_name, email")
+        ),
     isSuperiorOrAbove(role)
-      ? supabase
-          .from("event_marks")
-          .select(
-            "id, registration_id, marks, max_marks, remarks, updated_at, registrations!inner(event_id)"
-          )
-          .eq("registrations.event_id", eventId)
+      ? withDbRetry(async () =>
+          supabase
+            .from("event_marks")
+            .select(
+              "id, registration_id, marks, max_marks, remarks, updated_at, registrations!inner(event_id)"
+            )
+            .eq("registrations.event_id", eventId)
+        )
       : Promise.resolve({ data: [], error: null }),
   ]);
 
@@ -365,49 +378,58 @@ export async function getParticipantDetail(
   if (isSuperiorOrAbove(role) && typedRegs.length > 0) {
     const regIds = typedRegs.map((r) => r.id);
     const eventIds = Array.from(new Set(typedRegs.map((r) => r.event_id)));
-    const [{ data: marks }, roundsRes, roundMarksRes] = await Promise.all([
-      supabase
-        .from("event_marks")
-        .select("registration_id, marks, max_marks, remarks")
-        .in("registration_id", regIds),
-      supabase
-        .from("event_rounds")
-        .select("*")
-        .in("event_id", eventIds)
-        .order("round_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("round_marks")
-        .select("*")
-        .in("registration_id", regIds),
-    ]);
+    for (const batch of chunkForInQuery(regIds)) {
+      const { data: marks } = await withDbRetry(async () =>
+        supabase
+          .from("event_marks")
+          .select("registration_id, marks, max_marks, remarks")
+          .in("registration_id", batch)
+      );
 
-    for (const m of (marks ?? []) as {
-      registration_id: string;
-      marks: number;
-      max_marks: number;
-      remarks: string;
-    }[]) {
-      marksMap.set(m.registration_id, {
-        marks: Number(m.marks),
-        max_marks: Number(m.max_marks),
-        remarks: m.remarks,
-      });
-    }
-
-    if (!roundsRes.error && roundsRes.data) {
-      for (const r of roundsRes.data as EventRoundRecord[]) {
-        const list = roundsByEvent.get(r.event_id) ?? [];
-        list.push(r);
-        roundsByEvent.set(r.event_id, list);
+      for (const m of (marks ?? []) as {
+        registration_id: string;
+        marks: number;
+        max_marks: number;
+        remarks: string;
+      }[]) {
+        marksMap.set(m.registration_id, {
+          marks: Number(m.marks),
+          max_marks: Number(m.max_marks),
+          remarks: m.remarks,
+        });
       }
     }
 
-    if (!roundMarksRes.error && roundMarksRes.data) {
-      for (const rm of roundMarksRes.data as RoundMarkRecord[]) {
-        const list = roundMarksByReg.get(rm.registration_id) ?? [];
-        list.push(rm);
-        roundMarksByReg.set(rm.registration_id, list);
+    for (const batch of chunkForInQuery(eventIds)) {
+      const roundsRes = await withDbRetry(async () =>
+        supabase
+          .from("event_rounds")
+          .select("*")
+          .in("event_id", batch)
+          .order("round_order", { ascending: true })
+          .order("created_at", { ascending: true })
+      );
+
+      if (!roundsRes.error && roundsRes.data) {
+        for (const r of roundsRes.data as EventRoundRecord[]) {
+          const list = roundsByEvent.get(r.event_id) ?? [];
+          list.push(r);
+          roundsByEvent.set(r.event_id, list);
+        }
+      }
+    }
+
+    for (const batch of chunkForInQuery(regIds)) {
+      const roundMarksRes = await withDbRetry(async () =>
+        supabase.from("round_marks").select("*").in("registration_id", batch)
+      );
+
+      if (!roundMarksRes.error && roundMarksRes.data) {
+        for (const rm of roundMarksRes.data as RoundMarkRecord[]) {
+          const list = roundMarksByReg.get(rm.registration_id) ?? [];
+          list.push(rm);
+          roundMarksByReg.set(rm.registration_id, list);
+        }
       }
     }
   }
@@ -511,32 +533,33 @@ export async function listConfidentialFiles(
     )
   );
 
-  const [eventsRes, membersRes] = await Promise.all([
-    referencedEventIds.length > 0
-      ? supabase.from("events").select("id, name").in("id", referencedEventIds)
-      : Promise.resolve({ data: [] }),
-    referencedMemberIds.length > 0
-      ? supabase
-          .from("members")
-          .select("id, full_name, email")
-          .in("id", referencedMemberIds)
-      : Promise.resolve({ data: [] }),
-  ]);
-
   const eventMap = new Map<string, string>(preloadedLookups?.eventNameMap ?? []);
-  for (const ev of (eventsRes.data ?? []) as { id: string; name: string }[]) {
-    eventMap.set(ev.id, ev.name);
+  for (const batch of chunkForInQuery(referencedEventIds)) {
+    const eventsRes = await withDbRetry(async () =>
+      supabase.from("events").select("id, name").in("id", batch)
+    );
+    for (const ev of (eventsRes.data ?? []) as { id: string; name: string }[]) {
+      eventMap.set(ev.id, ev.name);
+    }
   }
 
   const memberMap = new Map<string, string>(
     preloadedLookups?.memberNameMap ?? []
   );
-  for (const m of (membersRes.data ?? []) as {
-    id: string;
-    full_name: string;
-    email: string;
-  }[]) {
-    memberMap.set(m.id, m.full_name.trim() || m.email);
+  for (const batch of chunkForInQuery(referencedMemberIds)) {
+    const membersRes = await withDbRetry(async () =>
+      supabase
+        .from("members")
+        .select("id, full_name, email")
+        .in("id", batch)
+    );
+    for (const m of (membersRes.data ?? []) as {
+      id: string;
+      full_name: string;
+      email: string;
+    }[]) {
+      memberMap.set(m.id, m.full_name.trim() || m.email);
+    }
   }
 
   return files.map((file) => ({
@@ -677,34 +700,43 @@ export async function getOverallDashboardSummary(
 export async function getOverallClubReportData(
   supabase: BackendDataClient
 ): Promise<OverallClubReportData> {
-  const [
-    participantsRes,
-    eventsRes,
-    registrationsRes,
-    sessionsRes,
-    roundsRes,
-    eventMarksRes,
-    roundMarksRes,
-  ] = await Promise.all([
-    supabase
-      .from("participants")
-      .select("id, reg_no, full_name, department, year_of_study, email, phone"),
-    supabase
-      .from("events")
-      .select("id, name, event_date, venue, status, event_mode, default_max_marks")
-      .is("archived_at", null),
-    supabase
-      .from("registrations")
-      .select("id, participant_id, event_id, attended, team_name"),
-    supabase.from("event_sessions").select("id, event_id"),
-    supabase
-      .from("event_rounds")
-      .select("*")
-      .order("round_order", { ascending: true }),
-    supabase
-      .from("event_marks")
-      .select("registration_id, marks, max_marks"),
-    supabase.from("round_marks").select("*"),
+  // Throttle report queries into small batches (max 3 concurrent connections).
+  const [participantsRes, eventsRes] = await Promise.all([
+    withDbRetry(async () =>
+      supabase
+        .from("participants")
+        .select("id, reg_no, full_name, department, year_of_study, email, phone")
+    ),
+    withDbRetry(async () =>
+      supabase
+        .from("events")
+        .select("id, name, event_date, venue, status, event_mode, default_max_marks")
+        .is("archived_at", null)
+    ),
+  ]);
+  const [registrationsRes, sessionsRes] = await Promise.all([
+    withDbRetry(async () =>
+      supabase
+        .from("registrations")
+        .select("id, participant_id, event_id, attended, team_name")
+    ),
+    withDbRetry(async () =>
+      supabase.from("event_sessions").select("id, event_id")
+    ),
+  ]);
+  const [roundsRes, eventMarksRes, roundMarksRes] = await Promise.all([
+    withDbRetry(async () =>
+      supabase
+        .from("event_rounds")
+        .select("*")
+        .order("round_order", { ascending: true })
+    ),
+    withDbRetry(async () =>
+      supabase
+        .from("event_marks")
+        .select("registration_id, marks, max_marks")
+    ),
+    withDbRetry(async () => supabase.from("round_marks").select("*")),
   ]);
 
   if (participantsRes.error) throw new Error(participantsRes.error.message);
@@ -806,42 +838,42 @@ export async function getMemberAttendanceStatsMap(
   }
 
   const regNos = Array.from(emailByRegNo.keys());
-  const [byEmailRes, byRegRes] = await Promise.all([
-    supabase
-      .from("participants")
-      .select("id, reg_no, email")
-      .in("email", normalizedEmails),
-    regNos.length > 0
-      ? supabase
-          .from("participants")
-          .select("id, reg_no, email")
-          .in("reg_no", regNos)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (byEmailRes.error) {
-    throw new Error(byEmailRes.error.message);
-  }
-  if (byRegRes.error) {
-    throw new Error(byRegRes.error.message);
-  }
-
   const participantsById = new Map<
     string,
     { id: string; reg_no: string; email: string }
   >();
-  for (const p of (byEmailRes.data ?? []) as {
-    id: string;
-    reg_no: string;
-    email: string;
-  }[]) {
-    participantsById.set(p.id, p);
+  for (const batch of chunkForInQuery(normalizedEmails)) {
+    const byEmailRes = await withDbRetry(async () =>
+      supabase.from("participants").select("id, reg_no, email").in("email", batch)
+    );
+    if (byEmailRes.error) {
+      throw new Error(byEmailRes.error.message);
+    }
+    for (const p of (byEmailRes.data ?? []) as {
+      id: string;
+      reg_no: string;
+      email: string;
+    }[]) {
+      participantsById.set(p.id, p);
+    }
   }
-  for (const p of (byRegRes.data ?? []) as {
-    id: string;
-    reg_no: string;
-    email: string;
-  }[]) {
-    participantsById.set(p.id, p);
+  for (const batch of chunkForInQuery(regNos)) {
+    const byRegRes = await withDbRetry(async () =>
+      supabase
+        .from("participants")
+        .select("id, reg_no, email")
+        .in("reg_no", batch)
+    );
+    if (byRegRes.error) {
+      throw new Error(byRegRes.error.message);
+    }
+    for (const p of (byRegRes.data ?? []) as {
+      id: string;
+      reg_no: string;
+      email: string;
+    }[]) {
+      participantsById.set(p.id, p);
+    }
   }
   const participants = Array.from(participantsById.values());
 
@@ -875,14 +907,6 @@ export async function getMemberAttendanceStatsMap(
   if (matchedByParticipantId.size === 0) return result;
 
   const participantIds = Array.from(matchedByParticipantId.keys());
-  const { data: regs, error: registrationsError } = await supabase
-    .from("registrations")
-    .select("participant_id, attended, events ( id, name, event_date )")
-    .in("participant_id", participantIds);
-  if (registrationsError) {
-    throw new Error(registrationsError.message);
-  }
-
   type RawReg = {
     participant_id: string;
     attended: boolean;
@@ -891,8 +915,22 @@ export async function getMemberAttendanceStatsMap(
       | { id: string; name: string; event_date: string }[]
       | null;
   };
+  const allRegs: RawReg[] = [];
+  for (const batch of chunkForInQuery(participantIds)) {
+    const { data: regs, error: registrationsError } = await withDbRetry(
+      async () =>
+        supabase
+          .from("registrations")
+          .select("participant_id, attended, events ( id, name, event_date )")
+          .in("participant_id", batch)
+    );
+    if (registrationsError) {
+      throw new Error(registrationsError.message);
+    }
+    allRegs.push(...((regs ?? []) as unknown as RawReg[]));
+  }
 
-  for (const reg of (regs ?? []) as unknown as RawReg[]) {
+  for (const reg of allRegs) {
     const match = matchedByParticipantId.get(reg.participant_id);
     const ev = Array.isArray(reg.events) ? reg.events[0] : reg.events;
     if (!match || !ev) continue;
@@ -949,27 +987,50 @@ export async function getMemberVolunteeringStatsMap(
     });
   }
 
-  const [
-    { data: eventsData, error: eventsError },
-    { data: logsData, error: logsError },
-    volunteersRes,
-  ] = await Promise.all([
+  const { data: eventsData, error: eventsError } = await withDbRetry(async () =>
     supabase
       .from("events")
       .select("id, name, event_date, created_by")
-      .is("archived_at", null),
-    supabase
-      .from("attendance_log")
-      .select("event_id, changed_by")
-      .in("changed_by", uniqueIds),
-    supabase
-      .from("event_volunteers")
-      .select("event_id, member_id, can_mark_attendance")
-      .in("member_id", uniqueIds),
-  ]);
-
+      .is("archived_at", null)
+  );
   if (eventsError) throw new Error(eventsError.message);
-  if (logsError) throw new Error(logsError.message);
+
+  const logsRows: { event_id: string; changed_by: string | null }[] = [];
+  for (const batch of chunkForInQuery(uniqueIds)) {
+    const { data: logsData, error: logsError } = await withDbRetry(async () =>
+      supabase
+        .from("attendance_log")
+        .select("event_id, changed_by")
+        .in("changed_by", batch)
+    );
+    if (logsError) throw new Error(logsError.message);
+    logsRows.push(
+      ...((logsData ?? []) as { event_id: string; changed_by: string | null }[])
+    );
+  }
+
+  const volunteerRows: {
+    event_id: string;
+    member_id: string;
+    can_mark_attendance: boolean;
+  }[] = [];
+  for (const batch of chunkForInQuery(uniqueIds)) {
+    const volunteersRes = await withDbRetry(async () =>
+      supabase
+        .from("event_volunteers")
+        .select("event_id, member_id, can_mark_attendance")
+        .in("member_id", batch)
+    );
+    if (volunteersRes && !volunteersRes.error && volunteersRes.data) {
+      volunteerRows.push(
+        ...(volunteersRes.data as {
+          event_id: string;
+          member_id: string;
+          can_mark_attendance: boolean;
+        }[])
+      );
+    }
+  }
 
   const eventMap = new Map<
     string,
@@ -1004,25 +1065,16 @@ export async function getMemberVolunteeringStatsMap(
     addRole(ev.created_by, ev.id, "Created event");
   }
 
-  for (const log of (logsData ?? []) as {
-    event_id: string;
-    changed_by: string | null;
-  }[]) {
+  for (const log of logsRows) {
     addRole(log.changed_by, log.event_id, "Marked attendance");
   }
 
-  if (volunteersRes && !volunteersRes.error && volunteersRes.data) {
-    for (const v of volunteersRes.data as {
-      event_id: string;
-      member_id: string;
-      can_mark_attendance: boolean;
-    }[]) {
-      addRole(
-        v.member_id,
-        v.event_id,
-        v.can_mark_attendance ? "Attendance volunteer" : "Volunteer"
-      );
-    }
+  for (const v of volunteerRows) {
+    addRole(
+      v.member_id,
+      v.event_id,
+      v.can_mark_attendance ? "Attendance volunteer" : "Volunteer"
+    );
   }
 
   for (const [memberId, byEvent] of memberEvents.entries()) {

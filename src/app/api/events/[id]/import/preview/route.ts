@@ -7,31 +7,10 @@ import {
 } from "@/lib/excel/column-mapping";
 import { extractSpreadsheetFromFormData } from "@/lib/excel/import-service";
 import { apiError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import type { EventMode } from "@/lib/types/database";
 
 const uuidSchema = z.string().uuid();
-// Keep PostgREST `in.(...)` query strings safely below AWS WAF's 2,048-byte
-// SizeRestrictions_QUERYSTRING limit (accounting for URL-encoding overhead).
-const MAX_IN_QUERY_BYTES = 1100;
-
-function chunkValues(items: string[], maxBytes = MAX_IN_QUERY_BYTES): string[][] {
-  const chunks: string[][] = [];
-  let current: string[] = [];
-  let currentBytes = 0;
-
-  for (const item of items) {
-    const encodedLen = encodeURIComponent(item).length + 1; // +1 for comma
-    if (current.length > 0 && currentBytes + encodedLen > maxBytes) {
-      chunks.push(current);
-      current = [];
-      currentBytes = 0;
-    }
-    current.push(item);
-    currentBytes += encodedLen;
-  }
-  if (current.length > 0) chunks.push(current);
-  return chunks;
-}
 
 export async function POST(
   request: Request,
@@ -83,11 +62,14 @@ export async function POST(
   const alreadyRegisteredIds = new Set<string>();
 
   if (regNos.length > 0) {
-    for (const batch of chunkValues(regNos)) {
-      const { data: existingParticipants, error: partErr } = await auth.supabase
-        .from("participants")
-        .select("id, reg_no")
-        .in("reg_no", batch);
+    for (const batch of chunkForInQuery(regNos)) {
+      const { data: existingParticipants, error: partErr } = await withDbRetry(
+        async () =>
+          auth.supabase
+            .from("participants")
+            .select("id, reg_no")
+            .in("reg_no", batch)
+      );
 
       if (partErr) {
         return apiError(partErr.message, 500);
@@ -103,12 +85,15 @@ export async function POST(
 
     const existingIds = Array.from(existingParticipantMap.values());
     if (existingIds.length > 0) {
-      for (const idBatch of chunkValues(existingIds)) {
-        const { data: existingRegs, error: regErr } = await auth.supabase
-          .from("registrations")
-          .select("participant_id")
-          .eq("event_id", eventId)
-          .in("participant_id", idBatch);
+      for (const idBatch of chunkForInQuery(existingIds)) {
+        const { data: existingRegs, error: regErr } = await withDbRetry(
+          async () =>
+            auth.supabase
+              .from("registrations")
+              .select("participant_id")
+              .eq("event_id", eventId)
+              .in("participant_id", idBatch)
+        );
 
         if (regErr) {
           return apiError(regErr.message, 500);

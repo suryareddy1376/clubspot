@@ -4,6 +4,7 @@ import { isSuperiorOrAbove } from "@/lib/auth/roles";
 import { sessionAttendanceBodySchema } from "@/lib/validation/schemas";
 import { DEFAULT_CLUB_TIMEZONE } from "@/lib/utils/timezone";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { logActivity } from "@/lib/audit/log-activity";
 import type { SessionAttendanceRecord } from "@/lib/types/database";
 
@@ -66,11 +67,13 @@ export async function GET(
     new Set(rawRecords.map((r) => r.marked_by).filter((m): m is string => Boolean(m)))
   );
   const nameMap = new Map<string, string>();
-  if (markerIds.length > 0) {
-    const { data: members } = await auth.supabase
-      .from("members")
-      .select("id, full_name, email")
-      .in("id", markerIds);
+  for (const batch of chunkForInQuery(markerIds)) {
+    const { data: members } = await withDbRetry(async () =>
+      auth.supabase
+        .from("members")
+        .select("id, full_name, email")
+        .in("id", batch)
+    );
     for (const m of (members ?? []) as {
       id: string;
       full_name: string;

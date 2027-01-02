@@ -4,6 +4,7 @@ import { extractRegNoFromEmail } from "@/lib/data/club-queries";
 import { normalizeRegNo } from "@/lib/validation/schemas";
 import { normalizeDepartment } from "@/lib/domain/departments";
 import { apiError, apiInternalError, apiOk } from "@/lib/utils/api-response";
+import { chunkForInQuery, withDbRetry } from "@/lib/utils/query-chunks";
 import { logActivity } from "@/lib/audit/log-activity";
 
 const uuidSchema = z.string().uuid();
@@ -75,57 +76,69 @@ export async function GET(
   if (query.length < 2) return apiOk({ participants: [] });
   if (query.length > 80) return apiError("Search query is too long.", 400);
 
-  const [
-    regNoResult,
-    nameResult,
-    emailResult,
-    registeredResult,
-    memberNameResult,
-    memberEmailResult,
-    memberDepartmentResult,
-  ] =
-    await Promise.all([
+  // Throttle into small batches (max 3 concurrent queries) to avoid saturating branch connections.
+  const [regNoResult, nameResult, emailResult] = await Promise.all([
+    withDbRetry(async () =>
       auth.supabase
         .from("participants")
         .select("id, reg_no, full_name, department, year_of_study, email, phone")
         .ilike("reg_no", `%${query}%`)
-        .limit(50),
+        .limit(50)
+    ),
+    withDbRetry(async () =>
       auth.supabase
         .from("participants")
         .select("id, reg_no, full_name, department, year_of_study, email, phone")
         .ilike("full_name", `%${query}%`)
-        .limit(50),
+        .limit(50)
+    ),
+    withDbRetry(async () =>
       auth.supabase
         .from("participants")
         .select("id, reg_no, full_name, department, year_of_study, email, phone")
         .ilike("email", `%${query}%`)
-        .limit(50),
+        .limit(50)
+    ),
+  ]);
+
+  const [registeredResult, memberNameResult] = await Promise.all([
+    withDbRetry(async () =>
       auth.supabase
         .from("registrations")
         .select("participant_id")
-        .eq("event_id", eventId),
+        .eq("event_id", eventId)
+    ),
+    withDbRetry(async () =>
       auth.supabase
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
         .neq("role", "super_admin")
         .ilike("full_name", `%${query}%`)
-        .limit(50),
+        .limit(50)
+    ),
+  ]);
+
+  const [memberEmailResult, memberDepartmentResult] = await Promise.all([
+    withDbRetry(async () =>
       auth.supabase
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
         .neq("role", "super_admin")
         .ilike("email", `%${query}%`)
-        .limit(50),
+        .limit(50)
+    ),
+    withDbRetry(async () =>
       auth.supabase
         .from("members")
         .select("id, email, full_name, department, year_of_study")
         .eq("is_active", true)
         .neq("role", "super_admin")
         .ilike("department", `%${query}%`)
-        .limit(50),
-    ]);
+        .limit(50)
+    ),
+  ]);
 
   const error =
     regNoResult.error ??
@@ -172,25 +185,37 @@ export async function GET(
         .filter((regNo): regNo is string => Boolean(regNo))
     )
   );
-  const [participantsByEmailResult, participantsByRegNoResult] =
-    await Promise.all([
-      memberEmails.length
-        ? auth.supabase
-            .from("participants")
-            .select("id, reg_no, full_name, department, year_of_study, email, phone")
-            .in("email", memberEmails)
-        : Promise.resolve({ data: [], error: null }),
-      memberRegNos.length
-        ? auth.supabase
-            .from("participants")
-            .select("id, reg_no, full_name, department, year_of_study, email, phone")
-            .in("reg_no", memberRegNos)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+  const participantsByEmailData: {
+    id: string;
+    reg_no: string;
+    full_name: string;
+    department: string;
+    year_of_study: string;
+    email: string;
+    phone: string;
+  }[] = [];
+  for (const batch of chunkForInQuery(memberEmails)) {
+    const res = await withDbRetry(async () =>
+      auth.supabase
+        .from("participants")
+        .select("id, reg_no, full_name, department, year_of_study, email, phone")
+        .in("email", batch)
+    );
+    if (res.error) return apiError(res.error.message, 500);
+    participantsByEmailData.push(...(res.data ?? []));
+  }
 
-  const participantError =
-    participantsByEmailResult.error ?? participantsByRegNoResult.error;
-  if (participantError) return apiError(participantError.message, 500);
+  const participantsByRegNoData: typeof participantsByEmailData = [];
+  for (const batch of chunkForInQuery(memberRegNos)) {
+    const res = await withDbRetry(async () =>
+      auth.supabase
+        .from("participants")
+        .select("id, reg_no, full_name, department, year_of_study, email, phone")
+        .in("reg_no", batch)
+    );
+    if (res.error) return apiError(res.error.message, 500);
+    participantsByRegNoData.push(...(res.data ?? []));
+  }
 
   const participantRows = new Map<
     string,
@@ -208,8 +233,8 @@ export async function GET(
     ...(regNoResult.data ?? []),
     ...(nameResult.data ?? []),
     ...(emailResult.data ?? []),
-    ...(participantsByEmailResult.data ?? []),
-    ...(participantsByRegNoResult.data ?? []),
+    ...participantsByEmailData,
+    ...participantsByRegNoData,
   ]) {
     participantRows.set(participant.id, participant);
   }

@@ -93,7 +93,7 @@ export function MainLandingClient({
               href={portalHref}
               aria-busy={navTarget === "header" ? true : undefined}
               onClick={() => setNavTarget("header")}
-              className="home-btn-primary home-focus inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-full px-3.5 sm:px-5 text-sm sm:text-base font-medium whitespace-nowrap"
+              className="hidden sm:inline-flex home-btn-primary home-focus min-h-[40px] items-center justify-center gap-1.5 rounded-full px-5 text-sm sm:text-base font-medium whitespace-nowrap"
             >
               <span>{headerCtaLabel}</span>
               {navTarget === "header" ? (

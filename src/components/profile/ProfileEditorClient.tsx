@@ -239,23 +239,23 @@ export function ProfileEditorClient({
   }
 
   return (
-    <div className="av-enter max-w-3xl w-full min-w-0 space-y-6">
-      <div className="pb-6 border-b border-[var(--border-subtle)]">
+    <div className="av-enter w-full min-w-0 space-y-6">
+      <div className="space-y-1 pb-6 border-b border-[var(--border-subtle)]">
         <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
+        <p className="body-6 text-[var(--text-secondary)]">
+          Manage your club identity, skills, links, and account security.
+        </p>
       </div>
 
       {feedback ? (
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      {/* Interactive holographic member pass */}
-      <HolographicMemberPass
-        name={fullName.trim() || member.email}
-        regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
-      />
-
-      {/* Read-only role & email + Photo upload */}
-      <Card className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
+        {/* Main column: photo, editable profile, password */}
+        <div className="min-w-0 space-y-6 order-2 lg:order-1">
+          {/* Read-only role & email + Photo upload */}
+          <Card className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
             <div key={photoVersion}>
@@ -491,54 +491,64 @@ export function ProfileEditorClient({
       </Card>
 
       <ChangePasswordCard />
-
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="title-4 text-[var(--text-primary)]">
-            Events Volunteered
-          </h2>
-          <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
-            Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
-          </Badge>
         </div>
 
-        {!volunteering || volunteering.events.length === 0 ? (
-          <p className="body-6 text-[var(--text-muted)]">
-            No volunteered events recorded yet.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {volunteering.events.map((item) => (
-              <Link
-                key={item.eventId}
-                href={`/events/${item.eventId}`}
-                aria-busy={openingEventId === item.eventId ? true : undefined}
-                onClick={() => setOpeningEventId(item.eventId)}
-                className="cursor-pointer flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 min-h-[52px] hover:border-[var(--border-strong)] active:scale-[0.99] club-transition"
-              >
-                <div className="min-w-0">
-                  <p className="body-5 truncate text-[var(--text-primary)]">
-                    {item.eventName}
-                  </p>
-                  <p className="caption-5 text-[var(--text-muted)]">
-                    {formatDisplayDate(item.eventDate)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {openingEventId === item.eventId ? (
-                    <span className="club-spinner !w-4 !h-4 text-[var(--accent-text)]" aria-hidden="true" />
-                  ) : null}
-                  {item.roles.map((roleLabel) => (
-                    <Badge key={roleLabel} tone="accent">
-                      {roleLabel}
-                    </Badge>
-                  ))}
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </Card>
+        {/* Side column: live digital member pass & volunteering history */}
+        <aside className="min-w-0 space-y-6 order-1 lg:order-2 lg:sticky lg:top-20">
+          <HolographicMemberPass
+            name={fullName.trim() || member.email}
+            regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
+          />
+
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="title-4 text-[var(--text-primary)]">
+                Events Volunteered
+              </h2>
+              <Badge tone={volunteering?.volunteeredCount ? "success" : "neutral"}>
+                Volunteered in {volunteering?.volunteeredCount ?? 0} event(s)
+              </Badge>
+            </div>
+
+            {!volunteering || volunteering.events.length === 0 ? (
+              <p className="body-6 text-[var(--text-muted)]">
+                No volunteered events recorded yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {volunteering.events.map((item) => (
+                  <Link
+                    key={item.eventId}
+                    href={`/events/${item.eventId}`}
+                    aria-busy={openingEventId === item.eventId ? true : undefined}
+                    onClick={() => setOpeningEventId(item.eventId)}
+                    className="cursor-pointer flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2.5 min-h-[52px] hover:border-[var(--border-strong)] active:scale-[0.99] club-transition"
+                  >
+                    <div className="min-w-0">
+                      <p className="body-5 truncate text-[var(--text-primary)]">
+                        {item.eventName}
+                      </p>
+                      <p className="caption-5 text-[var(--text-muted)]">
+                        {formatDisplayDate(item.eventDate)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {openingEventId === item.eventId ? (
+                        <span className="club-spinner !w-4 !h-4 text-[var(--accent-text)]" aria-hidden="true" />
+                      ) : null}
+                      {item.roles.map((roleLabel) => (
+                        <Badge key={roleLabel} tone="accent">
+                          {roleLabel}
+                        </Badge>
+                      ))}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }

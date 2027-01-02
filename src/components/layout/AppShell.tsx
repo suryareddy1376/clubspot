@@ -149,39 +149,78 @@ export function AppShell({
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  const dragStartRef = React.useRef<{ x: number; time: number } | null>(null);
+  const dragStartRef = React.useRef<{
+    x: number;
+    y: number;
+    time: number;
+    axis: "x" | "y" | null;
+  } | null>(null);
   const [signingOut, setSigningOut] = React.useState(false);
 
-  // Fling + rubber-banding gesture handlers for the slide-over navigation drawer
+  // Lock background page scroll while mobile/tablet navigation drawer is open
+  React.useEffect(() => {
+    if (!drawerOpen || isDesktop) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [drawerOpen, isDesktop]);
+
+  // Axis-locked horizontal fling gesture so vertical scrolling never closes the drawer
   const handleDrawerPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (!drawerOpen) return;
-    dragStartRef.current = { x: e.clientX, time: performance.now() };
-    setDrawerDragX(0);
+    if (!drawerOpen || isDesktop) return;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: performance.now(),
+      axis: null,
+    };
   };
 
   const handleDrawerPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!dragStartRef.current || !drawerOpen) return;
-    const rawDelta = e.clientX - dragStartRef.current.x;
+    const start = dragStartRef.current;
+    if (!start || !drawerOpen || isDesktop) return;
+    const rawDeltaX = e.clientX - start.x;
+    const rawDeltaY = e.clientY - start.y;
+
+    if (start.axis === null) {
+      if (Math.abs(rawDeltaX) < 10 && Math.abs(rawDeltaY) < 10) return;
+      if (Math.abs(rawDeltaY) >= Math.abs(rawDeltaX)) {
+        start.axis = "y";
+        return;
+      }
+      if (Math.abs(rawDeltaX) > Math.abs(rawDeltaY) * 1.25) {
+        start.axis = "x";
+      } else {
+        start.axis = "y";
+        return;
+      }
+    }
+
+    if (start.axis !== "x") return;
+
     // Rubber-banding when pulled past the left/right edge
     const resisted =
-      rawDelta > 0
-        ? Math.sqrt(rawDelta) * 2.8
-        : rawDelta;
+      rawDeltaX > 0 ? Math.sqrt(rawDeltaX) * 2.8 : rawDeltaX;
     setDrawerDragX(resisted);
   };
 
   const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLElement>) => {
     const start = dragStartRef.current;
     dragStartRef.current = null;
-    if (!start || !drawerOpen) {
+    if (!start || !drawerOpen || isDesktop || start.axis !== "x") {
       setDrawerDragX(null);
       return;
     }
     const deltaX = e.clientX - start.x;
     const elapsed = Math.max(1, performance.now() - start.time);
     const velocity = deltaX / elapsed; // px/ms
-    // Fling rule: quick flick left closes even if barely moved (<= -0.45 px/ms & < -24px)
-    if (velocity <= -0.45 && deltaX < -24) {
+    // Fling rule: quick intentional swipe left closes drawer
+    if (velocity <= -0.5 && deltaX < -40) {
       setDrawerOpen(false);
     } else if (deltaX < -96) {
       setDrawerOpen(false);
@@ -302,7 +341,7 @@ export function AppShell({
         <div
           aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
-          className="lg:hidden fixed inset-0 z-40 bg-[var(--backdrop-scrim)] overscroll-contain"
+          className="lg:hidden fixed inset-0 z-40 bg-[var(--backdrop-scrim)] touch-none overscroll-contain"
         />
       ) : null}
 
@@ -322,7 +361,7 @@ export function AppShell({
             : {}),
         }}
         className={[
-          "fixed inset-y-0 left-0 z-50 lg:z-30 w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] touch-pan-y overscroll-contain pb-safe",
+          "fixed inset-y-0 left-0 z-50 lg:z-30 h-[100dvh] max-h-[100dvh] w-72 max-w-[85vw] flex flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-hidden touch-pan-y overscroll-contain pb-safe",
           collapsed ? "lg:w-[76px]" : "lg:w-60",
           drawerDragX !== null
             ? "transition-none"
@@ -334,7 +373,7 @@ export function AppShell({
       >
         <div
           className={[
-            "p-4 flex items-center gap-2 border-b border-[var(--border-subtle)]",
+            "shrink-0 p-4 flex items-center gap-2 border-b border-[var(--border-subtle)]",
             collapsed ? "lg:justify-center lg:px-2" : "justify-between",
           ].join(" ")}
         >
@@ -373,7 +412,7 @@ export function AppShell({
 
         <nav
           aria-label="Primary navigation"
-          className="flex-1 overflow-y-auto p-3 space-y-1"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 space-y-1"
         >
           {navItems.map((item) => {
             const active = isRouteActive(pathname, item.href);
@@ -413,7 +452,7 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="p-3 border-t border-[var(--border-subtle)] space-y-3">
+        <div className="shrink-0 p-3 border-t border-[var(--border-subtle)] space-y-3">
           <div className={["space-y-1.5", collapsed ? "lg:hidden" : ""].join(" ")}>
             <p className="caption-5 text-[var(--text-muted)] px-1">
               Appearance

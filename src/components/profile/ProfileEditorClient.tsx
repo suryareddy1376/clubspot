@@ -81,6 +81,9 @@ export function ProfileEditorClient({
   const [saving, setSaving] = React.useState(false);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
   const [openingEventId, setOpeningEventId] = React.useState<string | null>(null);
+  const [mobileTab, setMobileTab] = React.useState<"profile" | "pass" | "security">(
+    "profile"
+  );
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {}
   );
@@ -239,8 +242,8 @@ export function ProfileEditorClient({
   }
 
   return (
-    <div className="av-enter w-full min-w-0 space-y-6">
-      <div className="space-y-1 pb-6 border-b border-[var(--border-subtle)]">
+    <div className="av-enter w-full min-w-0 space-y-4 sm:space-y-6">
+      <div className="space-y-1 pb-4 sm:pb-6 border-b border-[var(--border-subtle)]">
         <h1 className="heading-3 text-[var(--text-primary)]">My Profile</h1>
         <p className="body-6 text-[var(--text-secondary)]">
           Manage your club identity, skills, links, and account security.
@@ -251,256 +254,306 @@ export function ProfileEditorClient({
         <InlineAlert tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
-        {/* Main column: photo, editable profile, password */}
-        <div className="min-w-0 space-y-6 order-2 lg:order-1">
-          {/* Read-only role & email + Photo upload */}
-          <Card className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div key={photoVersion}>
-              <MemberAvatar
-                memberId={member.id}
-                fullName={fullName}
-                email={member.email}
-                hasPhoto={Boolean(member.photo_path)}
-                photoPath={member.photo_path}
-                size="lg"
-              />
-            </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="title-2 text-[var(--text-primary)]">
-                  {fullName.trim() || member.email}
-                </p>
-                <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
-                  {member.role === "super_admin"
-                    ? "Super Admin"
-                    : member.role === "superior"
-                      ? "Superior"
-                      : "Member"}
-                </Badge>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] gap-4 sm:gap-6 items-start">
+        {/* Main column: identity, mobile tab bar, editable profile, password */}
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+          {/* Compact identity & photo card (always visible on mobile & desktop) */}
+          <Card padding="none" className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                <div key={photoVersion} className="shrink-0">
+                  <MemberAvatar
+                    memberId={member.id}
+                    fullName={fullName}
+                    email={member.email}
+                    hasPhoto={Boolean(member.photo_path)}
+                    photoPath={member.photo_path}
+                    size="lg"
+                  />
+                </div>
+                <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="title-2 text-[var(--text-primary)] truncate">
+                      {fullName.trim() || member.email}
+                    </p>
+                    <Badge tone={member.role !== "member" ? "accent" : "neutral"}>
+                      {member.role === "super_admin"
+                        ? "Super Admin"
+                        : member.role === "superior"
+                          ? "Superior"
+                          : "Member"}
+                    </Badge>
+                  </div>
+                  <p className="body-6 text-[var(--text-secondary)] truncate">
+                    {member.email}
+                  </p>
+                  <p className="caption-5 text-[var(--text-muted)]">
+                    JPG, PNG, or WebP up to 2 MB.
+                  </p>
+                </div>
               </div>
-              <p className="body-6 text-[var(--text-secondary)]">
-                {member.email}
-              </p>
-              <p className="caption-5 text-[var(--text-muted)]">
-                JPG, PNG, or WebP up to 2 MB.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <label
-              aria-disabled={uploadingPhoto || undefined}
-              className={[
-                "inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)] club-transition select-none",
-                uploadingPhoto
-                  ? "opacity-70 cursor-wait pointer-events-none"
-                  : "cursor-pointer active:scale-95",
-              ].join(" ")}
-            >
-              {uploadingPhoto ? (
-                <span className="club-spinner !w-4 !h-4" aria-hidden="true" />
-              ) : (
-                <Camera size={16} weight="bold" aria-hidden="true" />
-              )}
-              <span>{uploadingPhoto ? "Uploading..." : "Change photo"}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={uploadingPhoto}
-                onChange={handlePhotoUpload}
-                className="sr-only"
-              />
-            </label>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <label
+                  aria-disabled={uploadingPhoto || undefined}
+                  className={[
+                    "inline-flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-2 min-h-[44px] button-md rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-soft)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-highlight)] club-transition select-none",
+                    uploadingPhoto
+                      ? "opacity-70 cursor-wait pointer-events-none"
+                      : "cursor-pointer active:scale-95",
+                  ].join(" ")}
+                >
+                  {uploadingPhoto ? (
+                    <span className="club-spinner !w-4 !h-4" aria-hidden="true" />
+                  ) : (
+                    <Camera size={16} weight="bold" aria-hidden="true" />
+                  )}
+                  <span>{uploadingPhoto ? "Uploading..." : "Change photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={uploadingPhoto}
+                    onChange={handlePhotoUpload}
+                    className="sr-only"
+                  />
+                </label>
 
-            {member.photo_path ? (
-              <Button
-                variant="danger"
-                size="md"
-                disabled={uploadingPhoto}
-                onClick={handleRemovePhoto}
-              >
-                <Trash size={16} weight="bold" aria-hidden="true" />
-                <span>Remove</span>
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </Card>
-
-      {/* Editable Profile Form */}
-      <Card>
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <FieldWrapper
-            id="prof-name"
-            label="Full name"
-            error={fieldErrors.full_name}
-            required
-          >
-            <Input
-              id="prof-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              hasError={Boolean(fieldErrors.full_name)}
-              required
-            />
-          </FieldWrapper>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldWrapper
-              id="prof-dept"
-              label="Department"
-              error={fieldErrors.department}
-            >
-              <Select
-                id="prof-dept"
-                value={normalizeDepartment(department)}
-                onChange={(e) => setDepartment(e.target.value)}
-                hasError={Boolean(fieldErrors.department)}
-              >
-                <option value="">Select department…</option>
-                {CANONICAL_DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-                {department &&
-                !CANONICAL_DEPARTMENTS.includes(
-                  normalizeDepartment(department) as (typeof CANONICAL_DEPARTMENTS)[number]
-                ) ? (
-                  <option value={department}>{department}</option>
-                ) : null}
-              </Select>
-            </FieldWrapper>
-
-            <FieldWrapper
-              id="prof-year"
-              label="Year of study"
-              error={fieldErrors.year_of_study}
-            >
-              <Input
-                id="prof-year"
-                value={yearOfStudy}
-                onChange={(e) => setYearOfStudy(e.target.value)}
-                placeholder="3rd Year"
-                hasError={Boolean(fieldErrors.year_of_study)}
-              />
-            </FieldWrapper>
-          </div>
-
-          <FieldWrapper
-            id="prof-about"
-            label="About"
-            error={fieldErrors.about}
-          >
-            <Textarea
-              id="prof-about"
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              placeholder="Share your role in the club and technical interests"
-              hasError={Boolean(fieldErrors.about)}
-            />
-          </FieldWrapper>
-
-          <div className="space-y-2">
-            <label htmlFor="prof-skill-input" className="title-4 text-[var(--text-primary)] block">
-              Skills
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="prof-skill-input"
-                className="min-w-0 flex-1"
-                value={skillInput}
-                onChange={(e) => setSkillInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSkill();
-                  }
-                }}
-                placeholder="Add a skill (for example React or Event Operations)"
-              />
-              <Button variant="secondary" className="shrink-0" onClick={addSkill}>
-                <Plus size={16} weight="bold" aria-hidden="true" />
-                <span>Add</span>
-              </Button>
-            </div>
-            {skills.length > 0 ? (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 min-h-[34px] rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-2)] caption-4 text-[var(--text-primary)]"
+                {member.photo_path ? (
+                  <Button
+                    variant="danger"
+                    size="md"
+                    disabled={uploadingPhoto}
+                    onClick={handleRemovePhoto}
                   >
-                    <span>{skill}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${skill}`}
-                      onClick={() => removeSkill(skill)}
-                      className="cursor-pointer inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] active:scale-90 transition-transform duration-100"
-                    >
-                      <X size={12} weight="bold" aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
+                    <Trash size={16} weight="bold" aria-hidden="true" />
+                    <span>Remove</span>
+                  </Button>
+                ) : null}
               </div>
-            ) : null}
+            </div>
+          </Card>
+
+          {/* Mobile/tablet segmented tabs to keep /profile compact and scannable */}
+          <div
+            role="tablist"
+            aria-label="Profile sections"
+            className="lg:hidden grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-1"
+          >
+            {(
+              [
+                { id: "profile", label: "Profile" },
+                { id: "pass", label: "Pass & Events" },
+                { id: "security", label: "Security" },
+              ] as const
+            ).map((tab) => {
+              const active = mobileTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMobileTab(tab.id)}
+                  className={[
+                    "min-h-[44px] rounded-lg px-2 text-xs sm:text-sm font-medium whitespace-nowrap club-transition cursor-pointer",
+                    active
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-[var(--shadow-soft)]"
+                      : "text-[var(--text-secondary)] border border-transparent hover:text-[var(--text-primary)]",
+                  ].join(" ")}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldWrapper
-              id="prof-github"
-              label="GitHub link"
-              error={fieldErrors.github_url}
-            >
-              <Input
-                id="prof-github"
-                type="url"
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/username"
-                hasError={Boolean(fieldErrors.github_url)}
-              />
-            </FieldWrapper>
+          {/* Editable Profile Form */}
+          <div className={mobileTab === "profile" ? "block" : "hidden lg:block"}>
+            <Card padding="none" className="p-4 sm:p-6">
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <FieldWrapper
+                  id="prof-name"
+                  label="Full name"
+                  error={fieldErrors.full_name}
+                  required
+                >
+                  <Input
+                    id="prof-name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    hasError={Boolean(fieldErrors.full_name)}
+                    required
+                  />
+                </FieldWrapper>
 
-            <FieldWrapper
-              id="prof-linkedin"
-              label="LinkedIn link"
-              error={fieldErrors.linkedin_url}
-            >
-              <Input
-                id="prof-linkedin"
-                type="url"
-                value={linkedinUrl}
-                onChange={(e) => setLinkedinUrl(e.target.value)}
-                placeholder="https://linkedin.com/in/username"
-                hasError={Boolean(fieldErrors.linkedin_url)}
-              />
-            </FieldWrapper>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FieldWrapper
+                    id="prof-dept"
+                    label="Department"
+                    error={fieldErrors.department}
+                  >
+                    <Select
+                      id="prof-dept"
+                      value={normalizeDepartment(department)}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      hasError={Boolean(fieldErrors.department)}
+                    >
+                      <option value="">Select department…</option>
+                      {CANONICAL_DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                      {department &&
+                      !CANONICAL_DEPARTMENTS.includes(
+                        normalizeDepartment(department) as (typeof CANONICAL_DEPARTMENTS)[number]
+                      ) ? (
+                        <option value={department}>{department}</option>
+                      ) : null}
+                    </Select>
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    id="prof-year"
+                    label="Year of study"
+                    error={fieldErrors.year_of_study}
+                  >
+                    <Input
+                      id="prof-year"
+                      value={yearOfStudy}
+                      onChange={(e) => setYearOfStudy(e.target.value)}
+                      placeholder="3rd Year"
+                      hasError={Boolean(fieldErrors.year_of_study)}
+                    />
+                  </FieldWrapper>
+                </div>
+
+                <FieldWrapper
+                  id="prof-about"
+                  label="About"
+                  error={fieldErrors.about}
+                >
+                  <Textarea
+                    id="prof-about"
+                    value={about}
+                    onChange={(e) => setAbout(e.target.value)}
+                    placeholder="Share your role in the club and technical interests"
+                    hasError={Boolean(fieldErrors.about)}
+                  />
+                </FieldWrapper>
+
+                <div className="space-y-2">
+                  <label htmlFor="prof-skill-input" className="title-4 text-[var(--text-primary)] block">
+                    Skills
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="prof-skill-input"
+                      className="min-w-0 flex-1"
+                      value={skillInput}
+                      onChange={(e) => setSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addSkill();
+                        }
+                      }}
+                      placeholder="Add a skill (for example React or Event Operations)"
+                    />
+                    <Button variant="secondary" className="shrink-0" onClick={addSkill}>
+                      <Plus size={16} weight="bold" aria-hidden="true" />
+                      <span>Add</span>
+                    </Button>
+                  </div>
+                  {skills.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {skills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 min-h-[34px] rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-2)] caption-4 text-[var(--text-primary)]"
+                        >
+                          <span>{skill}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${skill}`}
+                            onClick={() => removeSkill(skill)}
+                            className="cursor-pointer inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] active:scale-90 transition-transform duration-100"
+                          >
+                            <X size={12} weight="bold" aria-hidden="true" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FieldWrapper
+                    id="prof-github"
+                    label="GitHub link"
+                    error={fieldErrors.github_url}
+                  >
+                    <Input
+                      id="prof-github"
+                      type="url"
+                      value={githubUrl}
+                      onChange={(e) => setGithubUrl(e.target.value)}
+                      placeholder="https://github.com/username"
+                      hasError={Boolean(fieldErrors.github_url)}
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    id="prof-linkedin"
+                    label="LinkedIn link"
+                    error={fieldErrors.linkedin_url}
+                  >
+                    <Input
+                      id="prof-linkedin"
+                      type="url"
+                      value={linkedinUrl}
+                      onChange={(e) => setLinkedinUrl(e.target.value)}
+                      placeholder="https://linkedin.com/in/username"
+                      hasError={Boolean(fieldErrors.linkedin_url)}
+                    />
+                  </FieldWrapper>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="touch"
+                    loading={saving}
+                    className="w-full sm:w-auto"
+                  >
+                    <Check size={18} weight="bold" aria-hidden="true" />
+                    <span>{saving ? "Saving..." : "Save profile"}</span>
+                  </Button>
+                </div>
+              </form>
+            </Card>
           </div>
 
-          <div className="flex justify-end pt-2">
-            <Button type="submit" variant="primary" size="touch" loading={saving}>
-              <Check size={18} weight="bold" aria-hidden="true" />
-              <span>{saving ? "Saving..." : "Save profile"}</span>
-            </Button>
+          {/* Password / Security */}
+          <div className={mobileTab === "security" ? "block" : "hidden lg:block"}>
+            <ChangePasswordCard />
           </div>
-        </form>
-      </Card>
-
-      <ChangePasswordCard />
         </div>
 
         {/* Side column: live digital member pass & volunteering history */}
-        <aside className="min-w-0 space-y-6 order-1 lg:order-2 lg:sticky lg:top-20">
+        <aside
+          className={[
+            "min-w-0 space-y-4 sm:space-y-6 lg:sticky lg:top-20",
+            mobileTab === "pass" ? "block" : "hidden lg:block",
+          ].join(" ")}
+        >
           <HolographicMemberPass
             name={fullName.trim() || member.email}
             regNo={extractRegNoFromEmail(member.email) || "992XXXXXXXX"}
           />
 
-          <Card className="space-y-4">
+          <Card padding="none" className="p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="title-4 text-[var(--text-primary)]">
                 Events Volunteered
